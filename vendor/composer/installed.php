@@ -1,0 +1,52 @@
+<?php return array(
+    'root' => array(
+        'pretty_version' => 'dev-main',
+        'version' => 'dev-main',
+        'type' => 'wordpress-plugin',
+        'install_path' => __DIR__ . '/../../',
+        'aliases' => array(),
+        'reference' => 'e6d32e40bae4376023496dbc5093330cd2ff0bd9',
+        'name' => 'webcalendar/webcalendar',
+        'dev' => false,
+    ),
+    'versions' => array(
+        'craigk5n/php-icalendar-core' => array(
+            'pretty_version' => '1.1.4',
+            'version' => '1.1.4.0',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../craigk5n/php-icalendar-core',
+            'aliases' => array(),
+            'reference' => '5dcfc2b6fb940322312fb0884f000ff574058e17',
+            'dev_requirement' => false,
+        ),
+        'craigk5n/webcalendar-core' => array(
+            'pretty_version' => 'dev-main',
+            'version' => 'dev-main',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../craigk5n/webcalendar-core',
+            'aliases' => array(
+                0 => '4.3.x-dev',
+            ),
+            'reference' => 'e754eb53e31c11ad3449db2fb69597d956a0f983',
+            'dev_requirement' => false,
+        ),
+        'psr/log' => array(
+            'pretty_version' => '3.0.2',
+            'version' => '3.0.2.0',
+            'type' => 'library',
+            'install_path' => __DIR__ . '/../psr/log',
+            'aliases' => array(),
+            'reference' => 'f16e1d5863e37f8d8c2a01719f5b34baa2b714d3',
+            'dev_requirement' => false,
+        ),
+        'webcalendar/webcalendar' => array(
+            'pretty_version' => 'dev-main',
+            'version' => 'dev-main',
+            'type' => 'wordpress-plugin',
+            'install_path' => __DIR__ . '/../../',
+            'aliases' => array(),
+            'reference' => 'e6d32e40bae4376023496dbc5093330cd2ff0bd9',
+            'dev_requirement' => false,
+        ),
+    ),
+);

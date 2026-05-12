@@ -1,0 +1,1152 @@
+import { render, useState, useEffect, useRef, useCallback } from '@wordpress/element';
+import Calendar from '@toast-ui/calendar';
+import '@toast-ui/calendar/dist/toastui-calendar.min.css';
+import './frontend.css';
+import apiFetch from '@wordpress/api-fetch';
+import { __ } from '@wordpress/i18n';
+import SubmitEventForm from './Admin/components/SubmitEventForm';
+
+const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
+
+// Return '#fff' or '#000' for readable text on the given background hex color.
+const contrastTextColor = (hex) => {
+    if (!hex || hex[0] !== '#') return '#fff';
+    const c = hex.length === 4
+        ? [parseInt(hex[1] + hex[1], 16), parseInt(hex[2] + hex[2], 16), parseInt(hex[3] + hex[3], 16)]
+        : [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    const luminance = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+    return luminance > 0.5 ? '#000' : '#fff';
+};
+
+const DownloadIcon = ({ size = 16 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ verticalAlign: 'text-bottom', marginRight: '4px' }}>
+        <path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+const PrintIcon = ({ size = 16 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ verticalAlign: 'text-bottom', marginRight: '4px' }}>
+        <path d="M6 9V2h12v7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="6" y="14" width="12" height="8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+const PlusIcon = ({ size = 16 }) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ verticalAlign: 'text-bottom', marginRight: '4px' }}>
+        <path d="M12 5v14m-7-7h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+const downloadIconSvg = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="vertical-align:text-bottom;margin-right:4px"><path d="M12 3v12m0 0l-4-4m4 4l4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/**
+ * Format a Date to Google Calendar's required YYYYMMDDTHHMMSSZ format (UTC).
+ */
+const toGCalDate = (dateStr) => {
+    const d = new Date(dateStr);
+    return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+};
+
+/**
+ * Build "Add to Calendar" links for Google, Outlook, and Yahoo.
+ * Returns an HTML string with styled links.
+ */
+const buildAddToCalendarLinks = (event) => {
+    const title = encodeURIComponent(event.title || '');
+    const startDate = event.start;
+    const endDate = event.end || event.start;
+    const description = encodeURIComponent(event.body || '');
+    const location = encodeURIComponent(event.location || '');
+
+    const gStart = toGCalDate(startDate);
+    const gEnd = toGCalDate(endDate);
+
+    const googleUrl = `https://www.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${gStart}/${gEnd}&details=${description}&location=${location}`;
+
+    const outlookStart = new Date(startDate).toISOString();
+    const outlookEnd = new Date(endDate).toISOString();
+    const outlookUrl = `https://outlook.live.com/calendar/0/action/compose?subject=${title}&startdt=${outlookStart}&enddt=${outlookEnd}&body=${description}&location=${location}`;
+
+    const yahooSt = toGCalDate(startDate);
+    // Yahoo uses duration in HHMM format
+    const durMs = new Date(endDate) - new Date(startDate);
+    const durH = String(Math.floor(durMs / 3600000)).padStart(2, '0');
+    const durM = String(Math.floor((durMs % 3600000) / 60000)).padStart(2, '0');
+    const yahooUrl = `https://calendar.yahoo.com/?v=60&title=${title}&st=${yahooSt}&dur=${durH}${durM}&desc=${description}&in_loc=${location}`;
+
+    const linkStyle = 'color:#2271b1;text-decoration:underline;font-size:12px;margin-right:12px;font-weight:500';
+
+    return `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px 0">`
+        + `<a href="${googleUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Google Calendar">Google</a>`
+        + `<a href="${outlookUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Outlook">Outlook</a>`
+        + `<a href="${yahooUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Yahoo Calendar">Yahoo</a>`
+        + `</div>`;
+};
+
+/**
+ * Build social share links for an event.
+ * Returns an HTML string, or empty string if no event URL.
+ */
+const buildShareLinks = (event) => {
+    const eventUrl = event.raw?.eventUrl;
+    if (!eventUrl) return '';
+    const title = encodeURIComponent(event.title || '');
+    const url = encodeURIComponent(eventUrl);
+    const linkStyle = 'color:#2271b1;text-decoration:underline;font-size:11px;margin-right:10px;font-weight:500';
+
+    const fb = `<a href="https://www.facebook.com/sharer/sharer.php?u=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">Facebook</a>`;
+    const x = `<a href="https://x.com/intent/tweet?text=${title}&url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">X</a>`;
+    const li = `<a href="https://www.linkedin.com/sharing/share-offsite/?url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">LinkedIn</a>`;
+    const email = `<a href="mailto:?subject=${title}&body=${url}" style="${linkStyle}">${__('Email', 'agenticdaisy-calendar')}</a>`;
+
+    return `<div style="margin-top:4px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Share:', 'agenticdaisy-calendar')}</span>${fb}${x}${li}${email}</div>`;
+};
+
+/**
+ * Build a "View Map" link for an event's location.
+ * Uses Google Maps when an API key is configured, otherwise OpenStreetMap.
+ * Returns empty string if no location.
+ */
+const buildMapLink = (event) => {
+    const location = event.location || '';
+    if (!location) return '';
+    const encoded = encodeURIComponent(location);
+    if (window.webcalApiSettings?.mapProvider === 'google' && window.webcalApiSettings?.googleMapsApiKey) {
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
+        return `<a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:500">${__('View on Google Maps', 'agenticdaisy-calendar')} &#x2197;</a>`;
+    }
+    const mapsUrl = `https://www.openstreetmap.org/search?query=${encoded}`;
+    return `<a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:500">${__('View on OpenStreetMap', 'agenticdaisy-calendar')} &#x2197;</a>`;
+};
+
+const formatCalendarTime = (date) => {
+    const d = date instanceof Date ? date : date.toDate();
+    return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: isHour12() });
+};
+
+const formatTime = (dateStr, allDay) => {
+    if (allDay) return __('All day', 'agenticdaisy-calendar');
+    const date = new Date(dateStr);
+    return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: isHour12() });
+};
+
+const formatDateFull = (dateStr) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+};
+
+const formatDateShort = (dateStr) => {
+    const date = new Date(dateStr);
+    return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+};
+
+const getDateKey = (dateStr) => {
+    const d = new Date(dateStr);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Category legend bar with colored checkboxes + subscribed calendars. */
+const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, onToggle, onShowAll, onHideAll }) => {
+    const layers = window.webcalApiSettings?.layers || [];
+    if ((!categories || categories.length === 0) && !hasUncategorized && layers.length === 0) return null;
+
+    return (
+        <div className="webcal-category-legend">
+            {categories.map(cat => (
+                <label key={cat.id} className="webcal-category-legend__item">
+                    <input
+                        type="checkbox"
+                        checked={!hiddenCategories.has(cat.id)}
+                        onChange={() => onToggle(cat.id)}
+                    />
+                    <span className="webcal-category-dot" style={{ backgroundColor: cat.color || '#0073aa' }}></span>
+                    {cat.name}
+                </label>
+            ))}
+            {hasUncategorized && (
+                <label className="webcal-category-legend__item">
+                    <input
+                        type="checkbox"
+                        checked={!hiddenCategories.has(null)}
+                        onChange={() => onToggle(null)}
+                    />
+                    <span className="webcal-category-dot" style={{ backgroundColor: '#a7aaad' }}></span>
+                    {__('Uncategorized', 'agenticdaisy-calendar')}
+                </label>
+            )}
+            {layers.length > 0 && (
+                <span className="webcal-category-legend__separator" style={{ borderLeft: '1px solid #ccc', marginLeft: 8, paddingLeft: 8 }}>
+                    {layers.map(layer => (
+                        <span key={layer.layerUser} className="webcal-category-legend__item" style={{ display: 'inline-flex', alignItems: 'center', marginRight: 12 }}>
+                            <span className="webcal-category-dot" style={{ backgroundColor: layer.color }}></span>
+                            {layer.name}
+                        </span>
+                    ))}
+                </span>
+            )}
+            <span className="webcal-category-legend__actions">
+                <button type="button" className="webcal-category-legend__link" onClick={onShowAll}>{__('All', 'agenticdaisy-calendar')}</button>
+                {' / '}
+                <button type="button" className="webcal-category-legend__link" onClick={onHideAll}>{__('None', 'agenticdaisy-calendar')}</button>
+            </span>
+        </div>
+    );
+};
+
+/** Agenda/list view — chronological event list grouped by date. */
+const AgendaView = ({ events, loading }) => {
+    const [expandedId, setExpandedId] = useState(null);
+
+    if (loading) {
+        return (
+            <div className="webcal-frontend-loading" style={{ position: 'relative', minHeight: '200px' }}>
+                <span className="webcal-frontend-loading__spinner"></span>
+                {__('Loading events...', 'agenticdaisy-calendar')}
+            </div>
+        );
+    }
+
+    if (!events || events.length === 0) {
+        return <div className="webcal-agenda__empty">{__('No events in this period.', 'agenticdaisy-calendar')}</div>;
+    }
+
+    // Sort events chronologically
+    const sorted = [...events].sort((a, b) => new Date(a.start) - new Date(b.start));
+
+    // Group by date
+    const groups = [];
+    let currentDateKey = null;
+    let currentGroup = null;
+    for (const event of sorted) {
+        const dk = getDateKey(event.start);
+        if (dk !== currentDateKey) {
+            currentDateKey = dk;
+            currentGroup = { dateKey: dk, dateLabel: formatDateFull(event.start), events: [] };
+            groups.push(currentGroup);
+        }
+        currentGroup.events.push(event);
+    }
+
+    const toggleExpand = (key) => {
+        setExpandedId(prev => prev === key ? null : key);
+    };
+
+    return (
+        <div className="webcal-agenda">
+            {groups.map(group => (
+                <div key={group.dateKey} className="webcal-agenda__date-group">
+                    <div className="webcal-agenda__date-header">{group.dateLabel}</div>
+                    {group.events.map(event => {
+                        const eventKey = `${event.id}-${event.start}`;
+                        const isExpanded = expandedId === eventKey;
+                        const color = event.category_color || '#0073aa';
+
+                        return (
+                            <div key={eventKey} className="webcal-agenda__event" onClick={() => toggleExpand(eventKey)}>
+                                <div className="webcal-agenda__event-row">
+                                    <span className="webcal-category-dot" style={{ backgroundColor: color }}></span>
+                                    <span className="webcal-agenda__event-time">
+                                        {formatTime(event.start, event.allDay)}
+                                    </span>
+                                    <span className="webcal-agenda__event-title">{event.title}</span>
+                                    {event.location && (
+                                        <span className="webcal-agenda__event-location">{event.location}</span>
+                                    )}
+                                </div>
+                                {isExpanded && (event.featured_image_url || event.description || (event.attachments && event.attachments.length > 0)) && (
+                                    <div className="webcal-agenda__event-details">
+                                        {event.featured_image_url && (
+                                            <img
+                                                src={event.featured_image_url}
+                                                alt={event.title}
+                                                className="webcal-agenda__event-image"
+                                            />
+                                        )}
+                                        {event.description && (
+                                            event.description_format === 'html'
+                                                ? <div className="webcal-agenda__event-description"
+                                                       dangerouslySetInnerHTML={{ __html: event.description }} />
+                                                : <p className="webcal-agenda__event-description">{event.description}</p>
+                                        )}
+                                        <EventAttachments attachments={event.attachments} />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            ))}
+        </div>
+    );
+};
+
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories }) => {
+    const calendarRef = useRef(null);
+    const containerRef = useRef(null);
+    const allEventsRef = useRef([]);
+    const [title, setTitle] = useState('');
+    const [currentView, setCurrentView] = useState(initialView || 'month');
+    const [loading, setLoading] = useState(true);
+    const [categories, setCategories] = useState([]);
+    const [hiddenCategories, setHiddenCategories] = useState(new Set());
+    const hiddenCategoriesRef = useRef(new Set());
+    const [hasUncategorized, setHasUncategorized] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const searchTermRef = useRef('');
+    // Shared navigation date — synced across views so switching views preserves position
+    const navigatedDateRef = useRef(
+        initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)
+            ? new Date(...initialMonth.split('-').map(Number).map((v, i) => i === 1 ? v - 1 : v))
+            : new Date()
+    );
+    // For list view navigation (independent of Toast UI)
+    const [listDate, setListDate] = useState(() => {
+        if (initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)) {
+            const [y, m] = initialMonth.split('-').map(Number);
+            return new Date(y, m - 1, 1);
+        }
+        return new Date();
+    });
+
+    // Fetch categories once on mount (only if legend is enabled)
+    useEffect(() => {
+        if (!showCategories) return;
+        apiFetch({ path: '/webcal/v1/categories' })
+            .then(data => setCategories(data))
+            .catch(() => {});
+    }, [showCategories]);
+
+    /** Map a REST event to a Toast UI event object. */
+    const mapEventForCalendar = useCallback((event) => {
+        // Category color takes priority, then layer color, then default
+        let color = event.category_color;
+        if (!color && event.createdBy) {
+            const layers = window.webcalApiSettings?.layers || [];
+            const layer = layers.find(l => l.layerUser === event.createdBy);
+            if (layer) {
+                color = layer.color;
+            }
+        }
+        color = color || '#0073aa';
+
+        return {
+            id: String(event.id) + ':' + event.start,
+            calendarId: '1',
+            title: event.title,
+            start: event.start,
+            end: event.end,
+            body: event.description || '',
+            raw: {
+                eventId: event.id,
+                eventUrl: event.url || '',
+                attachments: event.attachments || [],
+                isHoliday: event.isHoliday,
+                rrule: event.rrule || '',
+                createdBy: event.createdBy || '',
+                featuredImageUrl: event.featured_image_url || '',
+            },
+            location: event.location || '',
+            category: event.allDay ? 'allday' : 'time',
+            attendees: event.participants || [],
+            isReadOnly: true,
+            backgroundColor: color,
+            borderColor: color,
+            color: contrastTextColor(color),
+        };
+    }, []);
+
+    /** Re-render the calendar with events filtered by hidden categories and search term.
+     *  Uses clear()+createEvents() which is reliable across all Toast UI versions. */
+    const renderFilteredEvents = useCallback((events, hidden, term) => {
+        if (!calendarRef.current) return;
+        const lc = (term || '').toLowerCase();
+        const filtered = events.filter(e => {
+            if (hidden.has(e.category_id)) return false;
+            if (!lc) return true;
+            return (e.title || '').toLowerCase().includes(lc)
+                || (e.description || '').toLowerCase().includes(lc)
+                || (e.location || '').toLowerCase().includes(lc);
+        });
+        calendarRef.current.clear();
+        calendarRef.current.createEvents(filtered.map(mapEventForCalendar));
+    }, [mapEventForCalendar]);
+
+    const updateTitle = (calendarOrDate, viewName) => {
+        if (viewName === 'list') {
+            const d = calendarOrDate instanceof Date ? calendarOrDate : new Date();
+            setTitle(new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(d));
+            return;
+        }
+        const calendar = calendarOrDate;
+        const date = calendar.getDate();
+        const vn = calendar.getViewName();
+        const options = { month: 'long', year: 'numeric' };
+        if (vn === 'day') options.day = 'numeric';
+        setTitle(new Intl.DateTimeFormat(undefined, options).format(date.toDate()));
+    };
+
+    const fetchEvents = useCallback((startISO, endISO) => {
+        let basePath = `/webcal/v1/events?start_date=${startISO}&end_date=${endISO}`;
+        if (users) {
+            basePath += `&users=${encodeURIComponent(users)}`;
+        }
+        if (category) {
+            basePath += `&category=${encodeURIComponent(category)}`;
+        }
+
+        setLoading(true);
+
+        // Fetch with parse:false to access pagination headers, then auto-fetch remaining pages.
+        apiFetch({ path: basePath, parse: false }).then(async (response) => {
+            const firstPage = await response.json();
+            const totalPages = parseInt(response.headers.get('X-WP-TotalPages') || '1', 10);
+
+            if (totalPages <= 1) {
+                return firstPage;
+            }
+
+            // Fetch remaining pages in parallel
+            const remaining = [];
+            for (let p = 2; p <= totalPages; p++) {
+                remaining.push(
+                    apiFetch({ path: `${basePath}&page=${p}` })
+                );
+            }
+            const pages = await Promise.all(remaining);
+            return firstPage.concat(...pages);
+        }).then((data) => {
+            allEventsRef.current = data;
+            setHasUncategorized(data.some(e => e.category_id == null));
+            if (calendarRef.current && currentView !== 'list') {
+                renderFilteredEvents(data, hiddenCategoriesRef.current, searchTermRef.current);
+            }
+            setLoading(false);
+        }).catch(() => {
+            allEventsRef.current = [];
+            setLoading(false);
+        });
+    }, [users, category, currentView, renderFilteredEvents]);
+
+    const fetchEventsFromCalendar = useCallback((calendar) => {
+        const start = calendar.getDateRangeStart().toDate().toISOString();
+        const end = calendar.getDateRangeEnd().toDate().toISOString();
+        fetchEvents(start, end);
+    }, [fetchEvents]);
+
+    const fetchEventsForList = useCallback((date) => {
+        const start = new Date(date.getFullYear(), date.getMonth(), 1);
+        const end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
+        fetchEvents(start.toISOString(), end.toISOString());
+    }, [fetchEvents]);
+
+    // Initialize Toast UI calendar for non-list views
+    useEffect(() => {
+        if (currentView === 'list') {
+            // Sync list date from shared navigation position
+            const syncDate = navigatedDateRef.current;
+            setListDate(syncDate);
+            updateTitle(syncDate, 'list');
+            fetchEventsForList(syncDate);
+            return;
+        }
+
+        if (!containerRef.current) return;
+
+        const calendar = new Calendar(containerRef.current, {
+            defaultView: currentView,
+            useDetailPopup: true,
+            isReadOnly: true,
+            week: { taskView: false },
+            usageStatistics: false,
+            timezone: {
+                zones: [
+                    {
+                        timezoneName: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                        displayLabel: 'Local',
+                    },
+                ],
+            },
+            template: {
+                time(event) {
+                    const start = formatCalendarTime(event.start);
+                    const repeat = event.raw?.rrule ? '<span title="Recurring" style="margin-right:2px">\u21BB</span>' : '';
+                    return `<span>${start}</span> ${repeat}<span>${event.title}</span>`;
+                },
+                allday(event) {
+                    const repeat = event.raw?.rrule ? '<span title="Recurring" style="margin-right:2px">\u21BB</span>' : '';
+                    return `${repeat}<span>${event.title}</span>`;
+                },
+                timegridDisplayPrimaryTime({ time }) {
+                    return formatCalendarTime(time);
+                },
+                timegridDisplayTime({ time }) {
+                    return formatCalendarTime(time);
+                },
+                popupDetailLocation({ location }) {
+                    if (!location) return '';
+                    const mapLink = buildMapLink({ location });
+                    let html = location;
+                    if (mapLink) {
+                        html += `<div style="margin-top:4px">${mapLink}</div>`;
+                    }
+                    return html;
+                },
+            },
+        });
+
+        calendarRef.current = calendar;
+
+        // Fix popup positioning for multi-calendar pages and themes that add
+        // position: relative to content wrappers.
+        //
+        // Toast UI popups use position: absolute with document-absolute coordinates
+        // (viewport getBoundingClientRect() + window.scrollY). This breaks when any
+        // ancestor has position: relative/absolute/fixed, because CSS position:
+        // absolute offsets become relative to that ancestor instead of the document.
+        //
+        // We detect displacement at runtime via getBoundingClientRect() and correct
+        // the top/left values. We measure scroll position from
+        // document.documentElement.getBoundingClientRect() instead of window.scrollY
+        // because scrollY can be stale on iOS during momentum scrolling or address
+        // bar collapse. A requestAnimationFrame re-check handles cases where iOS
+        // WebKit processes layout asynchronously.
+        const popupObservers = [];
+        const popupRafs = [];
+        const popupSlots = containerRef.current.querySelectorAll(
+            '.toastui-calendar-see-more-popup-slot, '
+            + '.toastui-calendar-event-detail-popup-slot, '
+            + '.toastui-calendar-event-form-popup-slot'
+        );
+
+        popupSlots.forEach((slot) => {
+            let lastTop = null;
+            let lastLeft = null;
+
+            const correctPopup = () => {
+                const popup = slot.firstElementChild;
+                if (!popup || !popup.style || !popup.style.top) {
+                    lastTop = null;
+                    lastLeft = null;
+                    return;
+                }
+
+                const rawTop = parseFloat(popup.style.top);
+                const rawLeft = parseFloat(popup.style.left) || 0;
+                if (isNaN(rawTop)) return;
+
+                // Guard: skip values we just set (prevents feedback loop)
+                if (lastTop !== null
+                    && Math.abs(rawTop - lastTop) < 1
+                    && Math.abs(rawLeft - lastLeft) < 1) {
+                    return;
+                }
+
+                // Measure scroll offset from the document element's rect instead of
+                // window.scrollY/scrollX. getBoundingClientRect() is always current,
+                // while scrollY can lag on iOS during momentum scroll or when the
+                // Safari address bar collapses/expands.
+                const docRect = document.documentElement.getBoundingClientRect();
+                const scrollY = -docRect.top;
+                const scrollX = -docRect.left;
+
+                // Toast UI sets rawTop/rawLeft as document-absolute coordinates.
+                // Intended viewport position = raw value minus scroll offset.
+                const intendedY = rawTop - scrollY;
+                const intendedX = rawLeft - scrollX;
+
+                // Actual viewport position (displaced by positioned ancestors):
+                const rect = popup.getBoundingClientRect();
+                const deltaY = rect.top - intendedY;
+                const deltaX = rect.left - intendedX;
+
+                if (Math.abs(deltaY) > 2 || Math.abs(deltaX) > 2) {
+                    lastTop = rawTop - deltaY;
+                    lastLeft = rawLeft - deltaX;
+                    popup.style.top = lastTop + 'px';
+                    popup.style.left = lastLeft + 'px';
+                } else {
+                    lastTop = rawTop;
+                    lastLeft = rawLeft;
+                }
+
+                // Clamp to right viewport edge so popups don't overflow off-screen
+                const popupRect = popup.getBoundingClientRect();
+                const rightOverflow = popupRect.right - window.innerWidth;
+                if (rightOverflow > 0) {
+                    const clampedLeft = parseFloat(popup.style.left) - rightOverflow - 8;
+                    lastLeft = Math.max(0, clampedLeft);
+                    popup.style.left = lastLeft + 'px';
+                }
+            };
+
+            const observer = new MutationObserver(() => {
+                correctPopup();
+                // Re-check after browser completes layout — handles iOS WebKit
+                // where layout may be processed asynchronously after DOM changes.
+                const rafId = requestAnimationFrame(() => {
+                    requestAnimationFrame(correctPopup);
+                });
+                popupRafs.push(rafId);
+            });
+
+            observer.observe(slot, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['style'],
+            });
+            popupObservers.push(observer);
+        });
+
+        // Inject footer (View Event Details, .ics download, share links) into
+        // Toast UI's event detail popup.  Primary trigger is clickEvent which
+        // gives us the event ID directly — no fragile title matching needed.
+        // A MutationObserver on the popup slot provides a secondary trigger.
+        //
+        // Title-based matching fails when WordPress's wp_staticize_emoji
+        // converts emoji to <img> tags: the popup's textContent loses the
+        // emoji, so "🏀 Virginia…" !== " Virginia…".
+        const detailPopupSlot = containerRef.current.querySelector('.toastui-calendar-event-detail-popup-slot');
+        let lastClickedEventId = null;
+
+        const injectPopupFooter = (popupEl) => {
+            if (!popupEl) return;
+            if (popupEl.querySelector('.webcal-popup-footer')) return;
+
+            const detailSection = popupEl.querySelector('.toastui-calendar-section-detail');
+            if (!detailSection) return;
+
+            const events = allEventsRef.current || [];
+
+            // Primary: match by ID from the last clickEvent callback.
+            // Fallback: match by title textContent (works when titles have no emoji).
+            let matchedEvent = null;
+            if (lastClickedEventId != null) {
+                matchedEvent = events.find(e => String(e.id) === String(lastClickedEventId));
+            }
+            if (!matchedEvent) {
+                const titleEl = popupEl.querySelector('.toastui-calendar-template-popupDetailTitle');
+                const eventTitle = titleEl?.textContent?.trim() || '';
+                if (eventTitle) {
+                    matchedEvent = events.find(e => e.title === eventTitle)
+                        || events.find(e => e.title?.includes(eventTitle));
+                }
+            }
+            if (!matchedEvent) return;
+
+            const eventId = matchedEvent.id;
+            const eventUrl = matchedEvent.url;
+            const root = window.webcalApiSettings?.root || '/wp-json/';
+            const nonce = window.webcalApiSettings?.nonce || '';
+            const icsUrl = `${root}webcal/v1/events/${eventId}/export?_wpnonce=${nonce}`;
+            let footerHtml = '<div class="webcal-popup-footer" style="margin-top:8px;padding-top:8px;border-top:1px solid #eee">';
+            if (matchedEvent.featured_image_url) {
+                footerHtml += `<img src="${matchedEvent.featured_image_url}" alt="" style="max-width:100%;max-height:120px;border-radius:4px;margin-bottom:8px;display:block;object-fit:cover" />`;
+            }
+            if (eventUrl) {
+                footerHtml += `<a href="${eventUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:block;margin-bottom:6px">${__('View Event Details', 'agenticdaisy-calendar')} &rarr;</a>`;
+            }
+            footerHtml += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
+            footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: matchedEvent.location || '', title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
+            footerHtml += buildShareLinks({ raw: { eventUrl: matchedEvent.url }, title: matchedEvent.title });
+            footerHtml += '</div>';
+            detailSection.insertAdjacentHTML('afterend', footerHtml);
+        };
+
+        // clickEvent fires synchronously during the click handler, before the
+        // MutationObserver callback.  Stash the ID so both the observer and
+        // the rAF fallback can use it for matching.
+        calendar.on('clickEvent', ({ event }) => {
+            lastClickedEventId = event?.id ?? null;
+            requestAnimationFrame(() => {
+                const popup = detailPopupSlot?.querySelector('.toastui-calendar-popup-container');
+                injectPopupFooter(popup);
+            });
+        });
+
+        if (detailPopupSlot) {
+            const detailObserver = new MutationObserver((mutations) => {
+                for (const mutation of mutations) {
+                    if (mutation.type === 'childList' && mutation.addedNodes.length > 0) {
+                        for (const node of mutation.addedNodes) {
+                            if (node.nodeType === 1 && node.classList.contains('toastui-calendar-popup-container')) {
+                                injectPopupFooter(node);
+                            }
+                        }
+                    }
+                }
+            });
+            detailObserver.observe(detailPopupSlot, { childList: true });
+            popupObservers.push(detailObserver);
+        }
+
+        // Sync calendar date from shared navigation position
+        calendar.setDate(navigatedDateRef.current);
+
+        updateTitle(calendar);
+        fetchEventsFromCalendar(calendar);
+
+        return () => {
+            popupObservers.forEach(o => o.disconnect());
+            popupRafs.forEach(id => cancelAnimationFrame(id));
+            calendar.destroy();
+            calendarRef.current = null;
+        };
+    }, [currentView]);
+
+    /** Toggle a category on/off by re-rendering filtered events. */
+    const toggleCategory = (catId) => {
+        const next = new Set(hiddenCategories);
+        if (next.has(catId)) {
+            next.delete(catId);
+        } else {
+            next.add(catId);
+        }
+        setHiddenCategories(next);
+        hiddenCategoriesRef.current = next;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, next, searchTermRef.current);
+        }
+    };
+
+    const showAllCategories = () => {
+        const empty = new Set();
+        setHiddenCategories(empty);
+        hiddenCategoriesRef.current = empty;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, empty, searchTermRef.current);
+        }
+    };
+
+    const hideAllCategories = () => {
+        const allIds = new Set([...categories.map(c => c.id), null]);
+        setHiddenCategories(allIds);
+        hiddenCategoriesRef.current = allIds;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, allIds, searchTermRef.current);
+        }
+    };
+
+    const filterEventsForList = useCallback((events, hidden, term) => {
+        const lc = (term || '').toLowerCase();
+        return events.filter(e => {
+            if (hidden.has(e.category_id)) return false;
+            if (!lc) return true;
+            return (e.title || '').toLowerCase().includes(lc)
+                || (e.description || '').toLowerCase().includes(lc)
+                || (e.location || '').toLowerCase().includes(lc);
+        });
+    }, []);
+
+    const handlePrev = useCallback(() => {
+        if (currentView === 'list') {
+            const prev = new Date(listDate.getFullYear(), listDate.getMonth() - 1, 1);
+            setListDate(prev);
+            navigatedDateRef.current = prev;
+            updateTitle(prev, 'list');
+            fetchEventsForList(prev);
+        } else {
+            calendarRef.current.prev();
+            navigatedDateRef.current = calendarRef.current.getDate().toDate();
+            updateTitle(calendarRef.current);
+            fetchEventsFromCalendar(calendarRef.current);
+        }
+    }, [currentView, listDate, fetchEventsForList, fetchEventsFromCalendar]);
+
+    const handleNext = useCallback(() => {
+        if (currentView === 'list') {
+            const next = new Date(listDate.getFullYear(), listDate.getMonth() + 1, 1);
+            setListDate(next);
+            navigatedDateRef.current = next;
+            updateTitle(next, 'list');
+            fetchEventsForList(next);
+        } else {
+            calendarRef.current.next();
+            navigatedDateRef.current = calendarRef.current.getDate().toDate();
+            updateTitle(calendarRef.current);
+            fetchEventsFromCalendar(calendarRef.current);
+        }
+    }, [currentView, listDate, fetchEventsForList, fetchEventsFromCalendar]);
+
+    const handleToday = useCallback(() => {
+        if (currentView === 'list') {
+            const today = new Date();
+            setListDate(today);
+            navigatedDateRef.current = today;
+            updateTitle(today, 'list');
+            fetchEventsForList(today);
+        } else {
+            calendarRef.current.today();
+            navigatedDateRef.current = calendarRef.current.getDate().toDate();
+            updateTitle(calendarRef.current);
+            fetchEventsFromCalendar(calendarRef.current);
+        }
+    }, [currentView, fetchEventsForList, fetchEventsFromCalendar]);
+
+    // Keyboard shortcuts: arrows navigate, T = today
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            const tag = document.activeElement?.tagName;
+            if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+                || document.activeElement?.isContentEditable) {
+                return;
+            }
+            switch (e.key) {
+                case 'ArrowLeft':
+                    e.preventDefault();
+                    handlePrev();
+                    break;
+                case 'ArrowRight':
+                    e.preventDefault();
+                    handleNext();
+                    break;
+                case 't':
+                case 'T':
+                    e.preventDefault();
+                    handleToday();
+                    break;
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        return () => document.removeEventListener('keydown', handleKeyDown);
+    }, [handlePrev, handleNext, handleToday]);
+
+    const filteredListEvents = filterEventsForList(allEventsRef.current, hiddenCategories, searchTerm);
+
+    return (
+        <div className="webcal-frontend-container">
+            <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
+                <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
+                <button className="button" onClick={handlePrev}>&lt;</button>
+                <button className="button" onClick={handleNext}>&gt;</button>
+                <h2 className="webcal-frontend-title" style={{ margin: 0 }}>{title}</h2>
+                <div style={{ flexGrow: 1 }}></div>
+                <a
+                    className="button webcal-export-button"
+                    href={`${window.webcalApiSettings?.root || '/wp-json/'}webcal/v1/events/export?_wpnonce=${window.webcalApiSettings?.nonce || ''}`}
+                    title={__('Download calendar as .ics file', 'agenticdaisy-calendar')}
+                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
+                >
+                    <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
+                </a>
+                <button
+                    className="button webcal-print-button"
+                    onClick={() => window.print()}
+                    title={__('Print calendar', 'agenticdaisy-calendar')}
+                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
+                >
+                    <PrintIcon />{__('Print', 'agenticdaisy-calendar')}
+                </button>
+                {window.webcalApiSettings?.canEdit && (
+                    <a
+                        className="button button-primary webcal-add-event-button"
+                        href={window.webcalApiSettings.adminEventsUrl || '#'}
+                        title={__('Add a new event', 'agenticdaisy-calendar')}
+                        style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px', padding: '4px 12px', backgroundColor: '#2271b1', color: '#fff', borderRadius: '3px', textDecoration: 'none', border: '1px solid #2271b1', cursor: 'pointer' }}
+                    >
+                        <PlusIcon />{__('Add Event', 'agenticdaisy-calendar')}
+                    </a>
+                )}
+                <input
+                    type="text"
+                    className="webcal-search-input"
+                    placeholder={__('Search events...', 'agenticdaisy-calendar')}
+                    value={searchTerm}
+                    onChange={(e) => {
+                        setSearchTerm(e.target.value);
+                        searchTermRef.current = e.target.value;
+                        if (currentView !== 'list') {
+                            renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, e.target.value);
+                        }
+                    }}
+                    style={{ padding: '4px 8px', fontSize: '13px', minWidth: '140px' }}
+                />
+                <select
+                    value={currentView}
+                    onChange={(e) => setCurrentView(e.target.value)}
+                    className="webcal-view-selector"
+                >
+                    <option value="month">{__('Month', 'agenticdaisy-calendar')}</option>
+                    <option value="week">{__('Week', 'agenticdaisy-calendar')}</option>
+                    <option value="day">{__('Day', 'agenticdaisy-calendar')}</option>
+                    <option value="list">{__('List', 'agenticdaisy-calendar')}</option>
+                </select>
+            </div>
+            {showCategories && !category && (
+                <CategoryLegend
+                    categories={categories}
+                    hiddenCategories={hiddenCategories}
+                    hasUncategorized={hasUncategorized}
+                    onToggle={toggleCategory}
+                    onShowAll={showAllCategories}
+                    onHideAll={hideAllCategories}
+                />
+            )}
+            {currentView === 'list' ? (
+                <AgendaView events={filteredListEvents} loading={loading} />
+            ) : (
+                <div className="webcal-frontend-calendar-wrapper">
+                    <div ref={containerRef} style={{ height: '600px' }}></div>
+                    {loading && (
+                        <div className="webcal-frontend-loading">
+                            <span className="webcal-frontend-loading__spinner"></span>
+                            {__('Loading events...', 'agenticdaisy-calendar')}
+                        </div>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+};
+
+const Chevron = ({ expanded }) => (
+    <svg
+        className={`webcal-upcoming-event__chevron${expanded ? ' webcal-upcoming-event__chevron--expanded' : ''}`}
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        xmlns="http://www.w3.org/2000/svg"
+    >
+        <path d="M7.5 4.5l5.5 5.5-5.5 5.5" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+);
+
+const EventAttachments = ({ attachments }) => {
+    if (!attachments || attachments.length === 0) return null;
+    return (
+        <div className="webcal-upcoming-event__attachments">
+            <div className="webcal-upcoming-event__attachments-label">{__('Attachments', 'agenticdaisy-calendar')}</div>
+            {attachments.map((a, i) => {
+                const isImage = /\.(jpe?g|png|gif|webp|svg)$/i.test(a.filename);
+                return (
+                    <div key={i}>
+                        {isImage && (
+                            <a href={a.url} target="_blank" rel="noopener noreferrer">
+                                <img src={a.url} alt={a.filename} className="webcal-upcoming-event__attachment-thumb" />
+                            </a>
+                        )}
+                        <a href={a.url} target="_blank" rel="noopener noreferrer" className="webcal-upcoming-event__attachment-link">
+                            {a.filename}
+                        </a>
+                    </div>
+                );
+            })}
+        </div>
+    );
+};
+
+const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, showTime, showLocation, showDescription, layout, users }) => {
+    const [events, setEvents] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [expandedId, setExpandedId] = useState(null);
+
+    useEffect(() => {
+        const now = new Date();
+        const end = new Date(now);
+        end.setDate(end.getDate() + parseInt(dateRange, 10));
+
+        let path = `/webcal/v1/events?start_date=${now.toISOString()}&end_date=${end.toISOString()}`;
+        if (users) {
+            path += `&users=${encodeURIComponent(users)}`;
+        }
+
+        apiFetch({ path }).then((data) => {
+            let filtered = data;
+            if (category) {
+                const catId = parseInt(category, 10);
+                filtered = filtered.filter(e => e.category_id === catId);
+            }
+            filtered.sort((a, b) => new Date(a.start) - new Date(b.start));
+            filtered = filtered.slice(0, numberOfEvents);
+            setEvents(filtered);
+            setLoading(false);
+        }).catch(() => {
+            setLoading(false);
+        });
+    }, [numberOfEvents, category, dateRange]);
+
+    if (loading) {
+        return <div className="webcal-upcoming-events-loading">{__('Loading events...', 'agenticdaisy-calendar')}</div>;
+    }
+
+    if (events.length === 0) {
+        return <div className="webcal-upcoming-events-empty">{__('No upcoming events.', 'agenticdaisy-calendar')}</div>;
+    }
+
+    const isCompact = layout === 'compact';
+
+    const toggleExpand = (eventKey) => {
+        setExpandedId(prev => prev === eventKey ? null : eventKey);
+    };
+
+    return (
+        <ul className={`webcal-upcoming-events ${isCompact ? 'webcal-upcoming-events--compact' : ''}`}>
+            {events.map((event) => {
+                const eventKey = `${event.id}-${event.start}`;
+                const isExpanded = expandedId === eventKey;
+
+                return (
+                    <li key={eventKey} className="webcal-upcoming-event">
+                        <div className="webcal-upcoming-event__header" onClick={() => toggleExpand(eventKey)}>
+                            <div className="webcal-upcoming-event__header-content">
+                                <div className="webcal-upcoming-event__title">{event.title}</div>
+                                <div>
+                                    {showDate && (
+                                        <span className="webcal-upcoming-event__date">{formatDateShort(event.start)}</span>
+                                    )}
+                                    {showTime && !event.allDay && (
+                                        <span className="webcal-upcoming-event__time">{formatTime(event.start, event.allDay)}</span>
+                                    )}
+                                    {showTime && event.allDay && (
+                                        <span className="webcal-upcoming-event__time">{__('All day', 'agenticdaisy-calendar')}</span>
+                                    )}
+                                    {showLocation && event.location && (
+                                        <span className="webcal-upcoming-event__location">{event.location}</span>
+                                    )}
+                                </div>
+                            </div>
+                            <Chevron expanded={isExpanded} />
+                        </div>
+                        <div className={`webcal-upcoming-event__details${isExpanded ? ' webcal-upcoming-event__details--open' : ''}`}>
+                            <div className="webcal-upcoming-event__details-inner">
+                                {event.featured_image_url && (
+                                    <img
+                                        src={event.featured_image_url}
+                                        alt={event.title}
+                                        className="webcal-upcoming-event__featured-image"
+                                    />
+                                )}
+                                {event.description && (
+                                    event.description_format === 'html'
+                                        ? <div className="webcal-upcoming-event__description"
+                                               dangerouslySetInnerHTML={{ __html: event.description }} />
+                                        : <p className="webcal-upcoming-event__description">{event.description}</p>
+                                )}
+                                {event.location && (
+                                    <div className="webcal-upcoming-event__map-link">
+                                        {window.webcalApiSettings?.mapProvider === 'google' && window.webcalApiSettings?.googleMapsApiKey ? (
+                                            <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`} target="_blank" rel="noopener noreferrer">
+                                                {__('View on Google Maps', 'agenticdaisy-calendar')} &#x2197;
+                                            </a>
+                                        ) : (
+                                            <a href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(event.location)}`} target="_blank" rel="noopener noreferrer">
+                                                {__('View on OpenStreetMap', 'agenticdaisy-calendar')} &#x2197;
+                                            </a>
+                                        )}
+                                    </div>
+                                )}
+                                <EventAttachments attachments={event.attachments} />
+                                {event.url && (
+                                    <div className="webcal-upcoming-event__event-link">
+                                        <a href={event.url}>
+                                            {__('View Event Details', 'agenticdaisy-calendar')} &rarr;
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+};
+
+/**
+ * Initialize a single calendar container element.
+ * Marks elements with data-wc-init to prevent double-initialization.
+ */
+const initCalendarElement = (el) => {
+    if (el.dataset.wcInit === '1') return;
+    el.dataset.wcInit = '1';
+
+    const data = window.webcalData || {};
+    const view = el.dataset.view || data.view || 'month';
+    const category = el.dataset.category || data.category || '';
+    const initialMonth = el.dataset.initialMonth || '';
+    const users = el.dataset.users || data.users || '';
+    const showCategories = el.dataset.showCategories !== 'false'
+        && data.showCategories !== 'false'
+        && data.showCategories !== false;
+
+    render(
+        <FrontendApp
+            view={view}
+            category={category}
+            user={data.user}
+            initialMonth={initialMonth}
+            users={users}
+            showCategories={showCategories}
+        />,
+        el
+    );
+};
+
+/**
+ * Initialize a single upcoming-events container element.
+ * Marks elements with data-wc-init to prevent double-initialization.
+ */
+const initUpcomingElement = (el) => {
+    if (el.dataset.wcInit === '1') return;
+    el.dataset.wcInit = '1';
+
+    render(
+        <UpcomingEventsList
+            numberOfEvents={parseInt(el.dataset.numEvents, 10) || 5}
+            category={el.dataset.category || ''}
+            dateRange={el.dataset.dateRange || '30'}
+            showDate={el.dataset.showDate !== 'false'}
+            showTime={el.dataset.showTime !== 'false'}
+            showLocation={el.dataset.showLocation === 'true'}
+            showDescription={el.dataset.showDescription === 'true'}
+            layout={el.dataset.layout || 'list'}
+            users={el.dataset.users || ''}
+        />,
+        el
+    );
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Guard against double-initialization when the script is loaded via
+    // multiple block viewScript handles pointing at the same file.
+    if (window.__webcalFrontendInit) return;
+    window.__webcalFrontendInit = true;
+
+    document.querySelectorAll('.webcalendar-frontend-root').forEach(initCalendarElement);
+    document.querySelectorAll('.webcalendar-upcoming-events-root').forEach(initUpcomingElement);
+
+    const submitRoot = document.querySelector('.webcalendar-submit-root');
+    if (submitRoot) {
+        render(<SubmitEventForm />, submitRoot);
+    }
+
+    // Elementor editor: when widgets are rendered dynamically in the preview
+    // iframe, DOMContentLoaded has already fired. Hook into Elementor's
+    // element-ready system to initialize widgets on demand.
+    if (window.elementorFrontend && window.elementorFrontend.hooks) {
+        window.elementorFrontend.hooks.addAction(
+            'frontend/element_ready/webcalendar-calendar.default',
+            ($element) => {
+                const el = $element[0]?.querySelector('.webcalendar-frontend-root')
+                    || $element[0];
+                if (el && el.classList.contains('webcalendar-frontend-root')) {
+                    el.removeAttribute('data-wc-init');
+                    initCalendarElement(el);
+                }
+            }
+        );
+
+        window.elementorFrontend.hooks.addAction(
+            'frontend/element_ready/webcalendar-upcoming-events.default',
+            ($element) => {
+                const el = $element[0]?.querySelector('.webcalendar-upcoming-events-root')
+                    || $element[0];
+                if (el && el.classList.contains('webcalendar-upcoming-events-root')) {
+                    el.removeAttribute('data-wc-init');
+                    initUpcomingElement(el);
+                }
+            }
+        );
+    }
+});

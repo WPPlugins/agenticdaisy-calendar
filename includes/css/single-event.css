@@ -1,0 +1,117 @@
+/**
+ * WebCalendar single event page styles.
+ *
+ * @package WebCalendar
+ */
+
+.webcal-single-event {
+	max-width: 720px;
+	margin: 0 auto;
+	font-size: 15px;
+	line-height: 1.65;
+	color: #1d2327;
+}
+.webcal-single-event img {
+	max-width: 100%;
+	height: auto;
+}
+.webcal-single-event__featured-img {
+	border-radius: 8px;
+	width: 100%;
+	height: auto;
+}
+.webcal-single-event__back {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	font-size: 13px;
+	color: #2271b1;
+	text-decoration: none;
+	margin-bottom: 16px;
+}
+.webcal-single-event__back:hover {
+	text-decoration: underline;
+}
+.webcal-single-event__meta {
+	color: #50575e;
+	margin-bottom: 20px;
+	font-size: 14px;
+	line-height: 1.5;
+}
+.webcal-single-event__description {
+	margin-bottom: 24px;
+	line-height: 1.65;
+	font-size: 15px;
+}
+.webcal-single-event__description p {
+	margin: 0 0 0.75em;
+}
+.webcal-single-event__participants {
+	margin-bottom: 24px;
+	font-size: 14px;
+	line-height: 1.5;
+	color: #50575e;
+}
+.webcal-single-event__participants h3 {
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	color: #787c82;
+	margin: 0 0 8px;
+}
+.webcal-single-event__participants ul {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.webcal-single-event__participants li {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 4px 10px;
+	background: #f0f0f1;
+	border-radius: 16px;
+	font-size: 13px;
+	color: #1d2327;
+}
+.webcal-single-event__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 24px;
+	padding-top: 16px;
+	border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+.webcal-single-event__actions a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 12px;
+	border: 1px solid rgba(0, 0, 0, 0.12);
+	border-radius: 4px;
+	color: #1d2327;
+	text-decoration: none;
+	font-size: 13px;
+	transition: background 0.15s;
+}
+.webcal-single-event__actions a:hover {
+	background: #f0f0f1;
+}
+.webcal-single-event__share {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-top: 12px;
+}
+.webcal-single-event__share a {
+	color: #50575e;
+	display: inline-flex;
+	transition: color 0.15s;
+}
+.webcal-single-event__share a:hover {
+	color: #2271b1;
+}

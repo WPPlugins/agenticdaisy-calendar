@@ -1,0 +1,44 @@
+<?php
+/**
+ * @license MIT
+ *
+ * Modified by webcalendar on 12-May-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ */
+
+declare(strict_types=1);
+
+namespace WebCalendarDeps\Icalendar\Writer\ValueWriter;
+
+use WebCalendarDeps\Icalendar\Recurrence\RRule;
+
+/**
+ * Writer for RECUR (RRULE) values
+ */
+class RecurWriter implements ValueWriterInterface
+{
+    #[\Override]
+    public function write(mixed $value): string
+    {
+        if (is_string($value)) {
+            return $value;
+        }
+
+        if (!$value instanceof RRule) {
+            throw new \InvalidArgumentException('RecurWriter expects RRule or string, got ' . gettype($value));
+        }
+
+        return $value->toString();
+    }
+
+    #[\Override]
+    public function getType(): string
+    {
+        return 'RECUR';
+    }
+
+    #[\Override]
+    public function canWrite(mixed $value): bool
+    {
+        return $value instanceof RRule || is_string($value);
+    }
+}
