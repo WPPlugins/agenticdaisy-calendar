@@ -5,7 +5,7 @@
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
-        'reference' => 'e6d32e40bae4376023496dbc5093330cd2ff0bd9',
+        'reference' => 'd900bb766adcd11bae8d33802abe45552014ba04',
         'name' => 'webcalendar/webcalendar',
         'dev' => false,
     ),
@@ -27,7 +27,7 @@
             'aliases' => array(
                 0 => '4.3.x-dev',
             ),
-            'reference' => 'e754eb53e31c11ad3449db2fb69597d956a0f983',
+            'reference' => '91848a74c336754fcc339af5331d956145834f22',
             'dev_requirement' => false,
         ),
         'psr/log' => array(
@@ -45,7 +45,7 @@
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
-            'reference' => 'e6d32e40bae4376023496dbc5093330cd2ff0bd9',
+            'reference' => 'd900bb766adcd11bae8d33802abe45552014ba04',
             'dev_requirement' => false,
         ),
     ),

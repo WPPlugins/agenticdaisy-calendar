@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 6.9
 Requires PHP: 8.2
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -219,6 +219,10 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.0.4 =
+* Fix: iCal import now preserves event times across time zones. DTSTART/DTEND TZID values are forwarded on import, and UTC or zoned times are rebased to the calendar's time zone, so imported events no longer appear shifted by several hours.
+* Bumped craigk5n/webcalendar-core to ^4.3.4 (includes the EventMapper time-zone import fixes).
+
 = 1.0.3 =
 * Fix: PdoFactory now parses DB_HOST the same way wpdb does — bare `localhost` resolves to a Unix socket, matching shared-hosting environments. Resolves PDOException [HY000] [2002] "Can't assign requested address" reported on plugin activation.
 * Fix: Activation no longer aborts on database connection errors — data seeding (categories, holiday calendar, layer subscriptions) is wrapped in try/catch and queued for lazy retry on the next admin request.
@@ -273,6 +277,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.0.4 =
+Fixes imported iCal events appearing at the wrong time when the source file uses UTC or a different time zone. Recommended for anyone importing .ics calendars.
 
 = 1.0.3 =
 Critical fix: plugin activation now succeeds on shared hosting with bare `DB_HOST=localhost`. Also fixes admin form save failures when no category was selected. Strongly recommended.

@@ -59,7 +59,7 @@
             "dist": {
                 "type": "path",
                 "url": "../webcalendar-core",
-                "reference": "e754eb53e31c11ad3449db2fb69597d956a0f983"
+                "reference": "91848a74c336754fcc339af5331d956145834f22"
             },
             "require": {
                 "craigk5n/php-icalendar-core": "^1.1.0",
