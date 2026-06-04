@@ -435,7 +435,12 @@ class Container {
 				);
 
 			case 'event_mapper':
-				return new EventMapper();
+				// Pass the site timezone so the importer rebases absolute (UTC "Z"
+				// or zoned "TZID") date-times to local wall-clock before they are
+				// stored in the timezone-naive webcal tables. Without this, UTC
+				// times are stored verbatim and appear shifted by the UTC offset
+				// (e.g. 1 hour during BST).
+				return new EventMapper( wp_timezone() );
 
 			case 'import_service':
 				$raw_max = get_option( 'webcal_import_max_events', 5000 );

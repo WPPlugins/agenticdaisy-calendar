@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.0.4
+ * Version:           1.0.5
  * Requires at least: 6.6
  * Requires PHP:      8.2
  * Author:            Agentic Daisy
@@ -23,7 +23,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.0.4' );
+define( 'WEBCALENDAR_WP_VERSION', '1.0.5' );
 
 /**
  * Path to the plugin root directory.

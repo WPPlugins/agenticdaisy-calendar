@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 6.9
 Requires PHP: 8.2
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -219,6 +219,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.0.5 =
+* Fix: iCal import time-zone conversion now actually runs. 1.0.4 shipped the core fix but did not pass the site time zone to the importer, so UTC (.ics "Z") and zoned times were still stored verbatim and imported events appeared shifted by the UTC offset (e.g. 1 hour during British Summer Time). The site time zone is now wired into the importer, so imported events land at the correct local time and day.
+
 = 1.0.4 =
 * Fix: iCal import now preserves event times across time zones. DTSTART/DTEND TZID values are forwarded on import, and UTC or zoned times are rebased to the calendar's time zone, so imported events no longer appear shifted by several hours.
 * Bumped craigk5n/webcalendar-core to ^4.3.4 (includes the EventMapper time-zone import fixes).
@@ -277,6 +280,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.0.5 =
+Completes the 1.0.4 time-zone fix: imported iCal events using UTC or a different time zone now actually land at the correct local time. Recommended for anyone importing .ics calendars (especially if you imported on 1.0.4 and saw times off by an hour).
 
 = 1.0.4 =
 Fixes imported iCal events appearing at the wrong time when the source file uses UTC or a different time zone. Recommended for anyone importing .ics calendars.
