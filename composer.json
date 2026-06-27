@@ -3,7 +3,7 @@
     "description": "WebCalendar WordPress Plugin",
     "type": "wordpress-plugin",
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.1",
         "craigk5n/webcalendar-core": "^4.3.4",
         "psr/log": "^3.0"
     },

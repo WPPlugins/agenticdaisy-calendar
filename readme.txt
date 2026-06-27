@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 6.9
 Requires PHP: 8.2
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -218,6 +218,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 9. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.0.6 =
+* Fix: Lowered minimum PHP requirement from 8.2 to 8.1. The distributed build already passes PHP 8.1 syntax checks; the header constraint was unnecessarily blocking installs on hosts running PHP 8.1.
 
 = 1.0.5 =
 * Fix: iCal import time-zone conversion now actually runs. 1.0.4 shipped the core fix but did not pass the site time zone to the importer, so UTC (.ics "Z") and zoned times were still stored verbatim and imported events appeared shifted by the UTC offset (e.g. 1 hour during British Summer Time). The site time zone is now wired into the importer, so imported events land at the correct local time and day.
