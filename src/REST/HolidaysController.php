@@ -258,14 +258,17 @@ class HolidaysController extends Controller {
 	 * Import holidays from a provider.
 	 */
 	public function import_standard_holidays( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$params  = $this->safe_params( $request );
-		$source  = $this->str( $params['source'] ?? 'nager' );
-		$country = $this->str( $params['country'] ?? 'US' );
-		$year    = $this->int( $params['year'] ?? 0 );
+		$params      = $this->safe_params( $request );
+		$source      = $this->str( $params['source'] ?? 'nager' );
+		$country     = $this->str( $params['country'] ?? 'US' );
+		$year_param  = $this->int( $params['year'] ?? 0 );
+		$current_year = (int) gmdate( 'Y' );
+		$year        = $year_param <= 0 ? $current_year : $year_param;
 
-		if ( $year <= 0 ) {
-			$year = (int) gmdate( 'Y' );
-		}
+		// Nager.Date returns single-year ICS; import 3 years when no year specified.
+		$years_to_import = ( 'nager' === $source && $year_param <= 0 )
+			? [ $year, $year + 1, $year + 2 ]
+			: [ $year ];
 
 		try {
 			$registry = $this->container->get_holiday_provider_registry();
@@ -280,7 +283,12 @@ class HolidaysController extends Controller {
 				);
 			}
 
-			$ics = $provider->fetch_holidays( $country, $year );
+			// Fetch all ICS content before touching import services — a
+			// RuntimeException here returns 502 without needing the services.
+			$ics_list = [];
+			foreach ( $years_to_import as $import_year ) {
+				$ics_list[] = $provider->fetch_holidays( $country, $import_year );
+			}
 
 			$import_svc = $this->container->get_import_service();
 			$action_svc = $this->container->get_event_action_service();
@@ -296,7 +304,9 @@ class HolidaysController extends Controller {
 				isEnabled: true
 			);
 
-			$import_svc->importIcal( $ics, $system_user );
+			foreach ( $ics_list as $ics ) {
+				$import_svc->importIcal( $ics, $system_user );
+			}
 
 			// Post-process: ensure all imported events for this creator have the Holiday category
 			$now    = new DateTimeImmutable();
@@ -312,7 +322,7 @@ class HolidaysController extends Controller {
 					'success' => true,
 					'source'  => $source,
 					'country' => $country,
-					'year'    => $year,
+					'years'   => $years_to_import,
 				],
 				200
 			);

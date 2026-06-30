@@ -52,6 +52,42 @@ class Plugin {
 		$profile_prefs->init();
 
 		add_action( 'rest_api_init', [ $this, 'register_rest_routes' ] );
+
+		// WP REST API JSON-encodes all response bodies by default. For raw
+		// file-download routes (CSV/ICS exports) we must intercept and echo
+		// the body directly so the downloaded file is not wrapped in JSON.
+		add_filter( 'rest_pre_serve_request', [ $this, 'serve_raw_file_response' ], 10, 3 );
+	}
+
+	/**
+	 * Bypass JSON encoding for file-download REST routes.
+	 *
+	 * @param bool              $served   Whether the request has already been served.
+	 * @param \WP_REST_Response $result   The response object.
+	 * @param \WP_REST_Request  $request  The request object.
+	 * @return bool True if served (prevents default JSON output), false otherwise.
+	 */
+	public function serve_raw_file_response( bool $served, \WP_REST_Response $result, \WP_REST_Request $request ): bool {
+		$route = $request->get_route();
+		$raw_routes = [
+			'/webcal/v1/events/export/csv',
+			'/webcal/v1/events/export',
+			'/webcal/v1/events/[0-9]+/export',
+			'/webcal/v1/feed',
+		];
+
+		foreach ( $raw_routes as $pattern ) {
+			if ( preg_match( '#^' . $pattern . '$#', $route ) ) {
+				foreach ( $result->get_headers() as $name => $value ) {
+					header( sprintf( '%s: %s', $name, $value ) );
+				}
+				$data = $result->get_data();
+				echo is_string( $data ) ? $data : '';
+				return true;
+			}
+		}
+
+		return $served;
 	}
 
 	/**
@@ -284,6 +320,7 @@ class Plugin {
 			'root'             => esc_url_raw( rest_url() ),
 			'nonce'            => wp_create_nonce( 'wp_rest' ),
 			'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
+			'startOfWeek'      => filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT ) ?: 0,
 			'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
 			'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
 			'defaultAccess'    => $user_default_access,

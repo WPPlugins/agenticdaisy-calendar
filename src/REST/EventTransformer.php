@@ -79,7 +79,7 @@ class EventTransformer {
 			'color' => null,
 		];
 
-		$desc = $event->description();
+		$desc = do_shortcode( $event->description() );
 
 		return [
 			'id'                 => $event->id()->value(),

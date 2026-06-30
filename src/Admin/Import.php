@@ -119,6 +119,33 @@ class Import {
 					<th scope="row"><label for="ical_file"><?php esc_html_e( 'iCal File (.ics)', 'agenticdaisy-calendar' ); ?></label></th>
 					<td>
 						<input type="file" name="ical_file" id="ical_file" accept=".ics,.ical,.ifb">
+						<p class="description">
+							<?php esc_html_e( 'Accepts .ics / .ical / .ifb files from Google Calendar, Apple Calendar, Outlook, Thunderbird, and any RFC 5545-compliant source.', 'agenticdaisy-calendar' ); ?>
+						</p>
+						<details style="margin-top:8px;">
+							<summary style="cursor:pointer; color:#2271b1;">
+								<?php esc_html_e( 'Supported iCal fields', 'agenticdaisy-calendar' ); ?>
+							</summary>
+							<table class="widefat striped" style="margin-top:8px; max-width:600px; font-size:12px;">
+								<thead>
+									<tr>
+										<th><?php esc_html_e( 'iCal Property', 'agenticdaisy-calendar' ); ?></th>
+										<th><?php esc_html_e( 'Maps To', 'agenticdaisy-calendar' ); ?></th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr><td><code>SUMMARY</code></td><td><?php esc_html_e( 'Event title', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>DTSTART</code> / <code>DTEND</code></td><td><?php esc_html_e( 'Start and end date/time (all-day events supported)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>DESCRIPTION</code></td><td><?php esc_html_e( 'Event description', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>LOCATION</code></td><td><?php esc_html_e( 'Location', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>RRULE</code></td><td><?php esc_html_e( 'Recurrence rule (daily, weekly, monthly, yearly)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>CLASS</code></td><td><?php esc_html_e( 'Access level (PUBLIC, PRIVATE, CONFIDENTIAL)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>CATEGORIES</code></td><td><?php esc_html_e( 'Category (matched by name; created if not found)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>ORGANIZER</code> / <code>ATTENDEE</code></td><td><?php esc_html_e( 'Participants', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><code>UID</code></td><td><?php esc_html_e( 'Unique identifier — prevents duplicate imports', 'agenticdaisy-calendar' ); ?></td></tr>
+								</tbody>
+							</table>
+						</details>
 					</td>
 				</tr>
 			</table>
@@ -218,6 +245,34 @@ class Import {
 						<p class="description">
 							<?php esc_html_e( 'Supports Google Calendar, Outlook, and generic CSV formats. The format is auto-detected from column headers.', 'agenticdaisy-calendar' ); ?>
 						</p>
+						<details style="margin-top:8px;">
+							<summary style="cursor:pointer; color:#2271b1;">
+								<?php esc_html_e( 'Supported CSV columns', 'agenticdaisy-calendar' ); ?>
+							</summary>
+							<table class="widefat striped" style="margin-top:8px; max-width:600px; font-size:12px;">
+								<thead>
+									<tr>
+										<th><?php esc_html_e( 'Column / Field', 'agenticdaisy-calendar' ); ?></th>
+										<th><?php esc_html_e( 'Notes', 'agenticdaisy-calendar' ); ?></th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr><td><?php esc_html_e( 'Title', 'agenticdaisy-calendar' ); ?> <span style="color:#d63638;">*</span></td><td><?php esc_html_e( 'Event title / subject (required)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Start Date', 'agenticdaisy-calendar' ); ?> <span style="color:#d63638;">*</span></td><td><?php esc_html_e( 'Start date in any recognisable format, e.g. 2025-06-15 or 06/15/2025 (required)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Start Time', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'e.g. 09:00 or 9:00 AM', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'End Date', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Defaults to Start Date if omitted', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'End Time', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'e.g. 10:30 or 10:30 AM', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'All Day', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'TRUE / FALSE, Yes / No, or 1 / 0', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Description', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Event description or notes', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Location', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Address or venue name', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Category', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Category name (matched by name; created if not found)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Private / Sensitivity', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Private, Confidential, or Public', 'agenticdaisy-calendar' ); ?></td></tr>
+								</tbody>
+							</table>
+							<p class="description" style="margin-top:4px;">
+								<?php esc_html_e( 'Google Calendar and Outlook CSV files are detected automatically. For other CSV files, you will be prompted to map columns to fields.', 'agenticdaisy-calendar' ); ?>
+							</p>
+						</details>
 					</td>
 				</tr>
 			</table>

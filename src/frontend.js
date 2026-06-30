@@ -286,6 +286,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const calendarRef = useRef(null);
     const containerRef = useRef(null);
     const allEventsRef = useRef([]);
+    const currentRangeRef = useRef({ start: null, end: null });
     const [title, setTitle] = useState('');
     const [currentView, setCurrentView] = useState(initialView || 'month');
     const [loading, setLoading] = useState(true);
@@ -388,6 +389,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     };
 
     const fetchEvents = useCallback((startISO, endISO) => {
+        currentRangeRef.current = { start: startISO, end: endISO };
         let basePath = `/webcal/v1/events?start_date=${startISO}&end_date=${endISO}`;
         if (users) {
             basePath += `&users=${encodeURIComponent(users)}`;
@@ -454,11 +456,13 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
         if (!containerRef.current) return;
 
+        const startDayOfWeek = window.webcalApiSettings?.startOfWeek || 0;
         const calendar = new Calendar(containerRef.current, {
             defaultView: currentView,
             useDetailPopup: true,
             isReadOnly: true,
-            week: { taskView: false },
+            week: { taskView: false, startDayOfWeek },
+            month: { startDayOfWeek },
             usageStatistics: false,
             timezone: {
                 zones: [
@@ -815,6 +819,17 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
     const filteredListEvents = filterEventsForList(allEventsRef.current, hiddenCategories, searchTerm);
 
+    const handleExport = (endpoint) => {
+        const base = window.webcalApiSettings?.root || '/wp-json/';
+        const nonce = window.webcalApiSettings?.nonce || '';
+        const { start, end } = currentRangeRef.current;
+        let url = `${base}webcal/v1/events/${endpoint}?_wpnonce=${nonce}`;
+        if (start) url += `&start_date=${encodeURIComponent(start)}`;
+        if (end) url += `&end_date=${encodeURIComponent(end)}`;
+        if (users) url += `&users=${encodeURIComponent(users)}`;
+        window.location.href = url;
+    };
+
     return (
         <div className="webcal-frontend-container">
             <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
@@ -823,14 +838,14 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 <button className="button" onClick={handleNext}>&gt;</button>
                 <h2 className="webcal-frontend-title" style={{ margin: 0 }}>{title}</h2>
                 <div style={{ flexGrow: 1 }}></div>
-                <a
+                <button
                     className="button webcal-export-button"
-                    href={`${window.webcalApiSettings?.root || '/wp-json/'}webcal/v1/events/export?_wpnonce=${window.webcalApiSettings?.nonce || ''}`}
-                    title={__('Download calendar as .ics file', 'agenticdaisy-calendar')}
+                    onClick={() => handleExport('export')}
+                    title={__('Download visible events as .ics file', 'agenticdaisy-calendar')}
                     style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
                 >
                     <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
-                </a>
+                </button>
                 <button
                     className="button webcal-print-button"
                     onClick={() => window.print()}

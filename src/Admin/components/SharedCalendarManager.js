@@ -9,10 +9,15 @@ const SharedCalendarManager = () => {
     const [saving, setSaving] = useState(false);
     const [notice, setNotice] = useState(null);
 
-    // Form state
+    // Add-form state
     const [newLogin, setNewLogin] = useState('');
     const [newName, setNewName] = useState('');
     const [newPublic, setNewPublic] = useState(true);
+
+    // Inline-edit state
+    const [editingLogin, setEditingLogin] = useState(null);
+    const [editName, setEditName] = useState('');
+    const [editPublic, setEditPublic] = useState(true);
 
     const fetchCalendars = useCallback(() => {
         setLoading(true);
@@ -58,6 +63,42 @@ const SharedCalendarManager = () => {
                 setNotice({ type: 'error', message: err.message || __('Failed to create shared calendar.', 'agenticdaisy-calendar') });
                 setSaving(false);
             });
+    };
+
+    const startEdit = (cal) => {
+        setEditingLogin(cal.login);
+        setEditName(cal.name);
+        setEditPublic(cal.isPublic);
+    };
+
+    const cancelEdit = () => {
+        setEditingLogin(null);
+    };
+
+    const saveEdit = () => {
+        if (!editName.trim() || saving) return;
+
+        setSaving(true);
+        apiFetch({
+            path: `/webcal/v1/shared-calendars/${editingLogin}`,
+            method: 'PUT',
+            data: { name: editName.trim(), isPublic: editPublic },
+        })
+            .then((updated) => {
+                setCalendars((prev) => prev.map((c) => c.login === editingLogin ? updated : c));
+                setEditingLogin(null);
+                setSaving(false);
+                setNotice({ type: 'success', message: __('Shared calendar updated.', 'agenticdaisy-calendar') });
+            })
+            .catch((err) => {
+                setNotice({ type: 'error', message: err.message || __('Failed to update shared calendar.', 'agenticdaisy-calendar') });
+                setSaving(false);
+            });
+    };
+
+    const handleEditKeyDown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+        if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
     };
 
     const handleDelete = (cal) => {
@@ -144,7 +185,7 @@ const SharedCalendarManager = () => {
                         <th>{__('Name', 'agenticdaisy-calendar')}</th>
                         <th style={{ width: 100 }}>{__('Public', 'agenticdaisy-calendar')}</th>
                         <th style={{ width: 140 }}>{__('Admin', 'agenticdaisy-calendar')}</th>
-                        <th style={{ width: 100 }}>{__('Actions', 'agenticdaisy-calendar')}</th>
+                        <th style={{ width: 140 }}>{__('Actions', 'agenticdaisy-calendar')}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -158,16 +199,67 @@ const SharedCalendarManager = () => {
                     {calendars.map((cal) => (
                         <tr key={cal.login}>
                             <td><code>{cal.login}</code></td>
-                            <td>{cal.name}</td>
-                            <td>{cal.isPublic ? __('Yes', 'agenticdaisy-calendar') : __('No', 'agenticdaisy-calendar')}</td>
+                            <td>
+                                {editingLogin === cal.login ? (
+                                    <input
+                                        type="text"
+                                        value={editName}
+                                        onChange={(e) => setEditName(e.target.value)}
+                                        onKeyDown={handleEditKeyDown}
+                                        autoFocus
+                                        className="regular-text"
+                                        style={{ width: '100%' }}
+                                    />
+                                ) : (
+                                    cal.name
+                                )}
+                            </td>
+                            <td>
+                                {editingLogin === cal.login ? (
+                                    <input
+                                        type="checkbox"
+                                        checked={editPublic}
+                                        onChange={(e) => setEditPublic(e.target.checked)}
+                                    />
+                                ) : (
+                                    cal.isPublic ? __('Yes', 'agenticdaisy-calendar') : __('No', 'agenticdaisy-calendar')
+                                )}
+                            </td>
                             <td>{cal.admin}</td>
                             <td>
-                                <button
-                                    className="button button-small button-link-delete"
-                                    onClick={() => handleDelete(cal)}
-                                >
-                                    {__('Delete', 'agenticdaisy-calendar')}
-                                </button>
+                                {editingLogin === cal.login ? (
+                                    <>
+                                        <button
+                                            className="button button-small button-primary"
+                                            onClick={saveEdit}
+                                            disabled={!editName.trim() || saving}
+                                        >
+                                            {__('Save', 'agenticdaisy-calendar')}
+                                        </button>{' '}
+                                        <button
+                                            className="button button-small"
+                                            onClick={cancelEdit}
+                                            disabled={saving}
+                                        >
+                                            {__('Cancel', 'agenticdaisy-calendar')}
+                                        </button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <button
+                                            className="button button-small"
+                                            onClick={() => startEdit(cal)}
+                                        >
+                                            {__('Edit', 'agenticdaisy-calendar')}
+                                        </button>{' '}
+                                        <button
+                                            className="button button-small button-link-delete"
+                                            onClick={() => handleDelete(cal)}
+                                        >
+                                            {__('Delete', 'agenticdaisy-calendar')}
+                                        </button>
+                                    </>
+                                )}
                             </td>
                         </tr>
                     ))}

@@ -3,8 +3,8 @@ Contributors: agenticdaisy
 Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 6.9
-Requires PHP: 8.2
-Stable tag: 1.0.6
+Requires PHP: 8.1
+Stable tag: 1.0.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -219,6 +219,13 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.0.7 =
+* Feat: Import page now shows collapsible "Supported fields" reference tables for both iCal and CSV tabs, so users can see which properties are recognised without leaving the page.
+* Fix: Global holiday import (Nager.Date) now imports the current year plus the next two years in a single operation, instead of only importing the current year.
+* Fix: Thunderbird holiday provider URLs corrected — files are now fetched from the correct GitHub location with the correct filename prefixes.
+* Fix: Calendar now respects the WordPress "Week Starts On" setting (Settings → General) for month and week views.
+* Fix: Shortcodes in event descriptions are now expanded when displaying events on single-event pages and in the REST API response.
+
 = 1.0.6 =
 * Fix: Lowered minimum PHP requirement from 8.2 to 8.1. The distributed build already passes PHP 8.1 syntax checks; the header constraint was unnecessarily blocking installs on hosts running PHP 8.1.
 
@@ -283,6 +290,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.0.7 =
+Fixes holiday import (Thunderbird URLs, Nager.Date multi-year), calendar start-of-week setting, and shortcode expansion in event descriptions. Adds supported-fields help text to the import page.
+
+= 1.0.6 =
+Lowers the minimum PHP requirement from 8.2 to 8.1.
 
 = 1.0.5 =
 Completes the 1.0.4 time-zone fix: imported iCal events using UTC or a different time zone now actually land at the correct local time. Recommended for anyone importing .ics calendars (especially if you imported on 1.0.4 and saw times off by an hour).

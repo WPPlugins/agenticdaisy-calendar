@@ -11,51 +11,54 @@ defined( 'ABSPATH' ) || exit;
  */
 class ThunderbirdProvider implements HolidayProviderInterface {
 
-	private const URL_TEMPLATE = 'https://www.thunderbird.net/media/caldata/autogen/%sHolidays.ics';
+	private const URL_TEMPLATE = 'https://raw.githubusercontent.com/thunderbird/thunderbird-website/master/media/caldata/autogen/%sHolidays.ics';
 
 	/**
 	 * Mapping of country codes to Thunderbird file name prefixes.
+	 *
+	 * Prefixes match the actual file names in the Thunderbird GitHub repo
+	 * (media/caldata/autogen/{prefix}Holidays.ics).
 	 *
 	 * @var array<string, string>
 	 */
 	private const COUNTRY_MAP = [
 		'AR' => 'Argentina',
 		'AU' => 'Australia',
-		'AT' => 'Austria',
-		'BE' => 'Belgium',
+		'AT' => 'Austrian',
+		'BE' => 'Belgian',
 		'BR' => 'Brazil',
 		'CA' => 'Canada',
 		'CL' => 'Chile',
 		'CN' => 'China',
-		'CO' => 'Colombia',
-		'CZ' => 'CzechRepublic',
+		'CO' => 'Colombian',
+		'CZ' => 'Czech',
 		'DK' => 'Denmark',
 		'FI' => 'Finland',
-		'FR' => 'France',
-		'DE' => 'Germany',
+		'FR' => 'French',
+		'DE' => 'German',
 		'GR' => 'Greece',
-		'HU' => 'Hungary',
+		'HU' => 'Hungarian',
 		'IN' => 'India',
 		'IE' => 'Ireland',
-		'IT' => 'Italy',
+		'IT' => 'Italian',
 		'JP' => 'Japan',
 		'MX' => 'Mexico',
-		'NL' => 'Netherlands',
+		'NL' => 'Dutch',
 		'NZ' => 'NewZealand',
-		'NO' => 'Norway',
-		'PL' => 'Poland',
+		'NO' => 'Norwegian',
+		'PL' => 'Polish',
 		'PT' => 'Portugal',
 		'RO' => 'Romania',
 		'RU' => 'Russia',
 		'ZA' => 'SouthAfrica',
 		'KR' => 'SouthKorea',
 		'ES' => 'Spain',
-		'SE' => 'Sweden',
-		'CH' => 'Switzerland',
+		'SE' => 'Swedish',
+		'CH' => 'Swiss',
 		'TW' => 'Taiwan',
 		'TR' => 'Turkey',
-		'GB' => 'UnitedKingdom',
-		'US' => 'UnitedStates',
+		'GB' => 'UK',
+		'US' => 'US',
 	];
 
 	/**

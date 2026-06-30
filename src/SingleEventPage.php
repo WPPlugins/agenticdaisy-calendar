@@ -470,7 +470,7 @@ class SingleEventPage {
 		<?php if ( $event->description() !== '' ) : ?>
 	<div class="webcal-single-event__description">
 			<?php
-			$desc = $event->description();
+			$desc = do_shortcode( $event->description() );
 			if ( $desc !== wp_strip_all_tags( $desc ) ) {
 				echo wp_kses_post( $desc );
 			} else {

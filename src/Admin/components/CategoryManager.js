@@ -279,7 +279,12 @@ const CategoryManager = () => {
                                         value={editName}
                                         onChange={(e) => setEditName(e.target.value)}
                                         onKeyDown={handleEditKeyDown}
-                                        onBlur={saveEdit}
+                                        onBlur={(e) => {
+                                            // Don't save if focus moved to the color picker —
+                                            // that would dismiss it before the user can confirm.
+                                            if (e.relatedTarget?.type === 'color') return;
+                                            saveEdit();
+                                        }}
                                         autoFocus
                                         className="regular-text"
                                         style={{ width: '100%' }}

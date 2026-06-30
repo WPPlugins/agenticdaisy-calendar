@@ -917,28 +917,39 @@ const App = () => {
         setTimeout(() => updateTitle(), 0);
     }, [view]);
 
+    const handleExport = (endpoint) => {
+        const base = window.webcalApiSettings?.root || '/wp-json/';
+        const nonce = window.webcalApiSettings?.nonce || '';
+        const { start, end } = currentRange.current;
+        let url = `${base}webcal/v1/events/${endpoint}?_wpnonce=${nonce}`;
+        if (start) url += `&start_date=${encodeURIComponent(start)}`;
+        if (end) url += `&end_date=${encodeURIComponent(end)}`;
+        if (selectedCalendar) url += `&users=${encodeURIComponent(selectedCalendar)}`;
+        window.location.href = url;
+    };
+
     return (
         <div>
             <div style={{ marginBottom: '15px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
                 <button className="button button-primary" onClick={handleAddEvent}>
                     {__('+ Add Event', 'agenticdaisy-calendar')}
                 </button>
-                <a
+                <button
                     className="button"
-                    href={`${window.webcalApiSettings?.root || '/wp-json/'}webcal/v1/events/export?_wpnonce=${window.webcalApiSettings?.nonce || ''}`}
-                    title={__('Download all events as .ics file', 'agenticdaisy-calendar')}
+                    onClick={() => handleExport('export')}
+                    title={__('Download visible events as .ics file', 'agenticdaisy-calendar')}
                     style={{ display: 'inline-flex', alignItems: 'center' }}
                 >
                     <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
-                </a>
-                <a
+                </button>
+                <button
                     className="button"
-                    href={`${window.webcalApiSettings?.root || '/wp-json/'}webcal/v1/events/export/csv?_wpnonce=${window.webcalApiSettings?.nonce || ''}`}
-                    title={__('Download all events as CSV spreadsheet', 'agenticdaisy-calendar')}
+                    onClick={() => handleExport('export/csv')}
+                    title={__('Download visible events as CSV spreadsheet', 'agenticdaisy-calendar')}
                     style={{ display: 'inline-flex', alignItems: 'center' }}
                 >
                     <DownloadIcon />{__('Export CSV', 'agenticdaisy-calendar')}
-                </a>
+                </button>
                 <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
                 <button className="button" onClick={handlePrev}>&lt;</button>
                 <button className="button" onClick={handleNext}>&gt;</button>
