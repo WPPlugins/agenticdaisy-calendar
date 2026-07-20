@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace WebCalendar\WP\Admin;
 
 use Composer\InstalledVersions;
+use WebCalendar\WP\TimezoneCheck;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,6 +19,87 @@ class SiteHealth {
 	 */
 	public function init(): void {
 		add_filter( 'debug_information', [ $this, 'add_debug_info' ] );
+		add_filter( 'site_status_tests', [ $this, 'add_status_tests' ] );
+	}
+
+	/**
+	 * Register the timezone test on Site Health → Status.
+	 *
+	 * @param array<string, mixed> $tests Existing status tests.
+	 * @return array<string, mixed>
+	 */
+	public function add_status_tests( array $tests ): array {
+		if ( ! isset( $tests['direct'] ) || ! is_array( $tests['direct'] ) ) {
+			$tests['direct'] = [];
+		}
+
+		$tests['direct']['webcalendar_timezone'] = [
+			'label' => __( 'Calendar event times', 'agenticdaisy-calendar' ),
+			'test'  => [ $this, 'timezone_status_test' ],
+		];
+
+		return $tests;
+	}
+
+	/**
+	 * Site Health test: flag a fixed-offset site timezone.
+	 *
+	 * A fixed offset cannot follow daylight saving time, and imported event
+	 * times are written to timezone-naive tables, so the error is permanent
+	 * once imported. See TimezoneCheck for the full rationale.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public function timezone_status_test(): array {
+		$check = new TimezoneCheck();
+
+		$result = [
+			'label'       => __( 'Calendar event times follow daylight saving time', 'agenticdaisy-calendar' ),
+			'status'      => 'good',
+			'badge'       => [
+				'label' => __( 'WebCalendar', 'agenticdaisy-calendar' ),
+				'color' => 'blue',
+			],
+			'description' => sprintf(
+				'<p>%s</p>',
+				esc_html(
+					sprintf(
+						/* translators: %s is a timezone name such as "America/New_York". */
+						__( 'Your site timezone is %s, which follows daylight saving time. Imported event times will be correct year-round.', 'agenticdaisy-calendar' ),
+						$check->effective_label()
+					)
+				)
+			),
+			'actions'     => '',
+			'test'        => 'webcalendar_timezone',
+		];
+
+		if ( ! $check->is_fixed_offset() ) {
+			return $result;
+		}
+
+		$result['status'] = 'recommended';
+		$result['label']  = __( 'Calendar event times cannot follow daylight saving time', 'agenticdaisy-calendar' );
+
+		$result['description'] = sprintf(
+			'<p>%s</p><p>%s</p>',
+			esc_html(
+				sprintf(
+					/* translators: %s is a UTC offset such as "UTC-5". */
+					__( 'Your site timezone is set to a fixed offset (%s) rather than a city. A fixed offset cannot follow daylight saving time, so if your region observes it, imported event times will be off by an hour for part of the year.', 'agenticdaisy-calendar' ),
+					$check->offset_label()
+				)
+			),
+			esc_html__( 'Event times are stored as local wall-clock at import, so correcting this afterwards will not repair events that have already been imported.', 'agenticdaisy-calendar' )
+		);
+
+		$result['actions'] = sprintf(
+			'<p><a href="%s">%s</a></p>',
+			esc_url( admin_url( 'options-general.php' ) ),
+			esc_html__( 'Choose a city in General Settings', 'agenticdaisy-calendar' )
+		);
+
+		return $result;
 	}
 
 	/**
@@ -61,6 +143,13 @@ class SiteHealth {
 		$fields['php-version'] = [
 			'label' => __( 'PHP version', 'agenticdaisy-calendar' ),
 			'value' => PHP_VERSION,
+		];
+
+		// The zone imported event times are interpreted in — the first thing
+		// to check when reported times are off by a whole hour.
+		$fields['timezone'] = [
+			'label' => __( 'Event timezone', 'agenticdaisy-calendar' ),
+			'value' => ( new TimezoneCheck() )->effective_label(),
 		];
 
 		return $fields;

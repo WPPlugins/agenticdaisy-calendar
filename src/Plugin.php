@@ -33,8 +33,10 @@ class Plugin {
 		$holidays = new \WebCalendar\WP\Admin\Holidays();
 		$holidays->init();
 
-		$remote_cals = new \WebCalendar\WP\Admin\RemoteCalendars();
-		$remote_cals->init();
+		if ( class_exists( \WebCalendar\WP\Admin\RemoteCalendars::class ) ) {
+			$remote_cals = new \WebCalendar\WP\Admin\RemoteCalendars();
+			$remote_cals->init();
+		}
 
 		$import = new \WebCalendar\WP\Admin\Import();
 		$import->init();
@@ -62,13 +64,13 @@ class Plugin {
 	/**
 	 * Bypass JSON encoding for file-download REST routes.
 	 *
-	 * @param bool              $served   Whether the request has already been served.
-	 * @param \WP_REST_Response $result   The response object.
-	 * @param \WP_REST_Request  $request  The request object.
+	 * @param bool               $served   Whether the request has already been served.
+	 * @param \WP_HTTP_Response  $result   The response object.
+	 * @param \WP_REST_Request   $request  The request object.
 	 * @return bool True if served (prevents default JSON output), false otherwise.
 	 */
-	public function serve_raw_file_response( bool $served, \WP_REST_Response $result, \WP_REST_Request $request ): bool {
-		$route = $request->get_route();
+	public function serve_raw_file_response( bool $served, \WP_HTTP_Response $result, \WP_REST_Request $request ): bool {
+		$route      = $request->get_route();
 		$raw_routes = [
 			'/webcal/v1/events/export/csv',
 			'/webcal/v1/events/export',
@@ -82,6 +84,7 @@ class Plugin {
 					header( sprintf( '%s: %s', $name, $value ) );
 				}
 				$data = $result->get_data();
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- raw file download (CSV/ICS), escaping would corrupt binary content
 				echo is_string( $data ) ? $data : '';
 				return true;
 			}
@@ -98,13 +101,19 @@ class Plugin {
 			new \WebCalendar\WP\REST\EventsController(),
 			new \WebCalendar\WP\REST\UsersController(),
 			new \WebCalendar\WP\REST\CategoriesController(),
-			new \WebCalendar\WP\REST\RemoteCalendarsController(),
 			new \WebCalendar\WP\REST\HolidaysController(),
 			new \WebCalendar\WP\REST\FeedController(),
 			new \WebCalendar\WP\REST\SharedCalendarsController(),
 			new \WebCalendar\WP\REST\LayersController(),
-			new \WebCalendar\WP\REST\SubmissionsController(),
 		];
+
+		// Pro-only controllers — registered only when their class files ship.
+		if ( class_exists( \WebCalendar\WP\REST\RemoteCalendarsController::class ) ) {
+			$controllers[] = new \WebCalendar\WP\REST\RemoteCalendarsController();
+		}
+		if ( class_exists( \WebCalendar\WP\REST\SubmissionsController::class ) ) {
+			$controllers[] = new \WebCalendar\WP\REST\SubmissionsController();
+		}
 
 		foreach ( $controllers as $controller ) {
 			$controller->register_routes();
@@ -121,8 +130,10 @@ class Plugin {
 		$shortcode = new \WebCalendar\WP\Shortcode();
 		$shortcode->register();
 
-		$submit_shortcode = new \WebCalendar\WP\SubmitEventShortcode();
-		$submit_shortcode->register();
+		if ( class_exists( \WebCalendar\WP\SubmitEventShortcode::class ) ) {
+			$submit_shortcode = new \WebCalendar\WP\SubmitEventShortcode();
+			$submit_shortcode->register();
+		}
 
 		$single_event = new \WebCalendar\WP\SingleEventPage();
 		$single_event->init();
@@ -316,11 +327,14 @@ class Plugin {
 			}
 		}
 
+		$start_of_week_raw = filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT );
+		$start_of_week     = $start_of_week_raw === false ? 0 : $start_of_week_raw;
+
 		$api_settings = [
 			'root'             => esc_url_raw( rest_url() ),
 			'nonce'            => wp_create_nonce( 'wp_rest' ),
 			'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
-			'startOfWeek'      => filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT ) ?: 0,
+			'startOfWeek'      => $start_of_week,
 			'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
 			'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
 			'defaultAccess'    => $user_default_access,

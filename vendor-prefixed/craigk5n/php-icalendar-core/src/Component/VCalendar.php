@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -240,7 +240,8 @@ class VCalendar extends AbstractComponent
      * @throws ValidationException If VERSION property is missing (code: ICAL-COMP-002)
      * @return void
      */
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('PRODID') === null) {
             throw new ValidationException(

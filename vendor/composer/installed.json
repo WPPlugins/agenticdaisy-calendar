@@ -2,21 +2,21 @@
     "packages": [
         {
             "name": "craigk5n/php-icalendar-core",
-            "version": "1.1.4",
-            "version_normalized": "1.1.4.0",
+            "version": "1.2.0",
+            "version_normalized": "1.2.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/craigk5n/php-icalendar-core.git",
-                "reference": "5dcfc2b6fb940322312fb0884f000ff574058e17"
+                "reference": "9babd271a785ad85bf6d80352703b34f2447ec7d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/craigk5n/php-icalendar-core/zipball/5dcfc2b6fb940322312fb0884f000ff574058e17",
-                "reference": "5dcfc2b6fb940322312fb0884f000ff574058e17",
+                "url": "https://api.github.com/repos/craigk5n/php-icalendar-core/zipball/9babd271a785ad85bf6d80352703b34f2447ec7d",
+                "reference": "9babd271a785ad85bf6d80352703b34f2447ec7d",
                 "shasum": ""
             },
             "require": {
-                "php": ">=8.2"
+                "php": ">=8.1"
             },
             "require-dev": {
                 "infection/infection": "^0.29",
@@ -24,7 +24,7 @@
                 "phpunit/phpunit": "^10.0",
                 "vimeo/psalm": "^5.0 || ^6.0"
             },
-            "time": "2026-02-27T05:24:31+00:00",
+            "time": "2026-07-19T11:07:26+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -59,11 +59,11 @@
             "dist": {
                 "type": "path",
                 "url": "../webcalendar-core",
-                "reference": "91848a74c336754fcc339af5331d956145834f22"
+                "reference": "39c0884272823a0612bff635d44c0a2fc7781b61"
             },
             "require": {
-                "craigk5n/php-icalendar-core": "^1.1.0",
-                "php": ">=8.2",
+                "craigk5n/php-icalendar-core": "^1.2.0",
+                "php": ">=8.1",
                 "psr/log": "^3.0"
             },
             "require-dev": {

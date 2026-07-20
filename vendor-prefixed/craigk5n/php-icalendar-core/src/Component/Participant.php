@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -51,7 +51,8 @@ class Participant extends AbstractComponent
         return $prop?->getValue()->getRawValue();
     }
 
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('PARTICIPANT-TYPE') === null) {
             // RFC 9073 says PARTICIPANT-TYPE is required

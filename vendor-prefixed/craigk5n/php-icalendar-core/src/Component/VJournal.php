@@ -2,14 +2,17 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Component;
 
+use WebCalendarDeps\Icalendar\Component\Traits\CategoriesTrait;
 use WebCalendarDeps\Icalendar\Component\Traits\RecurrenceTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\RequestStatusTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\UrlTrait;
 use WebCalendarDeps\Icalendar\Exception\ValidationException;
 use WebCalendarDeps\Icalendar\Property\GenericProperty;
 
@@ -20,7 +23,10 @@ use WebCalendarDeps\Icalendar\Property\GenericProperty;
  */
 class VJournal extends AbstractComponent
 {
+    use RequestStatusTrait;
+    use CategoriesTrait;
     use RecurrenceTrait;
+    use UrlTrait;
 
     public const ERR_MISSING_DTSTAMP = 'ICAL-VJOURNAL-001';
     public const ERR_MISSING_UID = 'ICAL-VJOURNAL-002';
@@ -41,10 +47,16 @@ class VJournal extends AbstractComponent
         return 'VJOURNAL';
     }
 
-    public function setDtStamp(string $dtStamp): self
+    /**
+     * Set the dtStamp property
+     *
+     * @param string|\DateTimeInterface $dtStamp A value string, or a date object to format
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
+     * @return self For method chaining
+     */
+    public function setDtStamp(string|\DateTimeInterface $dtStamp, array $params = []): self
     {
-        $this->removeProperty('DTSTAMP');
-        $this->addProperty(GenericProperty::create('DTSTAMP', $dtStamp));
+        $this->setDateProperty('DTSTAMP', $dtStamp, $params);
         return $this;
     }
 
@@ -73,10 +85,16 @@ class VJournal extends AbstractComponent
         return $prop->getValue()->getRawValue();
     }
 
-    public function setDtStart(string $dtStart): self
+    /**
+     * Set the dtStart property
+     *
+     * @param string|\DateTimeInterface $dtStart A value string, or a date object to format
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
+     * @return self For method chaining
+     */
+    public function setDtStart(string|\DateTimeInterface $dtStart, array $params = []): self
     {
-        $this->removeProperty('DTSTART');
-        $this->addProperty(GenericProperty::create('DTSTART', $dtStart));
+        $this->setDateProperty('DTSTART', $dtStart, $params);
         return $this;
     }
 
@@ -151,30 +169,6 @@ class VJournal extends AbstractComponent
         return $descriptions[0]->getValue()->getRawValue();
     }
 
-    public function setCategories(string ...$categories): self
-    {
-        $this->removeProperty('CATEGORIES');
-        $categoriesValue = implode(',', $categories);
-        $this->addProperty(GenericProperty::create('CATEGORIES', $categoriesValue));
-        return $this;
-    }
-
-    /**
-     * @return array<string>
-     */
-    public function getCategories(): array
-    {
-        $prop = $this->getProperty('CATEGORIES');
-        if ($prop === null) {
-            return [];
-        }
-        $value = $prop->getValue()->getRawValue();
-        if ($value === '') {
-            return [];
-        }
-        return explode(',', $value);
-    }
-
     public function setClass(string $class): self
     {
         $validClasses = [
@@ -245,7 +239,8 @@ class VJournal extends AbstractComponent
         return $prop->getValue()->getRawValue();
     }
 
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('DTSTAMP') === null) {
             throw new ValidationException(

@@ -8,6 +8,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Application\DTO\ImportResult;
 use WebCalendar\WP\Container;
+use WebCalendar\WP\TimezoneCheck;
 
 /**
  * Handles the import admin page (iCal and CSV tabs).
@@ -64,6 +65,10 @@ class Import {
 			</nav>
 
 			<?php
+			// Imported wall-clock times are baked in at import time, so a fixed
+			// UTC offset must be corrected before importing, not after.
+			( new TimezoneCheck() )->render_notice();
+
 			if ( $active_tab === 'csv' ) {
 				$this->render_csv_tab();
 			} else {
@@ -146,6 +151,18 @@ class Import {
 								</tbody>
 							</table>
 						</details>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Existing Events', 'agenticdaisy-calendar' ); ?></th>
+					<td>
+						<label for="update_existing">
+							<input type="checkbox" name="update_existing" id="update_existing" value="1">
+							<?php esc_html_e( 'Update events that have already been imported', 'agenticdaisy-calendar' ); ?>
+						</label>
+						<p class="description">
+							<?php esc_html_e( 'Events are matched by their UID. Leave this unchecked to skip anything already imported (the default). Check it to overwrite those events with the values in this file — useful when re-importing a corrected file. Any edits made to those events here will be replaced.', 'agenticdaisy-calendar' ); ?>
+						</p>
 					</td>
 				</tr>
 			</table>
@@ -568,12 +585,27 @@ class Import {
 			$result->importedCount
 		);
 
+		if ( $result->updatedCount > 0 ) {
+			$message .= ' ' . sprintf(
+				// translators: %d is the number of existing events updated.
+				__( '%d existing event(s) updated.', 'agenticdaisy-calendar' ),
+				$result->updatedCount
+			);
+		}
+
 		if ( $result->skippedCount > 0 ) {
 			$message .= ' ' . sprintf(
 				// translators: %d is the number of events skipped.
 				__( '%d event(s) skipped.', 'agenticdaisy-calendar' ),
 				$result->skippedCount
 			);
+
+			// Skipped events are silent by nature: the import "succeeds" and
+			// nothing changes. Say why, and how to override it, so a repeat
+			// import of a corrected file is not mistaken for a no-op bug.
+			if ( 0 === $result->updatedCount ) {
+				$message .= ' ' . __( 'Skipped events were already imported (matched by UID). To overwrite them with the contents of this file, import again with "Update events that have already been imported" checked.', 'agenticdaisy-calendar' );
+			}
 		}
 
 		// Resolve line numbers from UID positions in ICS content
@@ -765,7 +797,13 @@ class Import {
 				);
 			}
 
-			$result = $import_svc->importIcal( $content, $user );
+			// Opt-in: overwrite events whose UID we have already imported.
+			// Off by default so a repeat import stays the safe no-op it has
+			// always been and local edits are never clobbered by surprise.
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in render_ical_tab()
+			$update_existing = isset( $_POST['update_existing'] ) && '1' === $_POST['update_existing'];
+
+			$result = $import_svc->importIcal( $content, $user, $update_existing );
 			return [ $result, '', $content ];
 		} catch ( \WebCalendarDeps\Icalendar\Exception\ParseException $e ) {
 			$logger = Container::get_instance()->get_logger();

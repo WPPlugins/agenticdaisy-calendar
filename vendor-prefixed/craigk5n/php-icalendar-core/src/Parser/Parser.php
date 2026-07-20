@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -77,15 +77,15 @@ class Parser implements ParserInterface
 
         $lexer = new Lexer();
         $lexer->setStrict($this->mode);
-        $contentLines = [];
 
-        foreach ($lexer->tokenize($data) as $line) {
-            $contentLines[] = $line;
-        }
+        // Consume the generator directly rather than collecting every
+        // ContentLine first: on a large calendar that intermediate array is one
+        // object per line and dominates the parse's memory.
+        $calendar = $this->buildCalendar($lexer->tokenize($data));
 
+        // Must follow the build: the lexer only records warnings as its
+        // generator is consumed.
         $this->transferLexerWarnings($lexer);
-
-        $calendar = $this->buildCalendar($contentLines);
 
         if ($this->enableValidation) {
             $this->runValidation($calendar);
@@ -125,10 +125,13 @@ class Parser implements ParserInterface
     /**
      * Build a VCalendar from content lines
      *
-     * @param ContentLine[] $contentLines
+     * Accepts any iterable so a lexer generator can be consumed line by line
+     * without materialising every ContentLine first.
+     *
+     * @param iterable<ContentLine> $contentLines
      * @return VCalendar
      */
-    private function buildCalendar(array $contentLines): VCalendar
+    private function buildCalendar(iterable $contentLines): VCalendar
     {
         $calendar = new VCalendar();
         $componentStack = [$calendar];
@@ -268,12 +271,28 @@ class Parser implements ParserInterface
 
             // Temporarily store property in the current component's buffer
             try {
-                $parser = $this->valueParserFactory->getParserForProperty($name, $parameters);
-                $parsedValue = $parser->parse($value, $parameters);
-                $type = $parser->getType();
-                $propertyValue = $this->formatParsedValue($parsedValue, $type);
-                $property = new GenericProperty($name, new \WebCalendarDeps\Icalendar\Value\GenericValue($propertyValue, $type), $parameters);
-                
+                if ($this->isTextListProperty($name)) {
+                    // A comma-separated list of TEXT (RFC 5545 §3.8.1.2). Split on
+                    // the unescaped separators before unescaping each item, so a
+                    // literal comma inside a value (\,) is not mistaken for a list
+                    // separator -- the whole-value unescape below would lose that.
+                    $property = new GenericProperty(
+                        $name,
+                        \WebCalendarDeps\Icalendar\Value\TextListValue::fromRawValue($value),
+                        $parameters
+                    );
+                } else {
+                    $parser = $this->valueParserFactory->getParserForProperty($name, $parameters);
+                    $parsedValue = $parser->parse($value, $parameters);
+                    $type = $parser->getType();
+                    // Take UTC-ness from the source rather than the parsed value's
+                    // timezone: only a trailing 'Z' means UTC. PERIOD passes null so
+                    // its halves keep using the timezone fallback (§3.3.9 makes them UTC).
+                    $sourceIsUtc = $type === 'DATE-TIME' ? str_ends_with($value, 'Z') : null;
+                    $propertyValue = $this->formatParsedValue($parsedValue, $type, $sourceIsUtc);
+                    $property = new GenericProperty($name, new \WebCalendarDeps\Icalendar\Value\GenericValue($propertyValue, $type), $parameters);
+                }
+
                 // Add to the buffer for the current component
                 $propertyBuffers[count($propertyBuffers) - 1][] = $property;
             } catch (\Exception $e) {
@@ -394,23 +413,39 @@ class Parser implements ParserInterface
     }
 
     /**
-     * Format parsed values back to string for storage in GenericProperty
+     * Whether a property's value is a comma-separated list of TEXT values that
+     * must preserve its list structure through parsing (RFC 5545 §3.8.1.2).
+     *
+     * Only CATEGORIES is handled here -- the property with a list-aware setter
+     * and getter; RESOURCES shares the grammar and can join the set later.
      */
-    private function formatParsedValue(mixed $value, ?string $type = null): string
+    private function isTextListProperty(string $name): bool
+    {
+        return strtoupper($name) === 'CATEGORIES';
+    }
+
+    /**
+     * Format parsed values back to string for storage in GenericProperty
+     *
+     * @param bool|null $sourceIsUtc Whether the source value carried a trailing
+     *   'Z'. Pass null when the source form is unknown, to fall back to reading
+     *   the value's timezone. UTC-ness must be recorded, not inferred: a
+     *   floating DATE-TIME (RFC 5545 §3.3.5) is built by
+     *   DateTimeParser::parseLocal() without an explicit zone, so it picks up
+     *   PHP's date.timezone -- and inferring from that name promoted floating
+     *   values to UTC on any host configured as UTC.
+     */
+    private function formatParsedValue(mixed $value, ?string $type = null, ?bool $sourceIsUtc = null): string
     {
         if ($value instanceof \DateTimeInterface) {
             if ($type === 'DATE') {
                 return $value->format('Ymd');
             }
-            
-            // Default DATE-TIME format
-            // Ensure timezone is handled correctly for formatting. UTC should append 'Z'.
-            $timezone = $value->getTimezone();
+
             $formattedDate = $value->format('Ymd\THis');
-            if ($timezone->getName() === 'UTC' || $timezone->getName() === 'Z') {
-                $formattedDate .= 'Z';
-            }
-            return $formattedDate;
+            $isUtc = $sourceIsUtc ?? in_array($value->getTimezone()->getName(), ['UTC', 'Z'], true);
+
+            return $isUtc ? $formattedDate . 'Z' : $formattedDate;
         }
 
         if ($value instanceof \DateInterval) {
@@ -460,6 +495,12 @@ class Parser implements ParserInterface
             return (string)$str;
         }
 
+        // RFC 5545 §3.3.2 spells booleans TRUE and FALSE. The (string) cast below
+        // renders them '1' and '' -- the latter destroying the value entirely.
+        if (is_bool($value)) {
+            return $value ? 'TRUE' : 'FALSE';
+        }
+
         return is_scalar($value) ? (string)$value : 'COMPLEX';
     }
 
@@ -467,9 +508,71 @@ class Parser implements ParserInterface
     public function parseFile(string $filepath): VCalendar
     {
         $this->validateFilePath($filepath);
-        $data = $this->readFile($filepath);
-        $this->checkForXxe($data, $filepath);
-        return $this->parse($data);
+        $this->checkFileForXxe($filepath);
+
+        $this->errors = [];
+        $this->currentDepth = 0;
+        $this->validationErrors = null;
+
+        $lexer = new Lexer();
+        $lexer->setStrict($this->mode);
+
+        // Stream the file rather than reading it whole. Lexer::tokenizeFile()
+        // exists for exactly this and previously had no production caller, so
+        // every file parse cost memory proportional to the file's size.
+        $calendar = $this->buildCalendar($lexer->tokenizeFile($filepath));
+
+        $this->transferLexerWarnings($lexer);
+
+        if ($this->enableValidation) {
+            $this->runValidation($calendar);
+        }
+
+        return $calendar;
+    }
+
+    /**
+     * Scan a file for XXE markers without holding it in memory.
+     *
+     * Read in chunks, carrying the tail of each into the next so a marker split
+     * across a chunk boundary is still found -- the whole-file scan this
+     * replaces could not miss one, and neither may this.
+     *
+     * @throws ParseException if a marker is present
+     */
+    private function checkFileForXxe(string $filepath): void
+    {
+        $handle = @fopen($filepath, 'r');
+        if ($handle === false) {
+            // Leave the diagnostic to the lexer, which reports not-found and
+            // unreadable separately.
+            return;
+        }
+
+        // One less than the longest marker, so any split still overlaps.
+        $overlap = max(strlen('<!ENTITY'), strlen('<!DOCTYPE')) - 1;
+        $carry = '';
+
+        try {
+            while (!feof($handle)) {
+                $chunk = fread($handle, 8192);
+                if ($chunk === false) {
+                    break;
+                }
+
+                $window = $carry . $chunk;
+                if (stripos($window, '<!ENTITY') !== false || stripos($window, '<!DOCTYPE') !== false) {
+                    throw new ParseException(
+                        "Potential XXE attack detected in file: {$filepath}",
+                        ParseException::ERR_SECURITY_XXE_ATTEMPT
+                    );
+                }
+
+                $carry = substr($window, -$overlap);
+            }
+        } finally {
+            fclose($handle);
+        }
     }
 
     private function validateFilePath(string $filepath): void
@@ -479,27 +582,10 @@ class Parser implements ParserInterface
         }
     }
 
-    private function readFile(string $filepath): string
-    {
-        if (!file_exists($filepath) || !is_readable($filepath)) {
-            throw new ParseException("File not found or unreadable: {$filepath}", ParseException::ERR_FILE_NOT_FOUND);
-        }
-
-        $data = file_get_contents($filepath);
-        if ($data === false) {
-            throw new ParseException("Failed to read file: {$filepath}", ParseException::ERR_FILE_NOT_FOUND);
-        }
-
-        return $data;
-    }
-
-    private function checkForXxe(string $data, string $filepath): void
-    {
-        // Basic check for common XXE indicators
-        if (stripos($data, '<!ENTITY') !== false || stripos($data, '<!DOCTYPE') !== false) {
-            throw new ParseException("Potential XXE attack detected in file: {$filepath}", ParseException::ERR_SECURITY_XXE_ATTEMPT);
-        }
-    }
+    // readFile() and checkForXxe() were removed with the switch to streaming:
+    // the first slurped the whole file, and the second could only scan a string
+    // it had all of. Lexer::tokenizeFile() now reports not-found and unreadable
+    // (ICAL-IO-001 / ICAL-IO-003), and checkFileForXxe() scans in chunks.
 
     #[\Override]
     public function setStrict(bool $strict): void

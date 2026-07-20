@@ -5,6 +5,8 @@ namespace WebCalendar\WP\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use WebCalendar\WP\TimezoneCheck;
+
 /**
  * Handles the plugin settings page.
  */
@@ -488,6 +490,10 @@ class Settings {
 	 */
 	public function render_general_section(): void {
 		echo '<p>' . esc_html__( 'Configure basic calendar behavior.', 'agenticdaisy-calendar' ) . '</p>';
+
+		// The timezone itself lives in WordPress General Settings, but its effect
+		// on stored event times is a calendar concern, so surface it here too.
+		( new TimezoneCheck() )->render_notice();
 	}
 
 	/**

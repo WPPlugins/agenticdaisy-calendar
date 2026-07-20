@@ -2,13 +2,14 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Component;
 
+use WebCalendarDeps\Icalendar\Property\GenericProperty;
 use WebCalendarDeps\Icalendar\Property\PropertyInterface;
 
 /**
@@ -147,5 +148,109 @@ abstract class AbstractComponent implements ComponentInterface
         }
 
         return [$name, $properties, $components];
+    }
+
+    /**
+     * Set a date/date-time property, accepting a string or a DateTimeInterface
+     *
+     * Shared by every DTSTART/DTEND/DTSTAMP/DUE/COMPLETED-style setter so they
+     * stay consistent. A string is stored verbatim (unvalidated -- the historic
+     * behaviour); a DateTimeInterface is formatted per $params:
+     *
+     *   - VALUE=DATE          -> "Ymd"
+     *   - TZID present        -> "Ymd\THis" (local wall-clock; the TZID names the
+     *                            zone, so no trailing Z)
+     *   - otherwise           -> converted to UTC, "Ymd\THis" with a trailing Z
+     *
+     * Every entry in $params is attached to the property as a parameter, which
+     * is the only way to reach TZID/VALUE through the setters.
+     *
+     * @param array<string, string> $params
+     */
+    protected function setDateProperty(string $name, string|\DateTimeInterface $value, array $params = []): void
+    {
+        $this->removeProperty($name);
+
+        if ($value instanceof \DateTimeInterface) {
+            $value = $this->formatDateValue($value, $params);
+        }
+
+        $property = GenericProperty::create($name, $value);
+        foreach ($params as $paramName => $paramValue) {
+            $property->setParameter($paramName, $paramValue);
+        }
+
+        $this->addProperty($property);
+    }
+
+    /**
+     * Format a DateTimeInterface for a date/date-time property value
+     *
+     * @param array<string, string> $params
+     */
+    private function formatDateValue(\DateTimeInterface $value, array $params): string
+    {
+        $valueType = null;
+        $hasTzid = false;
+        foreach ($params as $paramName => $paramValue) {
+            if (strcasecmp($paramName, 'VALUE') === 0) {
+                $valueType = strtoupper($paramValue);
+            } elseif (strcasecmp($paramName, 'TZID') === 0) {
+                $hasTzid = true;
+            }
+        }
+
+        if ($valueType === 'DATE') {
+            return $value->format('Ymd');
+        }
+
+        if ($hasTzid) {
+            // The TZID names the zone; the value is local wall-clock, no Z.
+            return $value->format('Ymd\THis');
+        }
+
+        // No zone given: an absolute instant is unambiguous only as UTC.
+        return \DateTimeImmutable::createFromInterface($value)
+            ->setTimezone(new \DateTimeZone('UTC'))
+            ->format('Ymd\THis') . 'Z';
+    }
+
+    /**
+     * Validate this component and its sub-components against RFC 5545
+     *
+     * Template method: runs this component's own checks via validateSelf(), then
+     * descends into every child. Concrete components override validateSelf(), not
+     * this, so the recursion cannot be forgotten or bypassed -- which is why it is
+     * final. It is deliberately fail-fast: the first violation in document order
+     * (self before children) is thrown.
+     *
+     * To collect every error in one pass instead of stopping at the first, use
+     * {@see \Icalendar\Validation\Validator::validate()}.
+     *
+     * @throws \WebCalendarDeps\Icalendar\Exception\ValidationException if the component or any
+     *   descendant is invalid
+     */
+    #[\Override]
+    final public function validate(): void
+    {
+        $this->validateSelf();
+
+        foreach ($this->getComponents() as $component) {
+            $component->validate();
+        }
+    }
+
+    /**
+     * Validate this component's own RFC 5545 requirements, ignoring children
+     *
+     * No-op by default: a component with no rules of its own -- GenericComponent,
+     * and any X- extension -- is valid. Concrete components override this with
+     * their required-property and consistency checks. validate() supplies the
+     * recursion around it.
+     *
+     * @throws \WebCalendarDeps\Icalendar\Exception\ValidationException if the component is invalid
+     */
+    protected function validateSelf(): void
+    {
     }
 }

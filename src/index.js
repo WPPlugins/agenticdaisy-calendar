@@ -616,8 +616,19 @@ const App = () => {
         if (!calendarRef.current) return;
         const inst = calendarRef.current.getInstance();
         if (!inst) return;
-        const start = inst.getDateRangeStart().toDate().toISOString();
-        const end = inst.getDateRangeEnd().toDate().toISOString();
+        // Fetch by the calendar's *local* visible-day boundaries, not UTC
+        // instants. getDateRangeEnd() returns 00:00 of the last visible day;
+        // .toISOString() shifts that to the previous UTC day for east-of-UTC
+        // timezones, so the server (which filters by calendar date) dropped
+        // the final day of the range (e.g. week view hid events on the week's
+        // last day). Send naive local datetimes spanning the full range.
+        const localDayBound = (tzDate, endOfDay) => {
+            const d = tzDate.toDate();
+            const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            return `${ymd}T${endOfDay ? '23:59:59' : '00:00:00'}`;
+        };
+        const start = localDayBound(inst.getDateRangeStart(), false);
+        const end = localDayBound(inst.getDateRangeEnd(), true);
         fetchEvents(start, end);
     };
 

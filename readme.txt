@@ -2,9 +2,9 @@
 Contributors: agenticdaisy
 Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
-Tested up to: 6.9
+Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -81,7 +81,7 @@ This plugin integrates `webcalendar-core`, a framework-agnostic Composer library
 
 **Requirements:**
 
-* PHP 8.2 or higher
+* PHP 8.1 or higher
 * WordPress 6.6 or higher
 * MySQL 5.7+ or MariaDB 10.3+
 
@@ -197,7 +197,7 @@ Full unminified source for this plugin is included in this distribution under GP
 
 **Rebuilding the compiled assets from source:**
 
-Prerequisites: PHP 8.2 or higher with Composer 2, Node.js 20 or higher with npm 10.
+Prerequisites: PHP 8.1 or higher with Composer 2, Node.js 20 or higher with npm 10.
 
 1. `composer install` — install PHP dependencies
 2. `npm install` — install JavaScript build dependencies (@wordpress/scripts, React, Toast UI Calendar, Leaflet, Tiptap)
@@ -218,6 +218,15 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 9. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.0.8 =
+* Feat: Remote calendar sync now updates events that changed on the remote calendar. Previously a subscription only added new events and removed deleted ones — if an event was edited upstream (moved to a different time, renamed), your copy kept the old details indefinitely.
+* Feat: Importing an iCal file can now update events you have already imported. Tick "Update events that have already been imported" on the Import page to overwrite matched events with the contents of the file — useful when re-importing a corrected export. It is off by default, so importing the same file twice still safely changes nothing. The import summary now reports how many events were updated, and explains how to overwrite them when events are skipped.
+* Feat: WebCalendar now warns when your site time zone is set to a fixed UTC offset (for example "UTC-5") instead of a city. A fixed offset cannot follow daylight saving time, so imported events land an hour off for part of the year. The warning appears on the Import, Remote Calendars and Settings pages, and as a Site Health check. Site Health → Info also reports the time zone your event times are interpreted in.
+* Fix: Week view now shows events that fall on the last day of the week for visitors in time zones ahead of UTC. The calendar was requesting an event range that ended a day early after converting the visible week to UTC, so the final day's events could be omitted — most visible when a whole week appeared empty because its only events were on that day.
+* Bumped craigk5n/webcalendar-core to ^4.3.7. Fixes category assignment during import: category changes now sync on update, all of an event's categories are kept (previously only the last survived), and a name containing an escaped comma is no longer split in two.
+* Updated the bundled iCalendar library (craigk5n/php-icalendar-core) to 1.2.0. Imports no longer silently substitute the current time for event dates the file provides in an unreadable format — such events are now reported and skipped instead.
+* Compatibility: tested up to WordPress 7.0.
 
 = 1.0.7 =
 * Feat: Import page now shows collapsible "Supported fields" reference tables for both iCal and CSV tabs, so users can see which properties are recognised without leaving the page.
@@ -290,6 +299,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.0.8 =
+Remote calendar subscriptions now pick up events edited on the remote calendar instead of keeping stale copies. Fixes week view hiding events on the last day of the week for visitors in time zones ahead of UTC. Also warns if your site time zone is a fixed UTC offset, which makes imported event times an hour off for part of the year.
 
 = 1.0.7 =
 Fixes holiday import (Thunderbird URLs, Nager.Date multi-year), calendar start-of-week setting, and shortcode expansion in event descriptions. Adds supported-fields help text to the import page.

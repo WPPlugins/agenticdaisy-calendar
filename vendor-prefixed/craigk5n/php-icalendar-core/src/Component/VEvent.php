@@ -2,16 +2,20 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Component;
 
+use WebCalendarDeps\Icalendar\Component\Traits\CategoriesTrait;
 use WebCalendarDeps\Icalendar\Component\Traits\RecurrenceTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\RequestStatusTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\UrlTrait;
 use WebCalendarDeps\Icalendar\Exception\ValidationException;
 use WebCalendarDeps\Icalendar\Property\GenericProperty;
+use WebCalendarDeps\Icalendar\Value\GenericValue;
 
 /**
  * VEVENT component for calendar events
@@ -20,7 +24,10 @@ use WebCalendarDeps\Icalendar\Property\GenericProperty;
  */
 class VEvent extends AbstractComponent
 {
+    use RequestStatusTrait;
+    use CategoriesTrait;
     use RecurrenceTrait;
+    use UrlTrait;
 
     public const ERR_MISSING_DTSTAMP = 'ICAL-VEVENT-001';
     public const ERR_MISSING_UID = 'ICAL-VEVENT-002';
@@ -44,13 +51,13 @@ class VEvent extends AbstractComponent
      * The DTSTAMP property indicates the date/time that the instance of the iCalendar
      * object was created. This is a required property for VEVENT components.
      *
-     * @param string $dtStamp The date-time stamp in iCalendar format (e.g., "20231231T235959Z")
+     * @param string|\DateTimeInterface $dtStamp The date-time stamp in iCalendar format (e.g., "20231231T235959Z")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDtStamp(string $dtStamp): self
+    public function setDtStamp(string|\DateTimeInterface $dtStamp, array $params = []): self
     {
-        $this->removeProperty('DTSTAMP');
-        $this->addProperty(GenericProperty::create('DTSTAMP', $dtStamp));
+        $this->setDateProperty('DTSTAMP', $dtStamp, $params);
         return $this;
     }
 
@@ -101,13 +108,13 @@ class VEvent extends AbstractComponent
     /**
      * Set the start date and time for this event
      *
-     * @param string $dtStart The start date-time in iCalendar format (e.g., "20231231T100000")
+     * @param string|\DateTimeInterface $dtStart The start date-time in iCalendar format (e.g., "20231231T100000")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDtStart(string $dtStart): self
+    public function setDtStart(string|\DateTimeInterface $dtStart, array $params = []): self
     {
-        $this->removeProperty('DTSTART');
-        $this->addProperty(GenericProperty::create('DTSTART', $dtStart));
+        $this->setDateProperty('DTSTART', $dtStart, $params);
         return $this;
     }
 
@@ -130,13 +137,13 @@ class VEvent extends AbstractComponent
      *
      * Note: Cannot be used together with setDuration() - either DTEND or DURATION should be set, not both.
      *
-     * @param string $dtEnd The end date-time in iCalendar format (e.g., "20231231T110000")
+     * @param string|\DateTimeInterface $dtEnd The end date-time in iCalendar format (e.g., "20231231T110000")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDtEnd(string $dtEnd): self
+    public function setDtEnd(string|\DateTimeInterface $dtEnd, array $params = []): self
     {
-        $this->removeProperty('DTEND');
-        $this->addProperty(GenericProperty::create('DTEND', $dtEnd));
+        $this->setDateProperty('DTEND', $dtEnd, $params);
         return $this;
     }
 
@@ -327,65 +334,6 @@ class VEvent extends AbstractComponent
     }
 
     /**
-     * Set the categories for this event
-     *
-     * @param string ...$categories One or more category names to classify the event
-     * @return self For method chaining
-     */
-    public function setCategories(string ...$categories): self
-    {
-        $this->removeProperty('CATEGORIES');
-        $categoriesValue = implode(',', $categories);
-        $this->addProperty(GenericProperty::create('CATEGORIES', $categoriesValue));
-        return $this;
-    }
-
-    /**
-     * Get the categories for this event
-     *
-     * @return array<string> Array of category names, empty if not set
-     */
-    public function getCategories(): array
-    {
-        $prop = $this->getProperty('CATEGORIES');
-        if ($prop === null) {
-            return [];
-        }
-        $value = $prop->getValue()->getRawValue();
-        if ($value === '') {
-            return [];
-        }
-        return explode(',', $value);
-    }
-
-    /**
-     * Set the URL associated with this event
-     *
-     * @param string $url The URL that provides more information about the event
-     * @return self For method chaining
-     */
-    public function setUrl(string $url): self
-    {
-        $this->removeProperty('URL');
-        $this->addProperty(GenericProperty::create('URL', $url));
-        return $this;
-    }
-
-    /**
-     * Get the URL associated with this event
-     *
-     * @return string|null The event URL or null if not set
-     */
-    public function getUrl(): ?string
-    {
-        $prop = $this->getProperty('URL');
-        if ($prop === null) {
-            return null;
-        }
-        return $prop->getValue()->getRawValue();
-    }
-
-    /**
      * Set the geographic coordinates for this event
      *
      * @param float $latitude The latitude coordinate
@@ -394,9 +342,12 @@ class VEvent extends AbstractComponent
      */
     public function setGeo(float $latitude, float $longitude): self
     {
+        // Store as a GEO-typed value, not TEXT: the semicolon between the two
+        // floats is structural and must reach the output literally, whereas the
+        // TEXT writer would escape it to '\;'.
         $geoString = sprintf('%F;%F', $latitude, $longitude);
         $this->removeProperty('GEO');
-        $this->addProperty(GenericProperty::create('GEO', $geoString));
+        $this->addProperty(new GenericProperty('GEO', new GenericValue($geoString, 'GEO')));
         return $this;
     }
 
@@ -560,7 +511,8 @@ class VEvent extends AbstractComponent
      * @throws ValidationException If both DTEND and DURATION properties are present (code: ICAL-VEVENT-VAL-001)
      * @return void
      */
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('DTSTAMP') === null) {
             throw new ValidationException(

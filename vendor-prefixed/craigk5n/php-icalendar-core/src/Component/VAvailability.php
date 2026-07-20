@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -41,10 +41,16 @@ class VAvailability extends AbstractComponent
         return $prop?->getValue()->getRawValue();
     }
 
-    public function setDtStamp(string $dtStamp): self
+    /**
+     * Set the dtStamp property
+     *
+     * @param string|\DateTimeInterface $dtStamp A value string, or a date object to format
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
+     * @return self For method chaining
+     */
+    public function setDtStamp(string|\DateTimeInterface $dtStamp, array $params = []): self
     {
-        $this->removeProperty('DTSTAMP');
-        $this->addProperty(GenericProperty::create('DTSTAMP', $dtStamp));
+        $this->setDateProperty('DTSTAMP', $dtStamp, $params);
         return $this;
     }
 
@@ -54,10 +60,16 @@ class VAvailability extends AbstractComponent
         return $prop?->getValue()->getRawValue();
     }
 
-    public function setDtStart(string $dtStart): self
+    /**
+     * Set the dtStart property
+     *
+     * @param string|\DateTimeInterface $dtStart A value string, or a date object to format
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
+     * @return self For method chaining
+     */
+    public function setDtStart(string|\DateTimeInterface $dtStart, array $params = []): self
     {
-        $this->removeProperty('DTSTART');
-        $this->addProperty(GenericProperty::create('DTSTART', $dtStart));
+        $this->setDateProperty('DTSTART', $dtStart, $params);
         return $this;
     }
 
@@ -67,10 +79,16 @@ class VAvailability extends AbstractComponent
         return $prop?->getValue()->getRawValue();
     }
 
-    public function setDtEnd(string $dtEnd): self
+    /**
+     * Set the dtEnd property
+     *
+     * @param string|\DateTimeInterface $dtEnd A value string, or a date object to format
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
+     * @return self For method chaining
+     */
+    public function setDtEnd(string|\DateTimeInterface $dtEnd, array $params = []): self
     {
-        $this->removeProperty('DTEND');
-        $this->addProperty(GenericProperty::create('DTEND', $dtEnd));
+        $this->setDateProperty('DTEND', $dtEnd, $params);
         return $this;
     }
 
@@ -113,7 +131,8 @@ class VAvailability extends AbstractComponent
         return $this->getComponents('AVAILABLE');
     }
 
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('DTSTAMP') === null) {
             throw new ValidationException(
@@ -129,8 +148,6 @@ class VAvailability extends AbstractComponent
             );
         }
 
-        foreach ($this->getAvailable() as $available) {
-            $available->validate();
-        }
+        // Each AVAILABLE child is validated by AbstractComponent::validate()'s descent.
     }
 }

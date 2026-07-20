@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -11,6 +11,7 @@ namespace WebCalendarDeps\Icalendar\Writer;
 
 use WebCalendarDeps\Icalendar\Parser\ContentLine;
 use WebCalendarDeps\Icalendar\Property\PropertyInterface;
+use WebCalendarDeps\Icalendar\Value\TextListValue;
 use WebCalendarDeps\Icalendar\Writer\ValueWriter\ValueWriterFactory;
 
 /**
@@ -61,9 +62,13 @@ class PropertyWriter
         $parameters = $property->getParameters();
         $value = $property->getValue();
 
-        // Serialize the value using its type
+        // Serialize the value using its type. A list value carries its items as
+        // an array so the writer can escape each and join with literal commas;
+        // passing getRawValue() (a pre-joined string) would lose the separator
+        // vs. literal-comma distinction.
         $valueType = $value->getType();
-        $valueString = $this->valueWriterFactory->write($value->getRawValue(), $valueType);
+        $rawForWriter = $value instanceof TextListValue ? $value->getItems() : $value->getRawValue();
+        $valueString = $this->valueWriterFactory->write($rawForWriter, $valueType);
 
         return $this->buildPropertyLine($name, $parameters, $valueString);
     }

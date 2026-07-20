@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -26,10 +26,13 @@ class ValueWriterFactory
         'DATE' => DateWriter::class,
         'DATE-TIME' => DateTimeWriter::class,
         'TEXT' => TextWriter::class,
+        'TEXT-LIST' => TextListWriter::class,
         'DURATION' => DurationWriter::class,
         'BINARY' => BinaryWriter::class,
         'INTEGER' => IntegerWriter::class,
         'FLOAT' => FloatWriter::class,
+        'GEO' => GeoWriter::class,
+        'REQUEST-STATUS' => RequestStatusWriter::class,
         'BOOLEAN' => BooleanWriter::class,
         'URI' => UriWriter::class,
         'CAL-ADDRESS' => CalAddressWriter::class,

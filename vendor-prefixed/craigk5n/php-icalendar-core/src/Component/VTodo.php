@@ -2,14 +2,17 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Component;
 
+use WebCalendarDeps\Icalendar\Component\Traits\CategoriesTrait;
 use WebCalendarDeps\Icalendar\Component\Traits\RecurrenceTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\RequestStatusTrait;
+use WebCalendarDeps\Icalendar\Component\Traits\UrlTrait;
 use WebCalendarDeps\Icalendar\Exception\ValidationException;
 use WebCalendarDeps\Icalendar\Property\GenericProperty;
 
@@ -20,7 +23,10 @@ use WebCalendarDeps\Icalendar\Property\GenericProperty;
  */
 class VTodo extends AbstractComponent
 {
+    use RequestStatusTrait;
+    use CategoriesTrait;
     use RecurrenceTrait;
+    use UrlTrait;
 
     public const ERR_MISSING_DTSTAMP = 'ICAL-VTODO-001';
     public const ERR_MISSING_UID = 'ICAL-VTODO-002';
@@ -46,13 +52,13 @@ class VTodo extends AbstractComponent
      * The DTSTAMP property indicates the date/time that the instance of the iCalendar
      * object was created. This is a required property for VTODO components.
      *
-     * @param string $dtStamp The date-time stamp in iCalendar format (e.g., "20231231T235959Z")
+     * @param string|\DateTimeInterface $dtStamp The date-time stamp in iCalendar format (e.g., "20231231T235959Z")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDtStamp(string $dtStamp): self
+    public function setDtStamp(string|\DateTimeInterface $dtStamp, array $params = []): self
     {
-        $this->removeProperty('DTSTAMP');
-        $this->addProperty(GenericProperty::create('DTSTAMP', $dtStamp));
+        $this->setDateProperty('DTSTAMP', $dtStamp, $params);
         return $this;
     }
 
@@ -103,13 +109,13 @@ class VTodo extends AbstractComponent
     /**
      * Set the start date and time for this to-do item
      *
-     * @param string $dtStart The start date-time in iCalendar format (e.g., "20231231T100000")
+     * @param string|\DateTimeInterface $dtStart The start date-time in iCalendar format (e.g., "20231231T100000")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDtStart(string $dtStart): self
+    public function setDtStart(string|\DateTimeInterface $dtStart, array $params = []): self
     {
-        $this->removeProperty('DTSTART');
-        $this->addProperty(GenericProperty::create('DTSTART', $dtStart));
+        $this->setDateProperty('DTSTART', $dtStart, $params);
         return $this;
     }
 
@@ -132,13 +138,13 @@ class VTodo extends AbstractComponent
      *
      * Note: Cannot be used together with setDuration() - either DUE or DURATION should be set, not both.
      *
-     * @param string $due The due date-time in iCalendar format (e.g., "20240101T170000")
+     * @param string|\DateTimeInterface $due The due date-time in iCalendar format (e.g., "20240101T170000")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setDue(string $due): self
+    public function setDue(string|\DateTimeInterface $due, array $params = []): self
     {
-        $this->removeProperty('DUE');
-        $this->addProperty(GenericProperty::create('DUE', $due));
+        $this->setDateProperty('DUE', $due, $params);
         return $this;
     }
 
@@ -159,13 +165,13 @@ class VTodo extends AbstractComponent
     /**
      * Set the completion date and time for this to-do item
      *
-     * @param string $completed The completion date-time in iCalendar format (e.g., "20240101T150000Z")
+     * @param string|\DateTimeInterface $completed The completion date-time in iCalendar format (e.g., "20240101T150000Z")
+     * @param array<string, string> $params Parameters to attach, e.g. ['TZID' => 'America/New_York'] or ['VALUE' => 'DATE']
      * @return self For method chaining
      */
-    public function setCompleted(string $completed): self
+    public function setCompleted(string|\DateTimeInterface $completed, array $params = []): self
     {
-        $this->removeProperty('COMPLETED');
-        $this->addProperty(GenericProperty::create('COMPLETED', $completed));
+        $this->setDateProperty('COMPLETED', $completed, $params);
         return $this;
     }
 
@@ -391,33 +397,6 @@ class VTodo extends AbstractComponent
     }
 
     /**
-     * Set the URL associated with this to-do item
-     *
-     * @param string $url The URL that provides more information about the to-do item
-     * @return self For method chaining
-     */
-    public function setUrl(string $url): self
-    {
-        $this->removeProperty('URL');
-        $this->addProperty(GenericProperty::create('URL', $url));
-        return $this;
-    }
-
-    /**
-     * Get the URL associated with this to-do item
-     *
-     * @return string|null The to-do item URL or null if not set
-     */
-    public function getUrl(): ?string
-    {
-        $prop = $this->getProperty('URL');
-        if ($prop === null) {
-            return null;
-        }
-        return $prop->getValue()->getRawValue();
-    }
-
-    /**
      * Set the status for this to-do item
      *
      * @param string $status The to-do status (must be NEEDS-ACTION, COMPLETED, IN-PROCESS, or CANCELLED)
@@ -458,38 +437,6 @@ class VTodo extends AbstractComponent
     }
 
     /**
-     * Set the categories for this to-do item
-     *
-     * @param string ...$categories One or more category names to classify the to-do item
-     * @return self For method chaining
-     */
-    public function setCategories(string ...$categories): self
-    {
-        $this->removeProperty('CATEGORIES');
-        $categoriesValue = implode(',', $categories);
-        $this->addProperty(GenericProperty::create('CATEGORIES', $categoriesValue));
-        return $this;
-    }
-
-    /**
-     * Get the categories for this to-do item
-     *
-     * @return array<string> Array of category names, empty if not set
-     */
-    public function getCategories(): array
-    {
-        $prop = $this->getProperty('CATEGORIES');
-        if ($prop === null) {
-            return [];
-        }
-        $value = $prop->getValue()->getRawValue();
-        if ($value === '') {
-            return [];
-        }
-        return explode(',', $value);
-    }
-
-    /**
      * Add an alarm to this to-do item
      *
      * @param VAlarm $alarm The VALARM component to add
@@ -523,7 +470,8 @@ class VTodo extends AbstractComponent
      * @throws ValidationException If both DUE and DURATION properties are present (code: ICAL-VTODO-VAL-001)
      * @return void
      */
-    public function validate(): void
+    #[\Override]
+    protected function validateSelf(): void
     {
         if ($this->getProperty('DTSTAMP') === null) {
             throw new ValidationException(

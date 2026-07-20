@@ -21,7 +21,7 @@ abstract class Controller extends WP_REST_Controller {
 	/**
 	 * Namespace for the REST API.
 	 *
-	 * @var string
+	 * @var non-falsy-string
 	 */
 	protected $namespace = 'webcal/v1';
 

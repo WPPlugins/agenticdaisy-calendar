@@ -2,12 +2,14 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Writer\ValueWriter;
+
+use WebCalendarDeps\Icalendar\Validation\SecurityValidator;
 
 /**
  * Writer for TEXT values with proper escaping
@@ -20,6 +22,13 @@ namespace WebCalendarDeps\Icalendar\Writer\ValueWriter;
  */
 class TextWriter implements ValueWriterInterface
 {
+    private SecurityValidator $securityValidator;
+
+    public function __construct(?SecurityValidator $securityValidator = null)
+    {
+        $this->securityValidator = $securityValidator ?? new SecurityValidator();
+    }
+
     #[\Override]
     public function write(mixed $value): string
     {
@@ -27,7 +36,11 @@ class TextWriter implements ValueWriterInterface
             throw new \InvalidArgumentException('TextWriter expects string, got ' . gettype($value));
         }
 
-        return $this->escape($value);
+        // The TEXT ABNF excludes CONTROL characters, so strip them before
+        // escaping. Order matters: sanitizeText() emits a backslash ('\x01') and
+        // escape() must be what doubles it. Reversed, the output would carry a
+        // bare '\x', which is not a defined escape and reparses lossily.
+        return $this->escape($this->securityValidator->sanitizeText($value));
     }
 
     /**

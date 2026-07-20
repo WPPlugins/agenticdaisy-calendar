@@ -6,6 +6,8 @@ namespace WebCalendar\WP\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use WebCalendar\WP\TimezoneCheck;
+
 /**
  * Handles the Remote Calendars admin page.
  */
@@ -43,6 +45,11 @@ class RemoteCalendars {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+			<?php
+			// Sync runs the same import path, and repeats on every schedule,
+			// so a fixed UTC offset keeps re-introducing the shift here.
+			( new TimezoneCheck() )->render_notice();
+			?>
 			<div id="webcalendar-remote-root"></div>
 		</div>
 		<?php

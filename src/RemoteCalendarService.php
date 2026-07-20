@@ -131,9 +131,12 @@ class RemoteCalendarService {
 		// Record existing event UIDs before import to handle deletions
 		$existing_uids = $this->get_event_uids_by_owner( $resource->login() );
 
-		// Import the ICS content
+		// Import the ICS content. Update existing events rather than skipping
+		// them: this is a mirror of the remote feed, so an upstream change to
+		// an event we have already seen must overwrite our copy. Without this
+		// the sync only ever adds and deletes, and edits never propagate.
 		try {
-			$this->import_service->importIcal( $content, $virtual_user );
+			$this->import_service->importIcal( $content, $virtual_user, true );
 
 			// ImportService doesn't return what it did, so re-scan
 			$current_uids = $this->extract_uids_from_ics( $content );

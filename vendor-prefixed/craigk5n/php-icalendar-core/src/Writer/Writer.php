@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 30-June-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 20-July-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -37,7 +37,23 @@ class Writer implements WriterInterface
     {
         $output = $this->writeComponent($calendar);
 
-        return $this->contentLineWriter->write($output);
+        // RFC 5545 §3.4 terminates the final content line too:
+        //   icalobject = "BEGIN" ":" "VCALENDAR" CRLF icalbody "END" ":" "VCALENDAR" CRLF
+        // ContentLineWriter::write() folds a fragment and deliberately strips the
+        // trailing CRLF, so the document terminator belongs here.
+        return $this->contentLineWriter->write($output) . "\r\n";
+    }
+
+    #[\Override]
+    public function writeValidated(VCalendar $calendar): string
+    {
+        // Fail-fast validation of the whole tree before serialising. validate()
+        // recurses and throws on the first violation, so nothing is written for
+        // a non-conformant calendar. To collect every error instead of stopping
+        // at the first, run Validator::validate() before calling write().
+        $calendar->validate();
+
+        return $this->write($calendar);
     }
 
     private function writeComponent(ComponentInterface $component): string
@@ -66,11 +82,17 @@ class Writer implements WriterInterface
     public function writeToFile(VCalendar $calendar, string $filepath): void
     {
         $content = $this->write($calendar);
-        $result = file_put_contents($filepath, $content, LOCK_EX);
+
+        // The failure is handled explicitly below, so the diagnostic is
+        // suppressed rather than emitted as a raw PHP warning alongside the
+        // exception. Its text is recovered via error_get_last() so the caller
+        // is told *why* the write failed instead of just that it did.
+        $result = @file_put_contents($filepath, $content, LOCK_EX);
 
         if ($result === false) {
+            $reason = error_get_last()['message'] ?? 'unknown error';
             throw new \RuntimeException(
-                "Failed to write to file: {$filepath}",
+                "Failed to write to file: {$filepath} ({$reason})",
                 0
             );
         }
