@@ -16,6 +16,8 @@ use PDOStatement;
  * When Query Monitor is active, PdoFactory injects this wrapper instead
  * of a plain PDO. Each prepare()/execute() pair is logged so queries
  * appear in QM's database panel.
+ *
+ * @codeCoverageIgnore -- Thin PDO passthrough; only exercised with Query Monitor installed.
  */
 final class TracingPdo extends PDO {
 

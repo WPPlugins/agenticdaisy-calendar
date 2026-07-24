@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.0.8
+ * Version:           1.1.4
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Agentic Daisy
@@ -13,7 +13,8 @@ declare(strict_types=1);
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       agenticdaisy-calendar
  * Domain Path:       /languages
- */
+ *
+  */
 
 // If this file is called directly, abort.
 if ( ! defined( 'WPINC' ) ) {
@@ -23,7 +24,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.0.8' );
+define( 'WEBCALENDAR_WP_VERSION', '1.1.4' );
 
 /**
  * Path to the plugin root directory.
@@ -35,88 +36,115 @@ define( 'WEBCALENDAR_WP_PATH', plugin_dir_path( __FILE__ ) );
  */
 define( 'WEBCALENDAR_WP_URL', plugin_dir_url( __FILE__ ) );
 
-// Load scoped vendor dependencies (built by bin/build-release.sh for distribution).
-if ( file_exists( WEBCALENDAR_WP_PATH . 'vendor-prefixed/autoload.php' ) ) {
-	require_once WEBCALENDAR_WP_PATH . 'vendor-prefixed/autoload.php';
-}
+// Freemius free/pro auto-deactivation guard.
+if ( function_exists( 'webcal_fs' ) ) {
+	webcal_fs()->set_basename( false, __FILE__ );
+} else {
+	/**
+	 * DO NOT REMOVE THIS IF, IT IS ESSENTIAL FOR THE
+	 * `function_exists` CALL ABOVE TO PROPERLY WORK.
+	 */
+	if ( ! function_exists( 'webcal_fs' ) ) {
+		// Load scoped vendor dependencies (built by bin/build-release.sh for distribution).
+		if ( file_exists( WEBCALENDAR_WP_PATH . 'vendor-prefixed/autoload.php' ) ) {
+			require_once WEBCALENDAR_WP_PATH . 'vendor-prefixed/autoload.php';
+		}
 
-// Autoload dependencies.
-if ( file_exists( WEBCALENDAR_WP_PATH . 'vendor/autoload.php' ) ) {
-	require_once WEBCALENDAR_WP_PATH . 'vendor/autoload.php';
-}
+		// Autoload dependencies.
+		if ( file_exists( WEBCALENDAR_WP_PATH . 'vendor/autoload.php' ) ) {
+			require_once WEBCALENDAR_WP_PATH . 'vendor/autoload.php';
+		}
 
-/**
- * The code that runs during plugin activation.
- * This action is documented in src/Activator.php
- */
-function webcal_activate_plugin(): void {
-	require_once WEBCALENDAR_WP_PATH . 'src/Activator.php';
-	\WebCalendar\WP\Activator::activate();
-}
-
-/**
- * The code that runs during plugin deactivation.
- * This action is documented in src/Deactivator.php
- */
-function webcal_deactivate_plugin(): void {
-	require_once WEBCALENDAR_WP_PATH . 'src/Deactivator.php';
-	\WebCalendar\WP\Deactivator::deactivate();
-}
-
-register_activation_hook( __FILE__, 'webcal_activate_plugin' );
-register_deactivation_hook( __FILE__, 'webcal_deactivate_plugin' );
-register_uninstall_hook( __FILE__, 'webcal_uninstall_cleanup' );
-
-/**
- * Cleanup data on uninstall (opt-in via Settings).
- */
-function webcal_uninstall_cleanup(): void {
-	$delete_data = get_option( 'webcal_delete_data_on_uninstall' );
-
-	if ( 'yes' !== $delete_data ) {
-		return;
+		// Load Freemius SDK (guarded so tests work without it).
+		$freemius_init = WEBCALENDAR_WP_PATH . 'freemius-init.php';
+		if ( file_exists( WEBCALENDAR_WP_PATH . 'freemius/start.php' ) && file_exists( $freemius_init ) ) {
+			require_once $freemius_init;
+		}
 	}
 
-	global $wpdb;
-
-	$tables = [
-		'webcal_entry',
-		'webcal_entry_repeats',
-		'webcal_entry_repeats_not',
-		'webcal_entry_user',
-		'webcal_categories',
-		'webcal_entry_categories',
-		'webcal_user_pref',
-		'webcal_config',
-		'webcal_entry_log',
-		'webcal_reminders',
-		'webcal_site_extras',
-		'webcal_import',
-		'webcal_import_data',
-		'webcal_nonuser_cals',
-	];
-
-	foreach ( $tables as $table ) {
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
+	/**
+	 * The code that runs during plugin activation.
+	 * This action is documented in src/Activator.php
+	 */
+	function webcal_activate_plugin(): void {
+		require_once WEBCALENDAR_WP_PATH . 'src/Activator.php';
+		\WebCalendar\WP\Activator::activate();
 	}
 
-	delete_option( 'webcalendar_wp_db_version' );
-	delete_option( 'webcal_single_event_pages' );
-	delete_option( 'webcal_google_maps_api_key' );
-	delete_option( 'webcal_delete_data_on_uninstall' );
+	/**
+	 * The code that runs during plugin deactivation.
+	 * This action is documented in src/Deactivator.php
+	 */
+	function webcal_deactivate_plugin(): void {
+		require_once WEBCALENDAR_WP_PATH . 'src/Deactivator.php';
+		\WebCalendar\WP\Deactivator::deactivate();
+	}
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_config\_%' ) );
+	register_activation_hook( __FILE__, 'webcal_activate_plugin' );
+	register_deactivation_hook( __FILE__, 'webcal_deactivate_plugin' );
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_featured\_image\_%' ) );
+	/**
+	 * Cleanup data on uninstall (opt-in via Settings).
+	 *
+	 * Hooked to Freemius after_uninstall so Freemius can track the
+	 * uninstall event and collect user feedback before data is removed.
+	 */
+	function webcal_fs_uninstall_cleanup() {
+		$delete_data = get_option( 'webcal_delete_data_on_uninstall' );
 
-	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_attachments\_%' ) );
+		if ( 'yes' !== $delete_data ) {
+			return;
+		}
+
+		global $wpdb;
+
+		$tables = [
+			'webcal_entry',
+			'webcal_entry_repeats',
+			'webcal_entry_repeats_not',
+			'webcal_entry_user',
+			'webcal_categories',
+			'webcal_entry_categories',
+			'webcal_user_pref',
+			'webcal_config',
+			'webcal_entry_log',
+			'webcal_reminders',
+			'webcal_site_extras',
+			'webcal_import',
+			'webcal_import_data',
+			'webcal_nonuser_cals',
+		];
+
+		foreach ( $tables as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
+		}
+
+		delete_option( 'webcalendar_wp_db_version' );
+		delete_option( 'webcal_license_tier' );
+		delete_option( 'webcal_license_key' );
+		delete_option( 'webcal_license_dev_override' );
+		delete_option( 'webcal_single_event_pages' );
+		delete_option( 'webcal_google_maps_api_key' );
+		delete_option( 'webcal_delete_data_on_uninstall' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_config\_%' ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_featured\_image\_%' ) );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_attachments\_%' ) );
+	}
+
+	// Hook uninstall cleanup to Freemius (runs after uninstall tracking).
+	if ( function_exists( 'webcal_fs' ) ) {
+		webcal_fs()->add_action( 'after_uninstall', 'webcal_fs_uninstall_cleanup' );
+	}
+
+	require_once WEBCALENDAR_WP_PATH . 'src/functions.php';
+	require_once WEBCALENDAR_WP_PATH . 'src/Plugin.php';
+	$plugin = new \WebCalendar\WP\Plugin(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- local variable, not overriding global $plugin
+	$plugin->run();
 }
-
-require_once WEBCALENDAR_WP_PATH . 'src/functions.php';
-require_once WEBCALENDAR_WP_PATH . 'src/Plugin.php';
-$plugin = new \WebCalendar\WP\Plugin(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- local variable, not overriding global $plugin
-$plugin->run();

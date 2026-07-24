@@ -19,7 +19,14 @@
     "autoload": {
         "psr-4": {
             "WebCalendar\\WP\\": "src/"
-        }
+        },
+        "exclude-from-classmap": [
+            "src/RemoteCalendarService.php",
+            "src/REST/RemoteCalendarsController.php",
+            "src/REST/SubmissionsController.php",
+            "src/Admin/RemoteCalendars.php",
+            "src/SubmitEventShortcode.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {

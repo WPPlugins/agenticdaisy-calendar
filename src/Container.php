@@ -267,13 +267,11 @@ class Container {
 		return $this->get( 'rate_limiter' );
 	}
 
-	/** @psalm-suppress PossiblyUnusedMethod -- called from REST controllers (SubmissionsController, EventsController, HolidaysController) */
 	public function get_event_transformer(): \WebCalendar\WP\REST\EventTransformer {
 		/** @var \WebCalendar\WP\REST\EventTransformer */
 		return $this->get( 'event_transformer' );
 	}
 
-	/** @psalm-suppress PossiblyUnusedMethod -- called from REST controllers (EventsController, HolidaysController) */
 	public function get_event_action_service(): \WebCalendar\WP\EventActionService {
 		/** @var \WebCalendar\WP\EventActionService */
 		return $this->get( 'event_action_service' );

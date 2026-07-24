@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.0.8
+Stable tag: 1.1.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,21 +26,25 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 * Recurring events — daily, weekly, monthly, and yearly patterns with RRULE support
 * Edit a single instance or the entire series
 * File attachments via the WordPress Media Library
-* Conflict detection warns you about overlapping events
 * Public, Private, and Confidential visibility levels
+* Conflict detection warns you about overlapping events *(Starter+)*
 
 **Import, Export & Sync**
 
 * Import `.ics` files from Google Calendar, Outlook, Apple Calendar, or any iCal source
 * Export your calendar in iCalendar format
-* Subscribe to remote iCal feeds with automatic hourly sync
 * Import public holidays for any country
+* Subscribe to remote iCal feeds with automatic hourly sync *(Starter+)*
 
 **Collaboration & Permissions**
 
 * Invite WordPress users to events with email notifications
 * Event reminders via WP-Cron
 * 36 granular capabilities mapped to WordPress roles — control who can view, create, edit, and manage events
+* Frontend event submissions with admin approval queue *(Starter+)*
+* Multi-user calendar filtering and shared views *(Starter+)*
+* Category merging for cleaning up duplicate categories *(Business+)*
+* Network-wide calendar sharing for multisite *(Agency)*
 
 **SEO & Sharing**
 
@@ -48,24 +52,18 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 * Schema.org Event JSON-LD, Open Graph, and Twitter Card meta tags
 * Social share buttons and "Add to Google/Outlook/Yahoo" one-click buttons
 
+**AI Integration**
+
+* Built-in MCP server lets AI assistants (Claude, ChatGPT, etc.) manage your calendar — free on every edition
+* AI admin page with connection wizard, tools reference, and one-click testing
+* WordPress Abilities API integration for WP 6.9+
+
 **For Developers**
 
 * Full REST API for events, categories, holidays, and remote calendars
 * Built on Clean Architecture with `webcalendar-core` business logic library
 * PSR-4 autoloading, PHPStan Level 9, 1100+ automated tests
 * All calendar data in dedicated `webcal_*` tables — no Custom Post Types
-
-**Want Even More?**
-
-[WebCalendar Pro](https://agenticdaisy.com/webcalendar/) is a separate premium plugin that adds:
-
-* **Appointment Booking** — public scheduling with availability management
-* **Google & Outlook Sync** — two-way OAuth synchronization
-* **Multisite Network Support** — shared calendars across a WordPress network
-* **White-Labeling** — remove all WebCalendar branding
-* **Priority Support** — 24-hour response time SLA
-
-The free version you're using right now is fully functional with zero locked features. Pro adds capabilities that aren't included here.
 
 **Technical Note: Database Architecture**
 
@@ -93,7 +91,7 @@ Use the `[webcalendar]` shortcode or add the **WebCalendar Calendar** block in t
 
 = Can I import events from Google Calendar? =
 
-Yes. Export your Google Calendar as an `.ics` file and use **WebCalendar > Import** to import it. You can also use **WebCalendar > Remote Calendars** to subscribe to a public Google Calendar iCal URL for automatic syncing.
+Yes. Export your Google Calendar as an `.ics` file and use **WebCalendar > Import** to import it. Upgrade to a Starter license or higher to use **WebCalendar > Remote Calendars** for automatic recurring sync of a public Google Calendar iCal URL.
 
 = How do I migrate from another calendar plugin? =
 
@@ -122,6 +120,7 @@ The calendar uses standard WordPress styles and adapts to your theme's container
 = What is your versioning and compatibility policy? =
 
 WebCalendar follows [Semantic Versioning](https://semver.org/). Patch releases (1.0.x) contain bug fixes only. Minor releases (1.x.0) add features without breaking existing functionality. Major releases may include breaking changes and will be documented in the changelog. The REST API is versioned (`/v1/`) and will not introduce breaking changes within a major version. Security vulnerabilities should be reported to security@agenticdaisy.com — see [Security Policy](https://agenticdaisy.com/security/) for our disclosure policy.
+
 == External Services ==
 
 This plugin connects to the following third-party services:
@@ -129,7 +128,6 @@ This plugin connects to the following third-party services:
 = Nager.Date API =
 Used for importing public holidays via WebCalendar > Holidays.
 * Endpoint: https://date.nager.at/api/v3/
-* [Terms of Use](https://date.nager.at/LegalNotice)
 * [Privacy Policy](https://date.nager.at/Privacy)
 
 = Google Calendar Public Feeds =
@@ -141,12 +139,14 @@ Alternative holiday source. Fetches public .ics files from Google.
 = Thunderbird Holiday Calendars =
 Alternative holiday source via community-maintained .ics files.
 * Endpoint: https://www.thunderbird.net/media/caldata/
-* [Mozilla Terms of Use](https://www.mozilla.org/about/legal/terms/mozilla/)
 * [Mozilla Privacy Policy](https://www.mozilla.org/privacy/)
 
-= Remote Calendar Sync (User-Configured) =
-When remote iCal subscriptions are configured, the plugin fetches .ics data from
-those URLs via HTTP GET. No user data is transmitted to these services.
+= Freemius License Server =
+Used for license validation, automatic updates, and optional usage analytics.
+* Endpoint: https://api.freemius.com/
+* [Privacy Policy](https://freemius.com/privacy/)
+* [Terms of Service](https://freemius.com/terms/)
+* Data transmitted: license key, site URL, plugin version, WordPress version
 
 = OpenStreetMap / Nominatim =
 When a single event page has a location and the map provider is set to OpenStreetMap
@@ -172,17 +172,17 @@ Single event pages include "Add to Calendar" buttons that generate links to Goog
 Calendar, Outlook.com, and Yahoo Calendar. When a visitor clicks a button, the event
 title, date, time, location, and description are passed as URL parameters to the
 chosen service. No data is sent until the visitor clicks.
-* Google Calendar: https://www.google.com/calendar/render — [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
-* Outlook.com: https://outlook.live.com/calendar/0/action/compose — [Terms](https://www.microsoft.com/servicesagreement) | [Privacy](https://privacy.microsoft.com/privacystatement)
-* Yahoo Calendar: https://calendar.yahoo.com/ — [Terms](https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html) | [Privacy](https://legal.yahoo.com/us/en/yahoo/privacy/index.html)
+* Google Calendar: https://www.google.com/calendar/render
+* Outlook.com: https://outlook.live.com/calendar/0/action/compose
+* Yahoo Calendar: https://calendar.yahoo.com/
 
 = Social Sharing Links =
 Single event pages include social sharing buttons for Facebook, X (Twitter), and
 LinkedIn. When a visitor clicks a button, the event page URL and title are passed as
 URL parameters to the chosen service. No data is sent until the visitor clicks.
-* Facebook: https://www.facebook.com/sharer/sharer.php — [Terms](https://www.facebook.com/terms.php) | [Privacy](https://www.facebook.com/privacy/policy/)
-* X (Twitter): https://x.com/intent/tweet — [Terms](https://x.com/tos) | [Privacy](https://x.com/privacy)
-* LinkedIn: https://www.linkedin.com/sharing/share-offsite/ — [Terms](https://www.linkedin.com/legal/user-agreement) | [Privacy](https://www.linkedin.com/legal/privacy-policy)
+* Facebook: https://www.facebook.com/sharer/sharer.php
+* X (Twitter): https://x.com/intent/tweet
+* LinkedIn: https://www.linkedin.com/sharing/share-offsite/
 
 == Development & Source Code ==
 
@@ -213,72 +213,80 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 4. Mobile responsive — calendar adapts to any screen size with touch-friendly navigation
 5. Admin calendar — full month view with color-coded categories and quick event management
 6. Event editor — recurring events, categories, visibility, participants, and file attachments
-7. Category management — color picker with event counts and bulk merge
-8. Remote calendars — subscribe to external iCal feeds with automatic sync
-9. Settings page — status dashboard with event counts, sync status, and configuration options
+7. Category management — create color-coded categories with event counts and per-category filtering
+8. Import events — from Google Calendar, Outlook, or any iCal / CSV file
+9. AI integration — built-in MCP server lets AI assistants like Claude manage your calendar (free on every edition)
+10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
 
-= 1.0.8 =
+= 1.1.4 =
+* New: AI/MCP integration is now **free for everyone**, including this edition — you can connect an AI assistant to your calendar out of the box.
+* New: AI assistants can list calendar users and shared/remote calendars (the webcalendar_list_users tool), so they can look up the logins used to filter events by user or add participants.
+* Changed: AI access is now limited to administrators by default. A new "AI Access" setting lets you open it up to all calendar users, who each connect an assistant scoped to their own permissions.
+* New: AI read-only mode. Turn it on under Settings → AI Read-Only Mode to let assistants view your calendar without creating, editing, or deleting events. Off by default.
+* New: The MCP endpoint now accepts an Application Password as a Bearer token (as well as Basic auth), so more AI clients can connect.
+* Changed: MCP tool names are now snake_case (e.g. webcalendar_list_events) so they work with AI clients that reject the "/" character. The old names still work when calling a tool, so existing connections keep working.
+* Changed: Some features that were available during the plugin's initial launch period — conflict detection, external calendar subscriptions, multi-user views, front-end event submission, and category merge — have moved to the paid editions. Thanks to everyone who tried them out early!
+* Feat: Migrate from a standalone WebCalendar 1.9 installation. Upload an export (or database dump) under Import → WebCalendar 1.9, map legacy users to WordPress accounts (or create new ones), choose what to bring over, and import. Times are converted to your site time zone, re-importing is safe, and every migration can be undone.
+* Fix: Settings no longer shows features your plan does not include as switched on.
+* Fix: No longer triggers a fatal error every hour when the remote-calendar sync task runs.
+
+= 1.1.3 =
 * Feat: Remote calendar sync now updates events that changed on the remote calendar. Previously a subscription only added new events and removed deleted ones — if an event was edited upstream (moved to a different time, renamed), your copy kept the old details indefinitely.
 * Feat: Importing an iCal file can now update events you have already imported. Tick "Update events that have already been imported" on the Import page to overwrite matched events with the contents of the file — useful when re-importing a corrected export. It is off by default, so importing the same file twice still safely changes nothing. The import summary now reports how many events were updated, and explains how to overwrite them when events are skipped.
 * Feat: WebCalendar now warns when your site time zone is set to a fixed UTC offset (for example "UTC-5") instead of a city. A fixed offset cannot follow daylight saving time, so imported events land an hour off for part of the year. The warning appears on the Import, Remote Calendars and Settings pages, and as a Site Health check. Site Health → Info also reports the time zone your event times are interpreted in.
+* Fix: Activating the free edition no longer fails with a fatal "class not found" error. Features that ship only with the paid edition were being loaded unconditionally, even when their files were not present.
 * Fix: Week view now shows events that fall on the last day of the week for visitors in time zones ahead of UTC. The calendar was requesting an event range that ended a day early after converting the visible week to UTC, so the final day's events could be omitted — most visible when a whole week appeared empty because its only events were on that day.
 * Bumped craigk5n/webcalendar-core to ^4.3.7. Fixes category assignment during import: category changes now sync on update, all of an event's categories are kept (previously only the last survived), and a name containing an escaped comma is no longer split in two.
 * Updated the bundled iCalendar library (craigk5n/php-icalendar-core) to 1.2.0. Imports no longer silently substitute the current time for event dates the file provides in an unreadable format — such events are now reported and skipped instead.
 * Compatibility: tested up to WordPress 7.0.
 
-= 1.0.7 =
+= 1.1.2 =
 * Feat: Import page now shows collapsible "Supported fields" reference tables for both iCal and CSV tabs, so users can see which properties are recognised without leaving the page.
 * Fix: Global holiday import (Nager.Date) now imports the current year plus the next two years in a single operation, instead of only importing the current year.
 * Fix: Thunderbird holiday provider URLs corrected — files are now fetched from the correct GitHub location with the correct filename prefixes.
 * Fix: Calendar now respects the WordPress "Week Starts On" setting (Settings → General) for month and week views.
 * Fix: Shortcodes in event descriptions are now expanded when displaying events on single-event pages and in the REST API response.
 
-= 1.0.6 =
-* Fix: Lowered minimum PHP requirement from 8.2 to 8.1. The distributed build already passes PHP 8.1 syntax checks; the header constraint was unnecessarily blocking installs on hosts running PHP 8.1.
+= 1.1.1 =
+* Fix: PdoFactory now parses DB_HOST the same way wpdb does, so bare `localhost` resolves to a Unix socket DSN instead of a TCP connect attempt (fixes PDOException SQLSTATE[HY000] [2002] on socket-only MySQL hosts; resolves WordPress.org plugin reviewer report)
+* Fix: activation no longer fatal-aborts on transient PDO failures; data seeding wraps in try/catch and queues a `webcal_pending_seed` transient so seeding retries on the next admin request once the database is reachable
+* Fix: REST validator now accepts absent-equivalent values (null/0/'0'/'') for optional positive integers (e.g. category_id when no category is chosen) and the empty-string "global owner" sentinel for non-user-scoped categories
+* Build: `webcalendar-core` dependency pinned to `^4.3.2` (was floating `dev-main`); `minimum-stability: dev` + `prefer-stable: true` keep the local Composer path repo resolving
+* CI: static-analysis lane fully green — Psalm 0 errors (was 30), PHPStan 0, PHPCS 0; loads `src/functions.php` as a Psalm bootstrap so global helpers are visible
+* 1,272 automated tests (+9 new regression guards for the socket/soft-fail/REST-validator paths)
 
-= 1.0.5 =
-* Fix: iCal import time-zone conversion now actually runs. 1.0.4 shipped the core fix but did not pass the site time zone to the importer, so UTC (.ics "Z") and zoned times were still stored verbatim and imported events appeared shifted by the UTC offset (e.g. 1 hour during British Summer Time). The site time zone is now wired into the importer, so imported events land at the correct local time and day.
-
-= 1.0.4 =
-* Fix: iCal import now preserves event times across time zones. DTSTART/DTEND TZID values are forwarded on import, and UTC or zoned times are rebased to the calendar's time zone, so imported events no longer appear shifted by several hours.
-* Bumped craigk5n/webcalendar-core to ^4.3.4 (includes the EventMapper time-zone import fixes).
-
-= 1.0.3 =
-* Fix: PdoFactory now parses DB_HOST the same way wpdb does — bare `localhost` resolves to a Unix socket, matching shared-hosting environments. Resolves PDOException [HY000] [2002] "Can't assign requested address" reported on plugin activation.
-* Fix: Activation no longer aborts on database connection errors — data seeding (categories, holiday calendar, layer subscriptions) is wrapped in try/catch and queued for lazy retry on the next admin request.
-* Fix: REST API validators for optional positive-int fields (category_id, featured_image_id, originalEventId) now accept `null`/`0`/`""` as "not provided" instead of returning HTTP 400. Resolves admin form save failures when no category was selected.
-* Fix: REST `owner` validator accepts the empty-string "global owner" sentinel used by categories and nonuser calendars.
-* Test: New WP_DEBUG E2E lane scans wp-content/debug.log around every test and fails on plugin-originated PHP notices/warnings/deprecations/fatals/PDOException/_doing_it_wrong. 39 critical-flow specs covering activation lifecycle, REST write paths, and rendering surfaces.
-* Test: New socket-only MySQL activation lane reproduces the WP.org reviewer environment (MariaDB --skip-networking + DB_HOST=localhost) end-to-end as a regression guard.
-* Bumped craigk5n/webcalendar-core to ^4.3.2 (includes PdoEventRepository::search() fix for reused :keyword named placeholder under native prepares).
-
-= 1.0.2 =
+= 1.1.0 =
 * Security: remote-calendar sync and webhook delivery now use wp_safe_remote_* to block private-IP / cloud-metadata destinations (SSRF hardening)
 * Security: admin file uploads (CSV and iCal import) now route through wp_handle_upload() with an explicit MIME allowlist; temp uploads are cleaned up via wp_delete_file()
-* Security: added direct-file-access guards (defined('ABSPATH') || exit) to all directory index stubs
+* Security: added direct-file-access guards (defined('ABSPATH') || exit) to all directory index stubs (100% coverage of src/**/*.php)
 * Security: REST export-route _wpnonce inputs are sanitized via sanitize_text_field(wp_unslash()) before wp_verify_nonce()
-* Security: REST write routes now declare explicit args schemas with per-field sanitize_callback and validate_callback on all 23 POST/PUT/DELETE endpoints across 8 controllers
+* Security: REST write routes now declare explicit args schemas with per-field sanitize_callback and validate_callback on all 23 POST/PUT/DELETE endpoints across 8 controllers (EventsController, CategoriesController, HolidaysController, SubmissionsController, LayersController, SharedCalendarsController, RemoteCalendarsController, UsersController)
+* Security: CSV bulk-export REST route now requires authentication + webcal_can_view capability at the permission_callback (was anonymous with handler-body nonce check)
+* Security: shortcode return values wrapped in wp_kses() with explicit tag allowlists as a defensive boundary
+* Security: SubmitEventShortcode login prompt — HTML anchor moved out of the translatable string so translators work with pure text
 * WP-CLI import/export commands now use WP_Filesystem instead of raw file I/O
 * Added "Development & Source Code" readme section with build instructions for plugin reviewers
-* Fixed: popup "View Event Details" link works with emoji event titles
-* 1,038 automated tests (+23 new regression guards), PHPStan Level 9, 0 PHPCS errors on changed code
-* WP.org Review Sprint #2 — all 11 findings from the third-pass review are resolved
+* Unminified source now ships inside the distribution zip (rebuildable locally via `composer install && npm install && npm run build`)
+* Removed dead `UpgradeNotice.js` component (zero imports; previously referenced an unused /pricing URL)
+* MiniCalendarWidget: expanded phpcs:ignore justifications on the four canonical register_sidebar() echo sites; new method docblock links to the Widgets API handbook
+* FeedController + McpEndpoint: substantive docblocks explain the intentional `permission_callback => '__return_true'` (iCal subscribers and AI agents cannot send WP nonces; access control lives in the handlers)
+* 1,247 automated tests (+113 new regression guards), PHPStan Level 9, 0 PHPCS errors on changed code
 
 = 1.0.1 =
+* Built-in MCP server for AI assistant integration (Claude, etc.) — now Starter+ only
+* AI admin page with configuration, tools reference, and connection testing — now Starter+ only
 * Single event pages now display participant list
 * Calendar frontend fetches all pages of events (fixes missing events on busy days)
 * Recurring event detail pages show correct occurrence date
-* Plugin slug changed to `agenticdaisy-calendar` per WordPress.org review
-* Added external service disclosures (OpenStreetMap, Google Maps, social sharing, add-to-calendar)
-* Converted inline scripts to wp_add_inline_script() per WordPress coding standards
-* Renamed wpApiSettings JS global to webcalApiSettings to avoid reserved wp_ prefix
 * Bundled Leaflet locally instead of loading from CDN
+* Hardened freemium gating: pro features (remote calendars, frontend submissions, conflict detection, category merge) are now physically stripped from the auto-generated free build
+* Email notifications and reminders moved to free tier
 * WordPress Plugin Check: 0 errors (all resolved)
 * WordPress coding standards compliance fixes
 * Added PDO usage documentation for plugin reviewers
-* 1,126 automated tests, PHPStan Level 9, 86%+ coverage
+* 1,134 automated tests, PHPStan Level 9, 86%+ coverage
 
 = 1.0.0 =
 * Initial release
@@ -294,32 +302,26 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * Conflict detection with "Save Anyway" option for overlapping events
 * Email notification system with invitation templates and reminders
 * Role-based access control (36 capabilities)
-* All features fully unlocked — no license gating
+* Freemius SDK integration for freemium license gating
 * REST API rate limiting and event pagination with safety caps
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
 
-= 1.0.8 =
-Remote calendar subscriptions now pick up events edited on the remote calendar instead of keeping stale copies. Fixes week view hiding events on the last day of the week for visitors in time zones ahead of UTC. Also warns if your site time zone is a fixed UTC offset, which makes imported event times an hour off for part of the year.
+= 1.1.4 =
+Adds migration from standalone WebCalendar 1.9 installations, with user mapping, safe re-import and undo. Restores the AI/MCP integration missing in 1.1.3 and fixes an hourly fatal error in the free edition. Heads-up: AI assistant access is now limited to administrators by default — if you relied on non-admin AI connections, set Settings → AI Access to "All calendar users".
 
-= 1.0.7 =
+= 1.1.3 =
+Fixes a fatal error when activating the free edition. Remote calendar subscriptions now pick up events edited on the remote calendar instead of keeping stale copies. Fixes week view hiding events on the last day of the week for visitors in time zones ahead of UTC. Also warns if your site time zone is a fixed UTC offset, which makes imported event times an hour off for part of the year.
+
+= 1.1.2 =
 Fixes holiday import (Thunderbird URLs, Nager.Date multi-year), calendar start-of-week setting, and shortcode expansion in event descriptions. Adds supported-fields help text to the import page.
 
-= 1.0.6 =
-Lowers the minimum PHP requirement from 8.2 to 8.1.
+= 1.1.1 =
+Resolves a WordPress.org plugin reviewer report: activation no longer fails on socket-only MySQL hosts (PDOException SQLSTATE[HY000] [2002]). Recommended for all users. Also fixes REST validator regressions on optional integer and login fields.
 
-= 1.0.5 =
-Completes the 1.0.4 time-zone fix: imported iCal events using UTC or a different time zone now actually land at the correct local time. Recommended for anyone importing .ics calendars (especially if you imported on 1.0.4 and saw times off by an hour).
-
-= 1.0.4 =
-Fixes imported iCal events appearing at the wrong time when the source file uses UTC or a different time zone. Recommended for anyone importing .ics calendars.
-
-= 1.0.3 =
-Critical fix: plugin activation now succeeds on shared hosting with bare `DB_HOST=localhost`. Also fixes admin form save failures when no category was selected. Strongly recommended.
-
-= 1.0.2 =
-Security hardening across REST, uploads, and outbound HTTP. Recommended.
+= 1.1.0 =
+Security release: SSRF hardening on outbound HTTP, safer admin uploads via wp_handle_upload(), REST args schemas on all 23 write endpoints, tightened CSV-export authorization, direct-file-access guards, and wp_kses() boundary on shortcode output. Unminified source now ships for easier local rebuild.
 
 = 1.0.1 =
 WordPress.org submission compliance fixes and plugin slug rename.

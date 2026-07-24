@@ -55,8 +55,6 @@ class WpParticipantRepository {
 	 *
 	 * @param int          $event_id     Event ID.
 	 * @param array<string> $participants List of participant logins.
-	 *
-	 * @psalm-suppress PossiblyUnusedMethod -- called from EventsController create/update flows
 	 */
 	public function save_participants( int $event_id, array $participants ): void {
 		$validated = [];

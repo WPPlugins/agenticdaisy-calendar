@@ -132,10 +132,11 @@ class SharedCalendarsController extends Controller {
 	 * Create a new shared calendar.
 	 */
 	public function create_item( $request ): WP_REST_Response|WP_Error {
-		// Schema (see register_routes()) has already sanitized the slug
-		// (lowercase alphanumeric/_- only), sanitize_text_field'd the name,
-		// and coerced isPublic to a real boolean. The slug-format guard
-		// below becomes defence-in-depth for tests that bypass the schema.
+		// Schema (see register_routes(), WPORG-7.8) has already sanitized
+		// the slug (lowercase alphanumeric/_- only), sanitize_text_field'd
+		// the name, and coerced isPublic to a real boolean. The slug-format
+		// guard below becomes defence-in-depth for tests that bypass the
+		// schema; $this->str stays for PHPStan Level 9 mixed→string coercion.
 		$login  = $this->str( $request->get_param( 'login' ) );
 		$name   = $this->str( $request->get_param( 'name' ) );
 		$public = ! empty( $request->get_param( 'isPublic' ) );
@@ -195,7 +196,7 @@ class SharedCalendarsController extends Controller {
 			);
 		}
 
-		// Schema sanitizes name; $this->str() stays for PHPStan Level 9.
+		// Schema sanitizes name (WPORG-7.8); $this->str() stays for PHPStan Level 9.
 		$name   = $this->str( $request->get_param( 'name' ) ?? $existing->name() );
 		$public = $request->get_param( 'isPublic' ) !== null
 		? ! empty( $request->get_param( 'isPublic' ) )

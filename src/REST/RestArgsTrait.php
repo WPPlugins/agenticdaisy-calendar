@@ -152,11 +152,11 @@ trait RestArgsTrait {
 				if ( ! is_string( $value ) ) {
 					return false;
 				}
+				$len = strlen( $value );
 				// Empty string is a valid "global" owner sentinel (categories,
 				// nonuser calendars, etc. distinguish "no owner" from a
 				// specific user login). Treat it as "not provided" rather
 				// than rejecting the request.
-				$len = strlen( $value );
 				return $len === 0 || $len <= 60;
 			},
 		];

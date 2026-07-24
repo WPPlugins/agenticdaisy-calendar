@@ -10,6 +10,8 @@ use PDOStatement;
 
 /**
  * PDOStatement wrapper that records execution timing for Query Monitor.
+ *
+ * @codeCoverageIgnore -- Thin PDOStatement passthrough; only exercised with Query Monitor installed.
  */
 final class TracingPdoStatement extends PDOStatement {
 

@@ -63,7 +63,7 @@ class Shortcode {
 
 		// Every substituted value is esc_attr()'d; wp_kses() is a defensive
 		// boundary on the returned markup so the shortcode contract is
-		// verifiably safe even if a future edit forgets an inner escape.
+		// verifiably safe even if a future edit forgets an inner escape (WPORG-13.2).
 		return wp_kses(
 			sprintf(
 				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s"></div>',
@@ -75,11 +75,11 @@ class Shortcode {
 			),
 			[
 				'div' => [
-					'class'               => [],
-					'data-view'           => [],
-					'data-category'       => [],
-					'data-initial-month'  => [],
-					'data-users'          => [],
+					'class'                => [],
+					'data-view'            => [],
+					'data-category'        => [],
+					'data-initial-month'   => [],
+					'data-users'           => [],
 					'data-show-categories' => [],
 				],
 			]

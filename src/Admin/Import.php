@@ -46,7 +46,7 @@ class Import {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display tab, no state change
 		$raw_tab    = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'ical';
-		$active_tab = in_array( $raw_tab, [ 'ical', 'csv' ], true ) ? $raw_tab : 'ical';
+		$active_tab = in_array( $raw_tab, [ 'ical', 'csv', 'legacy' ], true ) ? $raw_tab : 'ical';
 		$page_url   = \admin_url( 'admin.php?page=webcalendar-import' );
 
 		?>
@@ -62,6 +62,10 @@ class Import {
 					href="<?php echo esc_url( $page_url . '&tab=csv' ); ?>">
 					<?php esc_html_e( 'CSV', 'agenticdaisy-calendar' ); ?>
 				</a>
+				<a class="nav-tab <?php echo $active_tab === 'legacy' ? 'nav-tab-active' : ''; ?>"
+					href="<?php echo esc_url( $page_url . '&tab=legacy' ); ?>">
+					<?php esc_html_e( 'WebCalendar 1.9', 'agenticdaisy-calendar' ); ?>
+				</a>
 			</nav>
 
 			<?php
@@ -71,6 +75,10 @@ class Import {
 
 			if ( $active_tab === 'csv' ) {
 				$this->render_csv_tab();
+			} elseif ( $active_tab === 'legacy' ) {
+				/** @var \wpdb $wpdb */
+				$wpdb = $GLOBALS['wpdb'];
+				( new LegacyMigrationTab( \WebCalendar\WP\Container::get_instance()->get_pdo(), $wpdb->prefix ) )->render();
 			} else {
 				$this->render_ical_tab();
 			}
@@ -804,6 +812,15 @@ class Import {
 			$update_existing = isset( $_POST['update_existing'] ) && '1' === $_POST['update_existing'];
 
 			$result = $import_svc->importIcal( $content, $user, $update_existing );
+
+			// Pro: sideload RFC 7986 IMAGE URLs into the WordPress Media Library.
+			// Gated as a Starter+ feature; free tier keeps the hotlinked URL fallback.
+			// The ImageSideloader class is stripped from the auto-generated free
+			// build via @fs_premium_only, so class_exists() is false there.
+			if ( class_exists( \WebCalendar\WP\Admin\ImageSideloader::class ) && \webcal_feature_available( 'image_sideload' ) ) {
+				( new \WebCalendar\WP\Admin\ImageSideloader() )->sideload_event_images( $target_login );
+			}
+
 			return [ $result, '', $content ];
 		} catch ( \WebCalendarDeps\Icalendar\Exception\ParseException $e ) {
 			$logger = Container::get_instance()->get_logger();
@@ -829,6 +846,32 @@ class Import {
 			// translators: %s is the error message.
 			return [ null, sprintf( __( 'Error during import: %s', 'agenticdaisy-calendar' ), esc_html( $e->getMessage() ) ), '' ];
 		}
+	}
+
+	/**
+	 * Map a PHP upload error code to a human-readable message.
+	 *
+	 * @param int $code One of the UPLOAD_ERR_* constants.
+	 */
+	private function get_upload_error_message( int $code ): string {
+		return match ( $code ) {
+			UPLOAD_ERR_INI_SIZE => sprintf(
+				// translators: %s is the PHP upload_max_filesize limit.
+				__( 'The file exceeds the server upload limit (%s). Increase upload_max_filesize in php.ini or contact your host.', 'agenticdaisy-calendar' ),
+				ini_get( 'upload_max_filesize' ) ?: '?'
+			),
+			UPLOAD_ERR_FORM_SIZE => __( 'The file exceeds the maximum size allowed by the form.', 'agenticdaisy-calendar' ),
+			UPLOAD_ERR_PARTIAL => __( 'The file was only partially uploaded. Please try again.', 'agenticdaisy-calendar' ),
+			UPLOAD_ERR_NO_FILE => __( 'No file was selected. Please choose a file to import.', 'agenticdaisy-calendar' ),
+			UPLOAD_ERR_NO_TMP_DIR => __( 'Server configuration error: missing temporary upload directory.', 'agenticdaisy-calendar' ),
+			UPLOAD_ERR_CANT_WRITE => __( 'Server error: failed to write the uploaded file to disk.', 'agenticdaisy-calendar' ),
+			UPLOAD_ERR_EXTENSION => __( 'A server extension blocked the upload.', 'agenticdaisy-calendar' ),
+			default => sprintf(
+				// translators: %d is the PHP upload error code.
+				__( 'Upload failed with error code %d.', 'agenticdaisy-calendar' ),
+				$code
+			),
+		};
 	}
 
 	/**
@@ -917,29 +960,5 @@ class Import {
 		}
 
 		return [ $content, '' ];
-	}
-
-	/**
-	 * Map PHP UPLOAD_ERR_* codes to user-friendly messages.
-	 */
-	private function get_upload_error_message( int $code ): string {
-		return match ( $code ) {
-			UPLOAD_ERR_INI_SIZE => sprintf(
-				// translators: %s is the PHP upload_max_filesize limit.
-				__( 'The file exceeds the server upload limit (%s). Increase upload_max_filesize in php.ini or contact your host.', 'agenticdaisy-calendar' ),
-				ini_get( 'upload_max_filesize' ) ?: '?'
-			),
-			UPLOAD_ERR_FORM_SIZE => __( 'The file exceeds the maximum size allowed by the form.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_PARTIAL => __( 'The file was only partially uploaded. Please try again.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_NO_FILE => __( 'No file was selected. Please choose a file to import.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_NO_TMP_DIR => __( 'Server configuration error: missing temporary upload directory.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_CANT_WRITE => __( 'Server error: failed to write the uploaded file to disk.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_EXTENSION => __( 'A server extension blocked the upload.', 'agenticdaisy-calendar' ),
-			default => sprintf(
-				// translators: %d is the PHP upload error code.
-				__( 'Upload failed with error code %d.', 'agenticdaisy-calendar' ),
-				$code
-			),
-		};
 	}
 }

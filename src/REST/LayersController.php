@@ -106,9 +106,9 @@ class LayersController extends Controller {
 	 * Create a new layer subscription.
 	 */
 	public function create_item( $request ): WP_REST_Response|WP_Error {
-		// Schema (see register_routes()) has already run sanitize_user on
-		// layerUser and sanitize_hex_color on color; $this->str stays for
-		// PHPStan Level 9 mixed→string coercion.
+		// Schema (see register_routes(), WPORG-7.7) has already run
+		// sanitize_user on layerUser and sanitize_hex_color on color;
+		// $this->str stays for PHPStan Level 9 mixed→string coercion.
 		$login      = wp_get_current_user()->user_login;
 		$layer_user = $this->str( $request->get_param( 'layerUser' ) );
 		$color      = $this->str( $request->get_param( 'color' ) );

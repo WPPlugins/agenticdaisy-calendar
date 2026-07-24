@@ -17,10 +17,10 @@ class WpWebhookProvider implements WebhookProviderInterface {
 	 * Sends a webhook notification using wp_safe_remote_post().
 	 *
 	 * Uses the _safe_ HTTP variant to block requests to private-network IPs
-	 * (SSRF hardening; checklist §1.11). Webhook URLs are user-configured
-	 * in the admin, so without the allowlist an attacker-positioned admin
-	 * could target cloud-metadata endpoints or internal hosts. Sites that
-	 * legitimately need to reach an internal receiver can override via:
+	 * (SSRF hardening). Webhook URLs are user-configured in the admin, so
+	 * without the allowlist an attacker-positioned admin could target cloud
+	 * metadata endpoints or internal hosts. Sites that legitimately need
+	 * to reach an internal receiver can override via:
 	 *
 	 *     add_filter( 'http_request_host_is_external', '__return_true', 10, 3 );
 	 *

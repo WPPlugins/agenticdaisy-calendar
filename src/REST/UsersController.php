@@ -45,7 +45,7 @@ class UsersController extends Controller {
 		// duplicating the valid-values list. Each key is optional (partial
 		// update) and has NO default — if the client omits it the schema
 		// must not inject a value, or every PUT would silently overwrite
-		// every preference with its default.
+		// every preference with its default (WPORG-7.10).
 		$preferences_args = [];
 		foreach ( self::ALLOWED_PREFS as $key => $valid_values ) {
 			$preferences_args[ $key ] = [
@@ -195,10 +195,11 @@ class UsersController extends Controller {
 			if ( ! isset( self::ALLOWED_PREFS[ $key ] ) ) {
 				continue;
 			}
-			// Schema (see register_routes()) has already sanitize_text_field'd
-			// and enum-validated the value; $this->str() stays for the
-			// PHPStan Level 9 mixed→string coercion. The in_array below is
-			// defence-in-depth for unit tests that bypass the schema.
+			// Schema (see register_routes(), WPORG-7.10) has already
+			// sanitize_text_field'd and enum-validated the value;
+			// $this->str() stays for the PHPStan Level 9 mixed→string
+			// coercion. The in_array below is defence-in-depth for unit
+			// tests that bypass the schema.
 			$str_value = $this->str( $value );
 			if ( ! in_array( $str_value, self::ALLOWED_PREFS[ $key ], true ) ) {
 				return new \WP_Error(

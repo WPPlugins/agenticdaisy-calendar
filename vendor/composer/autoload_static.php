@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73
+class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
 {
     public static $prefixLengthsPsr4 = array (
         'W' => 
@@ -266,13 +266,16 @@ class ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73
         'WebCalendar\\Core\\Infrastructure\\Security\\PdoRateLimiter' => __DIR__ . '/..' . '/craigk5n/webcalendar-core/src/Infrastructure/Security/PdoRateLimiter.php',
         'WebCalendar\\Core\\Infrastructure\\Webhook\\CurlWebhookProvider' => __DIR__ . '/..' . '/craigk5n/webcalendar-core/src/Infrastructure/Webhook/CurlWebhookProvider.php',
         'WebCalendar\\Core\\Infrastructure\\Webhook\\LogWebhookProvider' => __DIR__ . '/..' . '/craigk5n/webcalendar-core/src/Infrastructure/Webhook/LogWebhookProvider.php',
+        'WebCalendar\\WP\\Abilities' => __DIR__ . '/../..' . '/src/Abilities.php',
         'WebCalendar\\WP\\Activator' => __DIR__ . '/../..' . '/src/Activator.php',
+        'WebCalendar\\WP\\Admin\\AiPage' => __DIR__ . '/../..' . '/src/Admin/AiPage.php',
         'WebCalendar\\WP\\Admin\\CsvImporter' => __DIR__ . '/../..' . '/src/Admin/CsvImporter.php',
         'WebCalendar\\WP\\Admin\\Holidays' => __DIR__ . '/../..' . '/src/Admin/Holidays.php',
+        'WebCalendar\\WP\\Admin\\ImageSideloader' => __DIR__ . '/../..' . '/src/Admin/ImageSideloader.php',
         'WebCalendar\\WP\\Admin\\Import' => __DIR__ . '/../..' . '/src/Admin/Import.php',
         'WebCalendar\\WP\\Admin\\Layers' => __DIR__ . '/../..' . '/src/Admin/Layers.php',
+        'WebCalendar\\WP\\Admin\\LegacyMigrationTab' => __DIR__ . '/../..' . '/src/Admin/LegacyMigrationTab.php',
         'WebCalendar\\WP\\Admin\\ProfilePreferences' => __DIR__ . '/../..' . '/src/Admin/ProfilePreferences.php',
-        'WebCalendar\\WP\\Admin\\RemoteCalendars' => __DIR__ . '/../..' . '/src/Admin/RemoteCalendars.php',
         'WebCalendar\\WP\\Admin\\Settings' => __DIR__ . '/../..' . '/src/Admin/Settings.php',
         'WebCalendar\\WP\\Admin\\SharedCalendars' => __DIR__ . '/../..' . '/src/Admin/SharedCalendars.php',
         'WebCalendar\\WP\\Admin\\SiteHealth' => __DIR__ . '/../..' . '/src/Admin/SiteHealth.php',
@@ -312,6 +315,12 @@ class ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73
         'WebCalendar\\WP\\Integrations\\QueryMonitor\\TracingPdo' => __DIR__ . '/../..' . '/src/Integrations/QueryMonitor/TracingPdo.php',
         'WebCalendar\\WP\\Integrations\\QueryMonitor\\TracingPdoStatement' => __DIR__ . '/../..' . '/src/Integrations/QueryMonitor/TracingPdoStatement.php',
         'WebCalendar\\WP\\License\\License' => __DIR__ . '/../..' . '/src/License/License.php',
+        'WebCalendar\\WP\\MCP\\McpEndpoint' => __DIR__ . '/../..' . '/src/MCP/McpEndpoint.php',
+        'WebCalendar\\WP\\MCP\\McpServer' => __DIR__ . '/../..' . '/src/MCP/McpServer.php',
+        'WebCalendar\\WP\\Migration\\LegacyDump' => __DIR__ . '/../..' . '/src/Migration/LegacyDump.php',
+        'WebCalendar\\WP\\Migration\\LegacyDumpParser' => __DIR__ . '/../..' . '/src/Migration/LegacyDumpParser.php',
+        'WebCalendar\\WP\\Migration\\LegacyMigrationImporter' => __DIR__ . '/../..' . '/src/Migration/LegacyMigrationImporter.php',
+        'WebCalendar\\WP\\Migration\\LegacyTransformer' => __DIR__ . '/../..' . '/src/Migration/LegacyTransformer.php',
         'WebCalendar\\WP\\MiniCalendarWidget' => __DIR__ . '/../..' . '/src/MiniCalendarWidget.php',
         'WebCalendar\\WP\\NotificationManager' => __DIR__ . '/../..' . '/src/NotificationManager.php',
         'WebCalendar\\WP\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
@@ -323,16 +332,12 @@ class ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73
         'WebCalendar\\WP\\REST\\HolidaysController' => __DIR__ . '/../..' . '/src/REST/HolidaysController.php',
         'WebCalendar\\WP\\REST\\LayersController' => __DIR__ . '/../..' . '/src/REST/LayersController.php',
         'WebCalendar\\WP\\REST\\RateLimiter' => __DIR__ . '/../..' . '/src/REST/RateLimiter.php',
-        'WebCalendar\\WP\\REST\\RemoteCalendarsController' => __DIR__ . '/../..' . '/src/REST/RemoteCalendarsController.php',
         'WebCalendar\\WP\\REST\\RestArgsTrait' => __DIR__ . '/../..' . '/src/REST/RestArgsTrait.php',
         'WebCalendar\\WP\\REST\\SharedCalendarsController' => __DIR__ . '/../..' . '/src/REST/SharedCalendarsController.php',
-        'WebCalendar\\WP\\REST\\SubmissionsController' => __DIR__ . '/../..' . '/src/REST/SubmissionsController.php',
         'WebCalendar\\WP\\REST\\UsersController' => __DIR__ . '/../..' . '/src/REST/UsersController.php',
         'WebCalendar\\WP\\ReminderProcessor' => __DIR__ . '/../..' . '/src/ReminderProcessor.php',
-        'WebCalendar\\WP\\RemoteCalendarService' => __DIR__ . '/../..' . '/src/RemoteCalendarService.php',
         'WebCalendar\\WP\\Shortcode' => __DIR__ . '/../..' . '/src/Shortcode.php',
         'WebCalendar\\WP\\SingleEventPage' => __DIR__ . '/../..' . '/src/SingleEventPage.php',
-        'WebCalendar\\WP\\SubmitEventShortcode' => __DIR__ . '/../..' . '/src/SubmitEventShortcode.php',
         'WebCalendar\\WP\\TimezoneCheck' => __DIR__ . '/../..' . '/src/TimezoneCheck.php',
         'WebCalendar\\WP\\WpLogger' => __DIR__ . '/../..' . '/src/WpLogger.php',
     );
@@ -340,9 +345,9 @@ class ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit673d8cfc6b42f8a4c5049892a1b12f73::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86::$classMap;
 
         }, null, ClassLoader::class);
     }

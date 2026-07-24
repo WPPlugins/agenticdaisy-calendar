@@ -42,10 +42,7 @@ class ReminderProcessor {
 	 * Process pending reminders.
 	 */
 	public function process_reminders(): void {
-		if ( ! \webcal_feature_available( 'email_notifications' ) ) {
-			return;
-		}
-
+		// email_notifications is a free-tier feature; no gating.
 		try {
 			$container = Container::get_instance();
 			/** @var \WebCalendar\WP\Bridge\WpReminderRepository */

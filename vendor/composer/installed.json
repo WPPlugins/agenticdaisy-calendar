@@ -54,11 +54,11 @@
         },
         {
             "name": "craigk5n/webcalendar-core",
-            "version": "dev-main",
-            "version_normalized": "dev-main",
+            "version": "v4.3.7",
+            "version_normalized": "4.3.7.0",
             "dist": {
                 "type": "path",
-                "url": "../webcalendar-core",
+                "url": "/var/www/html/webcalendar-core",
                 "reference": "39c0884272823a0612bff635d44c0a2fc7781b61"
             },
             "require": {
@@ -135,8 +135,8 @@
                 "webcalendar"
             ],
             "transport-options": {
-                "symlink": true,
-                "relative": true
+                "symlink": false,
+                "relative": false
             },
             "install-path": "../craigk5n/webcalendar-core"
         },

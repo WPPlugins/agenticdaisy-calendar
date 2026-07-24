@@ -4,12 +4,10 @@ import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './Admin/admin-calendar.css';
 import EventForm, { toLocalISO, roundedLocalNow } from './Admin/components/EventForm';
 import CategoryManager from './Admin/components/CategoryManager';
-import RemoteCalendarManager from './Admin/components/RemoteCalendarManager';
 import HolidayManager from './Admin/components/HolidayManager';
 import SharedCalendarManager from './Admin/components/SharedCalendarManager';
 import LayerManager from './Admin/components/LayerManager';
 import EditTypeDialog from './Admin/components/EditTypeDialog';
-import SubmissionQueue from './Admin/components/SubmissionQueue';
 import apiFetch from '@wordpress/api-fetch';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
@@ -117,7 +115,8 @@ import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, For
 import { __ } from '@wordpress/i18n';
 import metadata from '../blocks/calendar/block.json';
 import upcomingMetadata from '../blocks/upcoming-events/block.json';
-import submitMetadata from '../blocks/submit-event/block.json';
+// The submit-event block (frontend_submission) is registered by the
+// premium-submit-block entry — stripped from the free build.
 
 const CalendarBlockEdit = ({ attributes, setAttributes }) => {
     const [categories, setCategories] = useState([]);
@@ -487,34 +486,6 @@ registerBlockType(upcomingMetadata.name, {
             >
             </div>
         );
-    },
-});
-
-const SubmitEventBlockEdit = () => {
-    return (
-        <div {...useBlockProps()}>
-            <div style={{
-                background: '#fff',
-                padding: '40px',
-                textAlign: 'center',
-                border: '2px solid #46b450',
-                borderRadius: '4px',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
-            }}>
-                <div style={{ fontSize: '24px', marginBottom: '10px' }}>+</div>
-                <strong>{__('Submit Event Form', 'agenticdaisy-calendar')}</strong>
-                <p style={{ fontSize: '12px', color: '#999', marginTop: '20px' }}>
-                    {__('A frontend event submission form will render here for logged-in users.', 'agenticdaisy-calendar')}
-                </p>
-            </div>
-        </div>
-    );
-};
-
-registerBlockType(submitMetadata.name, {
-    edit: SubmitEventBlockEdit,
-    save: () => {
-        return <div className="webcalendar-submit-root"></div>;
     },
 });
 
@@ -1117,10 +1088,8 @@ document.addEventListener('DOMContentLoaded', () => {
         render(<CategoryManager />, catContainer);
     }
 
-    const remoteContainer = document.getElementById('webcalendar-remote-root');
-    if (remoteContainer) {
-        render(<RemoteCalendarManager />, remoteContainer);
-    }
+    // RemoteCalendarManager (#webcalendar-remote-root) is rendered by the
+    // premium-remote-calendars bundle — stripped from the free build.
 
     const holidayContainer = document.getElementById('webcalendar-holidays-admin-root');
     if (holidayContainer) {
@@ -1137,8 +1106,6 @@ document.addEventListener('DOMContentLoaded', () => {
         render(<LayerManager />, layersContainer);
     }
 
-    const submissionsRoot = document.getElementById('webcalendar-submissions-root');
-    if (submissionsRoot) {
-        render(<SubmissionQueue />, submissionsRoot);
-    }
+    // SubmissionQueue (#webcalendar-submissions-root) is rendered by the
+    // premium-submissions bundle — stripped from the free build.
 });

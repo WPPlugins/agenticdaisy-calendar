@@ -1,0 +1,2035 @@
+# Copyright (C) 2026 Agentic Daisy
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: WebCalendar 1.0.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/webcalendar\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-04-02T14:39:42+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: webcalendar-by-agenticdaisy\n"
+
+#. Plugin Name of the plugin
+#: webcalendar-by-agenticdaisy.php
+#: src/Abilities.php:46
+#: src/Admin/Settings.php:135
+#: src/Admin/Settings.php:136
+#: src/Admin/SiteHealth.php:31
+#: src/Integrations/Divi/CalendarModule.php:37
+#: src/Integrations/Elementor/CalendarWidget.php:25
+#: src/Integrations/Elementor/ElementorIntegration.php:35
+msgid "WebCalendar"
+msgstr ""
+
+#. Description of the plugin
+#: webcalendar-by-agenticdaisy.php
+msgid "A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine."
+msgstr ""
+
+#. Author of the plugin
+#: webcalendar-by-agenticdaisy.php
+msgid "Agentic Daisy"
+msgstr ""
+
+#. Author URI of the plugin
+#: webcalendar-by-agenticdaisy.php
+msgid "https://agenticdaisy.com"
+msgstr ""
+
+#: src/Abilities.php:47
+msgid "Calendar event management abilities provided by the WebCalendar plugin."
+msgstr ""
+
+#: src/Abilities.php:72
+msgid "List Events"
+msgstr ""
+
+#: src/Abilities.php:73
+#: src/Admin/AiPage.php:452
+#: src/MCP/McpServer.php:257
+msgid "Retrieve calendar events within a date range, optionally filtered by user or category."
+msgstr ""
+
+#: src/Abilities.php:80
+#: src/MCP/McpServer.php:263
+msgid "Start date in ISO 8601 format (e.g. 2026-03-01)."
+msgstr ""
+
+#: src/Abilities.php:84
+#: src/MCP/McpServer.php:267
+msgid "End date in ISO 8601 format (e.g. 2026-03-31)."
+msgstr ""
+
+#: src/Abilities.php:88
+msgid "Filter by WordPress user login. Omit for all users."
+msgstr ""
+
+#: src/Abilities.php:92
+#: src/MCP/McpServer.php:275
+msgid "Filter by category ID."
+msgstr ""
+
+#: src/Abilities.php:96
+msgid "Maximum number of events to return (default 50, max 200)."
+msgstr ""
+
+#: src/Abilities.php:109
+msgid "Total number of events found."
+msgstr ""
+
+#: src/Abilities.php:220
+msgid "Failed to list events: "
+msgstr ""
+
+#: src/Abilities.php:231
+msgid "Get Event"
+msgstr ""
+
+#: src/Abilities.php:232
+#: src/Admin/AiPage.php:458
+#: src/MCP/McpServer.php:288
+msgid "Retrieve full details of a single calendar event by its ID."
+msgstr ""
+
+#: src/Abilities.php:239
+#: src/MCP/McpServer.php:294
+msgid "The event ID."
+msgstr ""
+
+#: src/Abilities.php:280
+#: src/Abilities.php:559
+#: src/Abilities.php:693
+msgid "Event not found."
+msgstr ""
+
+#: src/Abilities.php:292
+msgid "Failed to get event: "
+msgstr ""
+
+#: src/Abilities.php:303
+msgid "Create Event"
+msgstr ""
+
+#: src/Abilities.php:304
+#: src/Admin/AiPage.php:464
+#: src/MCP/McpServer.php:303
+msgid "Create a new calendar event with title, date/time, location, and optional recurrence."
+msgstr ""
+
+#: src/Abilities.php:311
+#: src/MCP/McpServer.php:309
+msgid "Event title."
+msgstr ""
+
+#: src/Abilities.php:315
+msgid "Start date/time in ISO 8601 format (e.g. 2026-03-15T14:00:00). Times without a timezone offset are interpreted as the site's configured timezone. A date-only value (e.g. 2026-03-15) creates an all-day event."
+msgstr ""
+
+#: src/Abilities.php:319
+#: src/MCP/McpServer.php:317
+msgid "Duration in minutes (default 60)."
+msgstr ""
+
+#: src/Abilities.php:324
+#: src/Abilities.php:500
+#: src/MCP/McpServer.php:321
+#: src/MCP/McpServer.php:378
+msgid "Whether this is an all-day event."
+msgstr ""
+
+#: src/Abilities.php:329
+msgid "Event description (plain text or HTML)."
+msgstr ""
+
+#: src/Abilities.php:333
+#: src/MCP/McpServer.php:329
+msgid "Event location."
+msgstr ""
+
+#: src/Abilities.php:337
+msgid "Access level: P (Public), C (Confidential), or R (Private). Default: P."
+msgstr ""
+
+#: src/Abilities.php:343
+msgid "RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=MO,WE,FR)."
+msgstr ""
+
+#: src/Abilities.php:347
+#: src/MCP/McpServer.php:342
+msgid "Category ID to assign."
+msgstr ""
+
+#: src/Abilities.php:352
+msgid "WordPress user logins to add as participants."
+msgstr ""
+
+#: src/Abilities.php:362
+msgid "Created event ID."
+msgstr ""
+
+#: src/Abilities.php:458
+msgid "Event created successfully."
+msgstr ""
+
+#: src/Abilities.php:465
+msgid "Failed to create event: "
+msgstr ""
+
+#: src/Abilities.php:476
+msgid "Update Event"
+msgstr ""
+
+#: src/Abilities.php:477
+#: src/Admin/AiPage.php:470
+#: src/MCP/McpServer.php:356
+msgid "Update an existing calendar event. Only provided fields are changed."
+msgstr ""
+
+#: src/Abilities.php:484
+#: src/MCP/McpServer.php:362
+msgid "The event ID to update."
+msgstr ""
+
+#: src/Abilities.php:488
+#: src/MCP/McpServer.php:366
+msgid "New event title."
+msgstr ""
+
+#: src/Abilities.php:492
+msgid "New start date/time in ISO 8601 format (e.g. 2026-03-15T14:00:00). Times without a timezone offset are interpreted as the site's configured timezone. A date-only value (e.g. 2026-03-15) creates an all-day event."
+msgstr ""
+
+#: src/Abilities.php:496
+#: src/MCP/McpServer.php:374
+msgid "New duration in minutes."
+msgstr ""
+
+#: src/Abilities.php:504
+#: src/MCP/McpServer.php:382
+msgid "New event description."
+msgstr ""
+
+#: src/Abilities.php:508
+#: src/MCP/McpServer.php:386
+msgid "New event location."
+msgstr ""
+
+#: src/Abilities.php:512
+#: src/MCP/McpServer.php:333
+#: src/MCP/McpServer.php:390
+msgid "Access level: P, C, or R."
+msgstr ""
+
+#: src/Abilities.php:517
+msgid "Category ID to assign (0 to remove)."
+msgstr ""
+
+#: src/Abilities.php:522
+msgid "WordPress user logins to set as participants (replaces existing)."
+msgstr ""
+
+#: src/Abilities.php:564
+#: src/REST/EventsController.php:285
+msgid "You do not have permission to edit this event."
+msgstr ""
+
+#: src/Abilities.php:635
+msgid "Event updated successfully."
+msgstr ""
+
+#: src/Abilities.php:642
+msgid "Failed to update event: "
+msgstr ""
+
+#: src/Abilities.php:653
+msgid "Delete Event"
+msgstr ""
+
+#: src/Abilities.php:654
+#: src/Admin/AiPage.php:476
+#: src/MCP/McpServer.php:409
+msgid "Permanently delete a calendar event by ID."
+msgstr ""
+
+#: src/Abilities.php:661
+#: src/MCP/McpServer.php:415
+msgid "The event ID to delete."
+msgstr ""
+
+#: src/Abilities.php:698
+#: src/REST/EventsController.php:654
+msgid "You do not have permission to delete this event."
+msgstr ""
+
+#: src/Abilities.php:715
+msgid "Event deleted successfully."
+msgstr ""
+
+#: src/Abilities.php:717
+msgid "Failed to delete event: "
+msgstr ""
+
+#: src/Abilities.php:728
+msgid "List Categories"
+msgstr ""
+
+#: src/Abilities.php:729
+#: src/Admin/AiPage.php:482
+#: src/MCP/McpServer.php:424
+msgid "Retrieve all event categories with their names and colors."
+msgstr ""
+
+#: src/Abilities.php:776
+msgid "Failed to list categories: "
+msgstr ""
+
+#: src/Abilities.php:787
+msgid "Get Calendar Info"
+msgstr ""
+
+#: src/Abilities.php:788
+#: src/Admin/AiPage.php:488
+#: src/MCP/McpServer.php:433
+msgid "Get general calendar information including total events, categories, and configuration."
+msgstr ""
+
+#: src/Abilities.php:838
+msgid "Failed to get calendar info: "
+msgstr ""
+
+#: src/Admin/AiPage.php:31
+#: src/Admin/AiPage.php:32
+msgid "AI"
+msgstr ""
+
+#: src/Admin/AiPage.php:50
+msgid "AI Integration"
+msgstr ""
+
+#: src/Admin/AiPage.php:74
+msgid "Copied!"
+msgstr ""
+
+#: src/Admin/AiPage.php:75
+#: src/Admin/AiPage.php:317
+#: src/Admin/AiPage.php:380
+msgid "Copy"
+msgstr ""
+
+#: src/Admin/AiPage.php:76
+msgid "Running..."
+msgstr ""
+
+#: src/Admin/AiPage.php:77
+msgid "Error: "
+msgstr ""
+
+#: src/Admin/AiPage.php:78
+#: src/Admin/AiPage.php:356
+msgid "Run get-calendar-info"
+msgstr ""
+
+#: src/Admin/AiPage.php:91
+msgid "What is MCP?"
+msgstr ""
+
+#: src/Admin/AiPage.php:93
+msgid "The Model Context Protocol (MCP) is an open standard that lets AI assistants like Claude, ChatGPT, and others interact with your applications. When MCP is enabled, AI assistants can read, create, update, and delete calendar events on your behalf."
+msgstr ""
+
+#: src/Admin/AiPage.php:96
+msgid "WebCalendar includes a built-in MCP server that exposes calendar tools over the Streamable HTTP transport. AI clients connect directly to your site — no additional plugins required."
+msgstr ""
+
+#: src/Admin/AiPage.php:115
+msgid "Get Connected in 3 Steps"
+msgstr ""
+
+#: src/Admin/AiPage.php:119
+msgid "Step 1:"
+msgstr ""
+
+#: src/Admin/AiPage.php:121
+msgid "MCP is enabled"
+msgstr ""
+
+#: src/Admin/AiPage.php:123
+msgid "Enable MCP in Settings"
+msgstr ""
+
+#: src/Admin/AiPage.php:128
+msgid "Step 2:"
+msgstr ""
+
+#: src/Admin/AiPage.php:130
+msgid "Application Password created"
+msgstr ""
+
+#: src/Admin/AiPage.php:132
+msgid "Create an Application Password"
+msgstr ""
+
+#: src/Admin/AiPage.php:137
+msgid "Step 3:"
+msgstr ""
+
+#: src/Admin/AiPage.php:138
+msgid "Add the mcp.json config to your AI client (see Configuration below)"
+msgstr ""
+
+#: src/Admin/AiPage.php:152
+msgid "What Can You Do With It?"
+msgstr ""
+
+#: src/Admin/AiPage.php:153
+msgid "Once connected, try typing prompts like these into your AI assistant:"
+msgstr ""
+
+#: src/Admin/AiPage.php:176
+msgid "Compatible AI Clients"
+msgstr ""
+
+#: src/Admin/AiPage.php:177
+msgid "Any MCP-compatible client can connect to your calendar. Popular options include:"
+msgstr ""
+
+#: src/Admin/AiPage.php:181
+msgid "Client"
+msgstr ""
+
+#: src/Admin/AiPage.php:182
+msgid "Type"
+msgstr ""
+
+#: src/Admin/AiPage.php:183
+msgid "Config File"
+msgstr ""
+
+#: src/Admin/AiPage.php:211
+msgid "Status"
+msgstr ""
+
+#: src/Admin/AiPage.php:215
+msgid "MCP Server"
+msgstr ""
+
+#: src/Admin/AiPage.php:218
+#: src/Admin/AiPage.php:242
+msgid "Active"
+msgstr ""
+
+#: src/Admin/AiPage.php:220
+#: src/Admin/ProfilePreferences.php:58
+msgid "Disabled"
+msgstr ""
+
+#: src/Admin/AiPage.php:224
+msgid "Change in Settings"
+msgstr ""
+
+#: src/Admin/AiPage.php:229
+msgid "MCP Endpoint"
+msgstr ""
+
+#: src/Admin/AiPage.php:234
+msgid "Enable MCP to activate the endpoint."
+msgstr ""
+
+#: src/Admin/AiPage.php:239
+msgid "WordPress Abilities API"
+msgstr ""
+
+#: src/Admin/AiPage.php:243
+msgid "tools also registered as WordPress abilities"
+msgstr ""
+
+#: src/Admin/AiPage.php:245
+msgid "Not available (WP 6.9+)"
+msgstr ""
+
+#: src/Admin/AiPage.php:246
+msgid "not required — the MCP server works without it"
+msgstr ""
+
+#: src/Admin/AiPage.php:263
+msgid "Available Tools"
+msgstr ""
+
+#: src/Admin/AiPage.php:264
+msgid "These tools are exposed via the built-in MCP server when enabled."
+msgstr ""
+
+#: src/Admin/AiPage.php:268
+msgid "Tool"
+msgstr ""
+
+#: src/Admin/AiPage.php:269
+#: src/Admin/Import.php:492
+#: src/REST/EventsController.php:527
+msgid "Description"
+msgstr ""
+
+#: src/Admin/AiPage.php:270
+msgid "Required Inputs"
+msgstr ""
+
+#: src/Admin/AiPage.php:271
+msgid "Permission"
+msgstr ""
+
+#: src/Admin/AiPage.php:279
+msgid "None"
+msgstr ""
+
+#: src/Admin/AiPage.php:310
+msgid "Configuration"
+msgstr ""
+
+#: src/Admin/AiPage.php:312
+msgid "To connect an AI assistant to your calendar, add the following to your MCP client configuration (e.g. Claude Desktop's mcp.json):"
+msgstr ""
+
+#: src/Admin/AiPage.php:321
+msgid "Authentication:"
+msgstr ""
+
+#. translators: %s: URL path to WP Application Passwords
+#: src/Admin/AiPage.php:325
+#, php-format
+msgid "Replace YOUR_BASE64_ENCODED_CREDENTIALS with your Base64-encoded \"username:application_password\" string. Create an Application Password at %s, then encode it:"
+msgstr ""
+
+#: src/Admin/AiPage.php:326
+msgid "Users &rarr; Profile &rarr; Application Passwords"
+msgstr ""
+
+#: src/Admin/AiPage.php:332
+msgid "The MCP server is built into WebCalendar — no additional plugins are required."
+msgstr ""
+
+#: src/Admin/AiPage.php:337
+msgid "HTTP detected:"
+msgstr ""
+
+#: src/Admin/AiPage.php:338
+msgid "WordPress disables Application Passwords on non-HTTPS sites. For local development, add this to your theme's functions.php or a mu-plugin:"
+msgstr ""
+
+#: src/Admin/AiPage.php:353
+msgid "Try It"
+msgstr ""
+
+#: src/Admin/AiPage.php:354
+msgid "Click the button below to test the get-calendar-info tool. This calls the same code that AI assistants use."
+msgstr ""
+
+#: src/Admin/AiPage.php:375
+msgid "curl Example"
+msgstr ""
+
+#: src/Admin/AiPage.php:376
+msgid "Test the MCP server directly from your terminal:"
+msgstr ""
+
+#: src/Admin/AiPage.php:383
+msgid "Replace YOUR_BASE64_CREDENTIALS with your Base64-encoded \"username:application_password\" string."
+msgstr ""
+
+#: src/Admin/AiPage.php:398
+msgid "Permission denied."
+msgstr ""
+
+#: src/Admin/AiPage.php:425
+msgid "MCP tools are working correctly."
+msgstr ""
+
+#: src/Admin/AiPage.php:429
+msgid "Test failed: "
+msgstr ""
+
+#: src/Admin/AiPage.php:518
+msgid "What's on my calendar next week?"
+msgstr ""
+
+#: src/Admin/AiPage.php:519
+msgid "Uses: list-events"
+msgstr ""
+
+#: src/Admin/AiPage.php:523
+msgid "Schedule a team standup every weekday at 9am starting Monday"
+msgstr ""
+
+#: src/Admin/AiPage.php:524
+msgid "Uses: create-event with recurrence"
+msgstr ""
+
+#: src/Admin/AiPage.php:528
+msgid "Show me the details for event #42"
+msgstr ""
+
+#: src/Admin/AiPage.php:529
+msgid "Uses: get-event"
+msgstr ""
+
+#: src/Admin/AiPage.php:533
+msgid "Move Friday's design review to Monday at 2pm"
+msgstr ""
+
+#: src/Admin/AiPage.php:534
+msgid "Uses: list-events + update-event"
+msgstr ""
+
+#: src/Admin/AiPage.php:538
+msgid "What categories do we have?"
+msgstr ""
+
+#: src/Admin/AiPage.php:539
+msgid "Uses: list-categories"
+msgstr ""
+
+#: src/Admin/AiPage.php:543
+msgid "Give me a summary of our calendar setup"
+msgstr ""
+
+#: src/Admin/AiPage.php:544
+msgid "Uses: get-calendar-info"
+msgstr ""
+
+#: src/Admin/AiPage.php:558
+msgid "Desktop app"
+msgstr ""
+
+#: src/Admin/AiPage.php:563
+msgid "CLI / Terminal"
+msgstr ""
+
+#: src/Admin/AiPage.php:568
+#: src/Admin/AiPage.php:573
+#: src/Admin/AiPage.php:578
+msgid "Code editor"
+msgstr ""
+
+#: src/Admin/AiPage.php:582
+msgid "Any MCP client"
+msgstr ""
+
+#: src/Admin/AiPage.php:583
+msgid "Various"
+msgstr ""
+
+#: src/Admin/CsvImporter.php:159
+#: src/Admin/Import.php:280
+msgid "CSV file is empty or has no data rows."
+msgstr ""
+
+#: src/Admin/CsvImporter.php:178
+msgid "CSV must have at least Title and Start Date columns."
+msgstr ""
+
+#. translators: %d is the max events limit.
+#: src/Admin/CsvImporter.php:213
+#, php-format
+msgid "Import limit reached (%d events). Remaining rows skipped."
+msgstr ""
+
+#. translators: 1: row number, 2: error message.
+#: src/Admin/CsvImporter.php:235
+#, php-format
+msgid "Row %1$d: %2$s"
+msgstr ""
+
+#: src/Admin/CsvImporter.php:314
+msgid "Skipped: empty title."
+msgstr ""
+
+#. translators: %s is the date string that could not be parsed.
+#: src/Admin/CsvImporter.php:336
+#, php-format
+msgid "Skipped: could not parse start date \"%s\"."
+msgstr ""
+
+#. translators: 1: category name, 2: error message.
+#: src/Admin/CsvImporter.php:426
+#, php-format
+msgid "Could not assign category \"%1$s\": %2$s"
+msgstr ""
+
+#: src/Admin/Holidays.php:27
+msgid "Global Holidays"
+msgstr ""
+
+#: src/Admin/Holidays.php:28
+msgid "Holidays"
+msgstr ""
+
+#: src/Admin/Import.php:30
+#: src/Admin/Import.php:53
+#: src/Admin/Import.php:125
+msgid "Import Events"
+msgstr ""
+
+#: src/Admin/Import.php:31
+msgid "Import"
+msgstr ""
+
+#: src/Admin/Import.php:43
+msgid "You do not have sufficient permissions to access this page."
+msgstr ""
+
+#: src/Admin/Import.php:58
+msgid "iCal"
+msgstr ""
+
+#: src/Admin/Import.php:62
+msgid "CSV"
+msgstr ""
+
+#: src/Admin/Import.php:108
+#: src/Admin/Import.php:204
+msgid "Import To"
+msgstr ""
+
+#: src/Admin/Import.php:119
+msgid "iCal File (.ics)"
+msgstr ""
+
+#: src/Admin/Import.php:130
+msgid "Importing events — this may take a moment for large files..."
+msgstr ""
+
+#: src/Admin/Import.php:215
+msgid "CSV File (.csv)"
+msgstr ""
+
+#: src/Admin/Import.php:219
+msgid "Supports Google Calendar, Outlook, and generic CSV formats. The format is auto-detected from column headers."
+msgstr ""
+
+#: src/Admin/Import.php:224
+msgid "Upload CSV"
+msgstr ""
+
+#: src/Admin/Import.php:248
+msgid "Please select a CSV file to upload."
+msgstr ""
+
+#: src/Admin/Import.php:264
+msgid "Invalid file type. Please upload a .csv file."
+msgstr ""
+
+#: src/Admin/Import.php:272
+#: src/Admin/Import.php:698
+msgid "Failed to read the uploaded file."
+msgstr ""
+
+#. translators: %s is the error message.
+#: src/Admin/Import.php:311
+#: src/Admin/Import.php:472
+#, php-format
+msgid "Error during CSV import: %s"
+msgstr ""
+
+#: src/Admin/Import.php:349
+msgid "Unknown CSV format detected. Please map your columns to the correct fields below."
+msgstr ""
+
+#: src/Admin/Import.php:356
+msgid "Column Mapping"
+msgstr ""
+
+#: src/Admin/Import.php:370
+msgid "— Skip —"
+msgstr ""
+
+#: src/Admin/Import.php:384
+msgid "Data Preview"
+msgstr ""
+
+#: src/Admin/Import.php:405
+msgid "Import CSV Events"
+msgstr ""
+
+#: src/Admin/Import.php:421
+msgid "CSV data has expired. Please upload the file again."
+msgstr ""
+
+#: src/Admin/Import.php:442
+msgid "Title and Start Date columns are required."
+msgstr ""
+
+#: src/Admin/Import.php:486
+#: src/REST/EventsController.php:522
+msgid "Title"
+msgstr ""
+
+#: src/Admin/Import.php:487
+msgid "Start Date"
+msgstr ""
+
+#: src/Admin/Import.php:488
+msgid "Start Time"
+msgstr ""
+
+#: src/Admin/Import.php:489
+msgid "End Date"
+msgstr ""
+
+#: src/Admin/Import.php:490
+msgid "End Time"
+msgstr ""
+
+#: src/Admin/Import.php:491
+#: src/REST/EventsController.php:525
+msgid "All Day"
+msgstr ""
+
+#: src/Admin/Import.php:493
+#: src/REST/EventsController.php:526
+msgid "Location"
+msgstr ""
+
+#: src/Admin/Import.php:494
+#: src/REST/EventsController.php:528
+msgid "Category"
+msgstr ""
+
+#: src/Admin/Import.php:495
+msgid "Private / Sensitivity"
+msgstr ""
+
+#. translators: %d is the number of events imported.
+#: src/Admin/Import.php:530
+#, php-format
+msgid "Import completed successfully. %d event(s) imported."
+msgstr ""
+
+#. translators: %d is the number of events skipped.
+#: src/Admin/Import.php:537
+#, php-format
+msgid "%d event(s) skipped."
+msgstr ""
+
+#. translators: %d is the number of parse warnings.
+#: src/Admin/Import.php:559
+#, php-format
+msgid "%d warning(s) — click to expand"
+msgstr ""
+
+#: src/Admin/Import.php:566
+msgid "Row"
+msgstr ""
+
+#: src/Admin/Import.php:566
+msgid "Warning"
+msgstr ""
+
+#: src/Admin/Import.php:641
+msgid "My Calendar"
+msgstr ""
+
+#: src/Admin/Import.php:676
+msgid "Please select a file to upload."
+msgstr ""
+
+#: src/Admin/Import.php:691
+msgid "Invalid file type. Please upload an .ics file."
+msgstr ""
+
+#: src/Admin/Import.php:703
+msgid "Invalid file content. The file does not appear to be a valid iCalendar file."
+msgstr ""
+
+#. translators: 1: error message, 2: line number, 3: line content.
+#: src/Admin/Import.php:754
+#, php-format
+msgid "Error during import: %1$s at line %2$d. Problematic line: %3$s"
+msgstr ""
+
+#. translators: %s is the error message.
+#: src/Admin/Import.php:764
+#, php-format
+msgid "Error during import: %s"
+msgstr ""
+
+#. translators: %s is the PHP upload_max_filesize limit.
+#: src/Admin/Import.php:777
+#, php-format
+msgid "The file exceeds the server upload limit (%s). Increase upload_max_filesize in php.ini or contact your host."
+msgstr ""
+
+#: src/Admin/Import.php:780
+msgid "The file exceeds the maximum size allowed by the form."
+msgstr ""
+
+#: src/Admin/Import.php:781
+msgid "The file was only partially uploaded. Please try again."
+msgstr ""
+
+#: src/Admin/Import.php:782
+msgid "No file was selected. Please choose a file to import."
+msgstr ""
+
+#: src/Admin/Import.php:783
+msgid "Server configuration error: missing temporary upload directory."
+msgstr ""
+
+#: src/Admin/Import.php:784
+msgid "Server error: failed to write the uploaded file to disk."
+msgstr ""
+
+#: src/Admin/Import.php:785
+msgid "A server extension blocked the upload."
+msgstr ""
+
+#. translators: %d is the PHP upload error code.
+#: src/Admin/Import.php:788
+#, php-format
+msgid "Upload failed with error code %d."
+msgstr ""
+
+#: src/Admin/Layers.php:26
+#: src/Admin/Layers.php:27
+msgid "My Subscriptions"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:40
+msgid "WebCalendar Preferences"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:43
+msgid "Default Event Visibility"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:46
+msgid "Public"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:47
+msgid "Confidential"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:48
+msgid "Private"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:50
+msgid "The default visibility for new events you create."
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:54
+#: src/Admin/Settings.php:400
+msgid "Single Event Pages"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:57
+msgid "Enabled"
+msgstr ""
+
+#: src/Admin/ProfilePreferences.php:60
+msgid "When disabled, your events will not have individual event pages or appear in search engine results."
+msgstr ""
+
+#: src/Admin/RemoteCalendars.php:31
+#: src/Admin/RemoteCalendars.php:32
+#: src/Admin/Settings.php:868
+msgid "Remote Calendars"
+msgstr ""
+
+#: src/Admin/Settings.php:146
+#: src/Admin/Settings.php:147
+#: src/Admin/Settings.php:224
+#: src/MiniCalendarWidget.php:72
+msgid "Calendar"
+msgstr ""
+
+#: src/Admin/Settings.php:155
+#: src/Admin/Settings.php:156
+#: src/Admin/Settings.php:248
+#: src/Admin/Settings.php:858
+msgid "Categories"
+msgstr ""
+
+#: src/Admin/Settings.php:172
+msgid "Submissions"
+msgstr ""
+
+#. translators: %s: pending count badge HTML
+#: src/Admin/Settings.php:174
+#, php-format
+msgid "Submissions%s"
+msgstr ""
+
+#: src/Admin/Settings.php:189
+#: src/Admin/Settings.php:190
+msgid "Settings"
+msgstr ""
+
+#: src/Admin/Settings.php:200
+msgid "Go Pro"
+msgstr ""
+
+#: src/Admin/Settings.php:236
+msgid "Event Submissions"
+msgstr ""
+
+#: src/Admin/Settings.php:370
+msgid "General Settings"
+msgstr ""
+
+#: src/Admin/Settings.php:377
+msgid "Maps"
+msgstr ""
+
+#: src/Admin/Settings.php:384
+msgid "Time Format"
+msgstr ""
+
+#: src/Admin/Settings.php:392
+msgid "Date Format"
+msgstr ""
+
+#: src/Admin/Settings.php:408
+msgid "Import Event Limit"
+msgstr ""
+
+#: src/Admin/Settings.php:416
+msgid "API Rate Limit"
+msgstr ""
+
+#: src/Admin/Settings.php:424
+msgid "Delete Data on Uninstall"
+msgstr ""
+
+#: src/Admin/Settings.php:432
+msgid "AI/MCP Integration"
+msgstr ""
+
+#: src/Admin/Settings.php:440
+msgid "Frontend Event Submission"
+msgstr ""
+
+#: src/Admin/Settings.php:447
+msgid "Enable Frontend Submission"
+msgstr ""
+
+#: src/Admin/Settings.php:455
+msgid "Require Approval"
+msgstr ""
+
+#: src/Admin/Settings.php:463
+msgid "Map Provider"
+msgstr ""
+
+#: src/Admin/Settings.php:471
+msgid "Google Maps API Key"
+msgstr ""
+
+#: src/Admin/Settings.php:479
+msgid "iCal Subscription Feed"
+msgstr ""
+
+#: src/Admin/Settings.php:486
+msgid "Feed URLs"
+msgstr ""
+
+#: src/Admin/Settings.php:494
+msgid "System Info"
+msgstr ""
+
+#: src/Admin/Settings.php:504
+msgid "Configure basic calendar behavior."
+msgstr ""
+
+#: src/Admin/Settings.php:511
+msgid "Configure how event location maps are displayed on single event pages and calendar popups."
+msgstr ""
+
+#: src/Admin/Settings.php:523
+msgid "OpenStreetMap (free, no API key required)"
+msgstr ""
+
+#: src/Admin/Settings.php:526
+msgid "Google Maps (requires API key)"
+msgstr ""
+
+#: src/Admin/Settings.php:530
+msgid "Choose which map service to embed on event pages. OpenStreetMap works out of the box with no configuration."
+msgstr ""
+
+#: src/Admin/Settings.php:544
+msgid "Please enter a Google Maps API key, or switch to OpenStreetMap."
+msgstr ""
+
+#: src/Admin/Settings.php:558
+msgid "AIza..."
+msgstr ""
+
+#. translators: %s: URL to Google Cloud Console
+#: src/Admin/Settings.php:563
+#, php-format
+msgid "Enter your Google Maps Embed API key. Get one at %s. Restrict the key to the Maps Embed API and your site's domain for security."
+msgstr ""
+
+#: src/Admin/Settings.php:605
+msgid "A Google Maps API key is required when Google Maps is selected as the map provider. The map provider has been reset to OpenStreetMap."
+msgstr ""
+
+#: src/Admin/Settings.php:622
+msgid "Maximum number of events allowed per ICS file import (100–50,000)."
+msgstr ""
+
+#: src/Admin/Settings.php:647
+msgid "requests per"
+msgstr ""
+
+#: src/Admin/Settings.php:649
+msgid "seconds"
+msgstr ""
+
+#: src/Admin/Settings.php:650
+msgid "Maximum REST API requests per client. Set higher for API-heavy integrations."
+msgstr ""
+
+#: src/Admin/Settings.php:661
+msgid "Check this to delete all calendar data when the plugin is uninstalled."
+msgstr ""
+
+#: src/Admin/Settings.php:673
+msgid "Allow AI assistants to access calendar data via the built-in MCP server. Works on any supported WordPress version. On WP 6.9+, tools are also registered with the WordPress Abilities API."
+msgstr ""
+
+#: src/Admin/Settings.php:693
+msgid "Allow visitors to submit events from the frontend. Requires Business plan or higher."
+msgstr ""
+
+#: src/Admin/Settings.php:696
+msgid "Allow logged-in users to submit events from the frontend using the [webcalendar-submit] shortcode or Submit Event block."
+msgstr ""
+
+#: src/Admin/Settings.php:710
+msgid "Allow logged-in users with the \"Submit\" capability to submit events for review."
+msgstr ""
+
+#: src/Admin/Settings.php:712
+msgid "This feature requires the Business plan or higher."
+msgstr ""
+
+#: src/Admin/Settings.php:727
+msgid "When enabled, submitted events require admin approval before appearing on the calendar. When disabled, events are published immediately."
+msgstr ""
+
+#: src/Admin/Settings.php:749
+msgid "Off"
+msgstr ""
+
+#: src/Admin/Settings.php:750
+msgid "Public events only"
+msgstr ""
+
+#: src/Admin/Settings.php:751
+msgid "All events"
+msgstr ""
+
+#: src/Admin/Settings.php:753
+msgid "Generate SEO-friendly permalink pages for events. \"Off\" is recommended for personal calendars."
+msgstr ""
+
+#: src/Admin/Settings.php:776
+msgid "12-hour (1:00 PM)"
+msgstr ""
+
+#: src/Admin/Settings.php:777
+msgid "24-hour (13:00)"
+msgstr ""
+
+#: src/Admin/Settings.php:790
+msgid "Standard PHP date format (e.g., Ymd, m/d/Y)."
+msgstr ""
+
+#: src/Admin/Settings.php:811
+msgid "Feed token regenerated successfully. Update the personal URL in your calendar app."
+msgstr ""
+
+#: src/Admin/Settings.php:853
+msgid "Total Events"
+msgstr ""
+
+#: src/Admin/Settings.php:863
+msgid "Active Users"
+msgstr ""
+
+#: src/Admin/Settings.php:875
+msgid "Last Sync"
+msgstr ""
+
+#. translators: %s is a human-readable time difference like "2 hours ago".
+#: src/Admin/Settings.php:878
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+#: src/Admin/Settings.php:882
+msgid "Next Sync"
+msgstr ""
+
+#. translators: %s is a human-readable time until next sync like "45 minutes".
+#: src/Admin/Settings.php:885
+#, php-format
+msgid "in %s"
+msgstr ""
+
+#: src/Admin/Settings.php:889
+msgid "Sync"
+msgstr ""
+
+#: src/Admin/Settings.php:890
+msgid "Not scheduled"
+msgstr ""
+
+#: src/Admin/Settings.php:926
+msgid "Subscribe to your calendar from external apps like Google Calendar, Apple Calendar, or Outlook."
+msgstr ""
+
+#: src/Admin/Settings.php:963
+msgid "Public Feed (public events only)"
+msgstr ""
+
+#: src/Admin/Settings.php:967
+#: src/Admin/Settings.php:976
+msgid "Subscribe with webcal://"
+msgstr ""
+
+#: src/Admin/Settings.php:972
+msgid "Personal Feed (includes your private events)"
+msgstr ""
+
+#: src/Admin/Settings.php:977
+msgid "Keep this URL private. Anyone with it can see your private events."
+msgstr ""
+
+#: src/Admin/Settings.php:990
+msgid "Regenerate token? External apps using the old personal URL will stop working."
+msgstr ""
+
+#: src/Admin/Settings.php:991
+msgid "Regenerate Token"
+msgstr ""
+
+#: src/Admin/SharedCalendars.php:26
+#: src/Admin/SharedCalendars.php:27
+msgid "Shared Calendars"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:47
+msgid "Plugin version"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:48
+#: src/Admin/SiteHealth.php:76
+#: src/Admin/SiteHealth.php:85
+msgid "Unknown"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:52
+msgid "webcalendar-core"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:57
+msgid "php-icalendar-core"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:62
+msgid "PHP version"
+msgstr ""
+
+#: src/Admin/SiteHealth.php:80
+msgid "Not installed"
+msgstr ""
+
+#. translators: %s is the event name.
+#: src/Bridge/WpEmailTemplate.php:22
+#, php-format
+msgid "Invitation: %s"
+msgstr ""
+
+#. translators: %s is a relative time like "2 hours ago"
+#: src/CLI/WebCalCommand.php:59
+msgid "ago"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:61
+msgid "Never"
+msgstr ""
+
+#. translators: 1: number of events, 2: file path
+#: src/CLI/WebCalCommand.php:122
+#, php-format
+msgid "Exported %1$d events to %2$s"
+msgstr ""
+
+#. translators: 1: imported count, 2: skipped count
+#: src/CLI/WebCalCommand.php:187
+#, php-format
+msgid "Imported %1$d events, skipped %2$d duplicates."
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:242
+msgid "No audit log entries found."
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:247
+msgid "Create"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:248
+msgid "Update"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:249
+msgid "Approve"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:250
+msgid "Reject"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:251
+msgid "Notify"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:252
+msgid "Reminder"
+msgstr ""
+
+#: src/CLI/WebCalCommand.php:253
+msgid "Extra"
+msgstr ""
+
+#: src/EmailQueue.php:60
+msgid "Every 5 Minutes"
+msgstr ""
+
+#: src/Holiday/GoogleCalendarProvider.php:21
+msgid "Google Calendar (Public Holidays)"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code.
+#: src/Holiday/GoogleCalendarProvider.php:94
+#, php-format
+msgid "Google Calendar returned HTTP %1$d for %2$s"
+msgstr ""
+
+#: src/Holiday/GoogleCalendarProvider.php:100
+msgid "Empty response from Google Calendar"
+msgstr ""
+
+#: src/Holiday/NagerDateProvider.php:25
+msgid "Nager.Date (Official Public Holidays)"
+msgstr ""
+
+#. translators: %d is the HTTP status code.
+#: src/Holiday/NagerDateProvider.php:53
+#, php-format
+msgid "Nager.Date API returned HTTP %d"
+msgstr ""
+
+#: src/Holiday/NagerDateProvider.php:62
+msgid "Invalid response from Nager.Date API"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code, 3: year.
+#: src/Holiday/NagerDateProvider.php:99
+#, php-format
+msgid "Nager.Date API returned HTTP %1$d for %2$s/%3$d"
+msgstr ""
+
+#: src/Holiday/NagerDateProvider.php:108
+msgid "Invalid holiday data from Nager.Date API"
+msgstr ""
+
+#: src/Holiday/ThunderbirdProvider.php:111
+msgid "Thunderbird (Community Holidays)"
+msgstr ""
+
+#. translators: %s is the country code.
+#: src/Holiday/ThunderbirdProvider.php:126
+#, php-format
+msgid "Unsupported country code for Thunderbird: %s"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code.
+#: src/Holiday/ThunderbirdProvider.php:147
+#, php-format
+msgid "Thunderbird returned HTTP %1$d for %2$s"
+msgstr ""
+
+#: src/Holiday/ThunderbirdProvider.php:153
+msgid "Empty response from Thunderbird"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:43
+#: src/Integrations/Elementor/CalendarWidget.php:57
+msgid "Calendar Settings"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:56
+#: src/Integrations/Elementor/CalendarWidget.php:65
+msgid "Default View"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:60
+#: src/Integrations/Elementor/CalendarWidget.php:69
+msgid "Month"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:61
+#: src/Integrations/Elementor/CalendarWidget.php:70
+msgid "Week"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:62
+#: src/Integrations/Elementor/CalendarWidget.php:71
+msgid "Day"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:63
+#: src/Integrations/Divi/UpcomingEventsModule.php:129
+#: src/Integrations/Elementor/CalendarWidget.php:72
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:152
+msgid "List"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:68
+#: src/Integrations/Divi/UpcomingEventsModule.php:66
+#: src/Integrations/Elementor/CalendarWidget.php:80
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:75
+msgid "Category ID"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:71
+#: src/Integrations/Divi/UpcomingEventsModule.php:69
+#: src/Integrations/Elementor/CalendarWidget.php:83
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:78
+msgid "Filter to a specific category ID. Leave empty for all."
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:75
+#: src/Integrations/Elementor/CalendarWidget.php:90
+msgid "Initial Month"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:78
+#: src/Integrations/Elementor/CalendarWidget.php:93
+msgid "Start on a specific month (YYYY-MM). Leave empty for current month."
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:82
+#: src/Integrations/Divi/UpcomingEventsModule.php:135
+#: src/Integrations/Elementor/CalendarWidget.php:100
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:161
+msgid "Users"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:85
+#: src/Integrations/Divi/UpcomingEventsModule.php:138
+#: src/Integrations/Elementor/CalendarWidget.php:103
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:164
+msgid "Comma-separated user logins to filter. Leave empty for all."
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:89
+#: src/Integrations/Elementor/CalendarWidget.php:110
+msgid "Show Category Legend"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:93
+#: src/Integrations/Divi/UpcomingEventsModule.php:89
+#: src/Integrations/Divi/UpcomingEventsModule.php:99
+#: src/Integrations/Divi/UpcomingEventsModule.php:109
+#: src/Integrations/Divi/UpcomingEventsModule.php:119
+#: src/Integrations/Elementor/CalendarWidget.php:112
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:102
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:114
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:126
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:138
+#: src/REST/EventsController.php:552
+msgid "Yes"
+msgstr ""
+
+#: src/Integrations/Divi/CalendarModule.php:94
+#: src/Integrations/Divi/UpcomingEventsModule.php:90
+#: src/Integrations/Divi/UpcomingEventsModule.php:100
+#: src/Integrations/Divi/UpcomingEventsModule.php:110
+#: src/Integrations/Divi/UpcomingEventsModule.php:120
+#: src/Integrations/Elementor/CalendarWidget.php:113
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:103
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:115
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:127
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:139
+#: src/REST/EventsController.php:552
+msgid "No"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:36
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:24
+msgid "Upcoming Events"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:42
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:56
+msgid "Upcoming Events Settings"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:55
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:64
+msgid "Number of Events"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:73
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:85
+msgid "Date Range (days)"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:77
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:89
+msgid "7 days"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:78
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:90
+msgid "30 days"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:79
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:91
+msgid "90 days"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:80
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:92
+msgid "365 days"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:85
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:100
+msgid "Show Date"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:95
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:112
+msgid "Show Time"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:105
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:124
+msgid "Show Location"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:115
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:136
+msgid "Show Description"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:125
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:148
+msgid "Layout"
+msgstr ""
+
+#: src/Integrations/Divi/UpcomingEventsModule.php:130
+#: src/Integrations/Elementor/UpcomingEventsWidget.php:153
+msgid "Compact"
+msgstr ""
+
+#: src/MCP/McpEndpoint.php:99
+msgid "Authentication required. Use Application Passwords with Basic auth."
+msgstr ""
+
+#: src/MCP/McpEndpoint.php:113
+msgid "You do not have permission to use MCP tools."
+msgstr ""
+
+#: src/MCP/McpEndpoint.php:146
+msgid "Content-Type must be application/json"
+msgstr ""
+
+#: src/MCP/McpEndpoint.php:164
+msgid "Parse error: invalid JSON"
+msgstr ""
+
+#: src/MCP/McpEndpoint.php:223
+msgid "Send POST requests with JSON-RPC 2.0 messages to interact with this MCP server."
+msgstr ""
+
+#: src/MCP/McpServer.php:60
+msgid "Invalid Request: jsonrpc must be \"2.0\""
+msgstr ""
+
+#: src/MCP/McpServer.php:64
+msgid "Invalid Request: method is required"
+msgstr ""
+
+#. translators: %s: method name
+#: src/MCP/McpServer.php:86
+#, php-format
+msgid "Method not found: %s"
+msgstr ""
+
+#: src/MCP/McpServer.php:154
+msgid "Invalid params: tool name is required"
+msgstr ""
+
+#. translators: %s: tool name
+#: src/MCP/McpServer.php:168
+#, php-format
+msgid "Tool not found: %s"
+msgstr ""
+
+#: src/MCP/McpServer.php:179
+msgid "Permission denied for this tool."
+msgstr ""
+
+#: src/MCP/McpServer.php:220
+msgid "Tool execution error: "
+msgstr ""
+
+#: src/MCP/McpServer.php:271
+msgid "Filter by WordPress user login."
+msgstr ""
+
+#: src/MCP/McpServer.php:279
+msgid "Maximum results (default 50, max 200)."
+msgstr ""
+
+#: src/MCP/McpServer.php:313
+msgid "Start date/time in ISO 8601 format."
+msgstr ""
+
+#: src/MCP/McpServer.php:325
+msgid "Event description."
+msgstr ""
+
+#: src/MCP/McpServer.php:338
+msgid "RFC 5545 recurrence rule."
+msgstr ""
+
+#: src/MCP/McpServer.php:347
+#: src/MCP/McpServer.php:400
+msgid "Participant user logins."
+msgstr ""
+
+#: src/MCP/McpServer.php:370
+msgid "New start date/time."
+msgstr ""
+
+#: src/MCP/McpServer.php:395
+msgid "Category ID (0 to remove)."
+msgstr ""
+
+#: src/MiniCalendarWidget.php:23
+msgid "WebCalendar Mini Calendar"
+msgstr ""
+
+#: src/MiniCalendarWidget.php:25
+msgid "A compact month grid that highlights dates with events."
+msgstr ""
+
+#: src/MiniCalendarWidget.php:78
+msgid "Title:"
+msgstr ""
+
+#: src/MiniCalendarWidget.php:90
+msgid "Calendar page URL:"
+msgstr ""
+
+#: src/MiniCalendarWidget.php:98
+msgid "https://example.com/calendar/"
+msgstr ""
+
+#: src/MiniCalendarWidget.php:100
+msgid "URL of the page containing the [webcalendar] shortcode or block."
+msgstr ""
+
+#. translators: %d is the HTTP status code.
+#: src/RemoteCalendarService.php:106
+#, php-format
+msgid "HTTP Error %d"
+msgstr ""
+
+#: src/RemoteCalendarService.php:111
+msgid "Empty response body"
+msgstr ""
+
+#: src/REST/CategoriesController.php:149
+msgid "Category name is required."
+msgstr ""
+
+#: src/REST/CategoriesController.php:191
+msgid "Category not found."
+msgstr ""
+
+#: src/REST/CategoriesController.php:250
+msgid "Category merge requires a Business license or higher."
+msgstr ""
+
+#: src/REST/CategoriesController.php:266
+msgid "Source category IDs are required."
+msgstr ""
+
+#: src/REST/CategoriesController.php:271
+msgid "Target category not found."
+msgstr ""
+
+#: src/REST/Controller.php:69
+msgid "Too many requests. Please try again later."
+msgstr ""
+
+#: src/REST/Controller.php:97
+msgid "You do not have permission to perform this action."
+msgstr ""
+
+#: src/REST/EventsController.php:220
+#: src/REST/EventsController.php:233
+msgid "You do not have permission to view this event."
+msgstr ""
+
+#: src/REST/EventsController.php:247
+#: src/REST/EventsController.php:303
+#: src/REST/EventsController.php:599
+msgid "Event not found"
+msgstr ""
+
+#: src/REST/EventsController.php:280
+msgid "You do not have permission to edit events."
+msgstr ""
+
+#: src/REST/EventsController.php:342
+msgid "Scheduling conflict detected."
+msgstr ""
+
+#: src/REST/EventsController.php:412
+#: src/REST/EventsController.php:468
+#: src/REST/EventsController.php:587
+msgid "Invalid nonce."
+msgstr ""
+
+#: src/REST/EventsController.php:512
+msgid "Failed to open output stream."
+msgstr ""
+
+#: src/REST/EventsController.php:523
+msgid "Start"
+msgstr ""
+
+#: src/REST/EventsController.php:524
+msgid "End"
+msgstr ""
+
+#: src/REST/EventsController.php:529
+msgid "Created By"
+msgstr ""
+
+#: src/REST/EventsController.php:530
+msgid "Access"
+msgstr ""
+
+#: src/REST/EventsController.php:531
+msgid "Recurrence Rule"
+msgstr ""
+
+#: src/REST/EventsController.php:532
+#: src/SingleEventPage.php:424
+msgid "Participants"
+msgstr ""
+
+#: src/REST/EventsController.php:533
+msgid "URL"
+msgstr ""
+
+#: src/REST/EventsController.php:1033
+msgid "Scheduling conflict detected for one or more participants."
+msgstr ""
+
+#: src/REST/FeedController.php:67
+msgid "Invalid feed token."
+msgstr ""
+
+#: src/REST/HolidaysController.php:165
+msgid "Name and date are required"
+msgstr ""
+
+#. translators: %s is the holiday source name.
+#: src/REST/HolidaysController.php:227
+#, php-format
+msgid "Unknown holiday source: %s"
+msgstr ""
+
+#: src/REST/LayersController.php:100
+msgid "layerUser is required."
+msgstr ""
+
+#: src/REST/LayersController.php:113
+msgid "You cannot subscribe to your own calendar."
+msgstr ""
+
+#: src/REST/LayersController.php:125
+msgid "You are already subscribed to this calendar."
+msgstr ""
+
+#: src/REST/LayersController.php:179
+msgid "Subscription not found."
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:84
+msgid "Remote calendar sync requires a Starter license or higher."
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:133
+#: src/REST/RemoteCalendarsController.php:203
+#: src/REST/RemoteCalendarsController.php:237
+#: src/REST/RemoteCalendarsController.php:266
+msgid "Calendar not found"
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:152
+msgid "Missing required parameters"
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:162
+msgid "Calendar ID already exists"
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:259
+msgid "Please wait before syncing this calendar again."
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:291
+msgid "Invalid or prohibited URL"
+msgstr ""
+
+#: src/REST/RemoteCalendarsController.php:296
+msgid "Only http and https protocols are allowed"
+msgstr ""
+
+#: src/REST/SharedCalendarsController.php:110
+msgid "Login and name are required."
+msgstr ""
+
+#: src/REST/SharedCalendarsController.php:120
+msgid "Invalid Calendar ID. Use only letters, numbers, underscores and hyphens."
+msgstr ""
+
+#: src/REST/SharedCalendarsController.php:129
+msgid "A calendar with this ID already exists."
+msgstr ""
+
+#: src/REST/SharedCalendarsController.php:157
+#: src/REST/SharedCalendarsController.php:190
+msgid "Shared calendar not found."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:87
+msgid "Frontend event submission is not available on your plan."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:96
+msgid "Frontend event submission is not enabled."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:125
+msgid "Title is required."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:130
+msgid "Start date is required."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:136
+msgid "Invalid start date."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:191
+msgid "Your event has been submitted for review."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:192
+msgid "Your event has been created."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:242
+#: src/REST/SubmissionsController.php:297
+msgid "Submission not found."
+msgstr ""
+
+#: src/REST/SubmissionsController.php:246
+#: src/REST/SubmissionsController.php:301
+msgid "This event is not pending approval."
+msgstr ""
+
+#. translators: %s: event title
+#: src/REST/SubmissionsController.php:334
+#, php-format
+msgid "[WebCalendar] New event submission: %s"
+msgstr ""
+
+#. translators: 1: submitter login, 2: event title, 3: event date
+#: src/REST/SubmissionsController.php:339
+#, php-format
+msgid ""
+"A new event has been submitted for review.\n"
+"\n"
+"Submitted by: %1$s\n"
+"Title: %2$s\n"
+"Date: %3$s\n"
+"\n"
+"Review pending submissions in the WordPress admin."
+msgstr ""
+
+#. translators: %s: event title
+#: src/REST/SubmissionsController.php:362
+#, php-format
+msgid "[WebCalendar] Your event has been approved: %s"
+msgstr ""
+
+#. translators: %s: event title
+#: src/REST/SubmissionsController.php:367
+#, php-format
+msgid "Your submitted event \"%s\" has been approved and is now visible on the calendar."
+msgstr ""
+
+#. translators: %s: event title
+#: src/REST/SubmissionsController.php:373
+#, php-format
+msgid "[WebCalendar] Your event submission was not approved: %s"
+msgstr ""
+
+#. translators: %s: event title
+#: src/REST/SubmissionsController.php:378
+#, php-format
+msgid "Your submitted event \"%s\" was reviewed and not approved."
+msgstr ""
+
+#: src/REST/UsersController.php:113
+msgid "Remote"
+msgstr ""
+
+#: src/REST/UsersController.php:137
+msgid "You must be logged in to access preferences."
+msgstr ""
+
+#. translators: 1: preference key, 2: allowed values
+#: src/REST/UsersController.php:183
+#, php-format
+msgid "Invalid value for %1$s. Allowed: %2$s"
+msgstr ""
+
+#: src/SingleEventPage.php:153
+msgid "Map not available for this location."
+msgstr ""
+
+#: src/SingleEventPage.php:345
+msgid "Back to Calendar"
+msgstr ""
+
+#: src/SingleEventPage.php:367
+msgid "All day"
+msgstr ""
+
+#: src/SingleEventPage.php:394
+msgid "Event location map"
+msgstr ""
+
+#: src/SingleEventPage.php:402
+msgid "View larger map on OpenStreetMap"
+msgstr ""
+
+#: src/SingleEventPage.php:437
+msgid "Add to Google Calendar"
+msgstr ""
+
+#: src/SingleEventPage.php:441
+msgid "Add to Outlook"
+msgstr ""
+
+#: src/SingleEventPage.php:445
+msgid "Add to Yahoo Calendar"
+msgstr ""
+
+#: src/SingleEventPage.php:449
+msgid "Download .ics file"
+msgstr ""
+
+#: src/SingleEventPage.php:456
+msgid "Share"
+msgstr ""
+
+#: src/SingleEventPage.php:457
+msgid "Share on Facebook"
+msgstr ""
+
+#: src/SingleEventPage.php:460
+msgid "Share on X"
+msgstr ""
+
+#: src/SingleEventPage.php:463
+msgid "Share on LinkedIn"
+msgstr ""
+
+#: src/SingleEventPage.php:466
+msgid "Share via Email"
+msgstr ""
+
+#: src/SingleEventPage.php:466
+msgid "Email"
+msgstr ""
+
+#. translators: 1: event date
+#: src/SingleEventPage.php:557
+#: src/SingleEventPage.php:603
+#, php-format
+msgid "Event on %s"
+msgstr ""
+
+#. translators: %s: login URL
+#: src/SubmitEventShortcode.php:44
+#, php-format
+msgid "Please <a href=\"%s\">log in</a> to submit an event."
+msgstr ""
+
+#: src/SubmitEventShortcode.php:53
+msgid "You do not have permission to submit events."
+msgstr ""
+
+#: blocks/calendar/block.json
+msgctxt "block title"
+msgid "WebCalendar"
+msgstr ""
+
+#: blocks/calendar/block.json
+msgctxt "block description"
+msgid "Interactive calendar view for WebCalendar events."
+msgstr ""
+
+#: blocks/submit-event/block.json
+msgctxt "block title"
+msgid "Submit Event"
+msgstr ""
+
+#: blocks/submit-event/block.json
+msgctxt "block description"
+msgid "Frontend event submission form for WebCalendar."
+msgstr ""
+
+#: blocks/upcoming-events/block.json
+msgctxt "block title"
+msgid "Upcoming Events"
+msgstr ""
+
+#: blocks/upcoming-events/block.json
+msgctxt "block description"
+msgid "Display a list of upcoming events from WebCalendar."
+msgstr ""

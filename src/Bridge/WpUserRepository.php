@@ -43,9 +43,8 @@ class WpUserRepository implements UserRepositoryInterface {
 	/**
 	 * Returns only enabled users.
 	 *
-	 * WordPress has no native "disabled user" flag — a user account exists or
-	 * it doesn't. We therefore delegate to {@see self::findAll()}. The mapper
-	 * already marks every returned user as enabled.
+	 * In WordPress, all existing users are considered enabled,
+	 * so this delegates to findAll().
 	 *
 	 * @return User[]
 	 */

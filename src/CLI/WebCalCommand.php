@@ -116,6 +116,10 @@ final class WebCalCommand {
 		$count = iterator_count( $events );
 
 		if ( isset( $args[0] ) && $args[0] !== '' ) {
+			// WPORG-11.5: route file I/O through WP_Filesystem. In CLI
+			// context this resolves to the "direct" backend (native file
+			// functions), but going through the WP abstraction is what
+			// the coding standards expect.
 			$written = $this->filesystem()->put_contents( $args[0], $ics );
 			if ( false === $written ) {
 				\WP_CLI::error( sprintf( 'Could not write file: %s', $args[0] ) );
@@ -155,7 +159,8 @@ final class WebCalCommand {
 	 */
 	public function import( array $args, array $assoc_args ): void {
 		$file = $args[0];
-		$fs   = $this->filesystem();
+		// WPORG-11.5: route file I/O through WP_Filesystem; see export().
+		$fs = $this->filesystem();
 		if ( ! $fs->exists( $file ) ) {
 			\WP_CLI::error( sprintf( 'File not found: %s', $file ) );
 			return;
@@ -275,19 +280,18 @@ final class WebCalCommand {
 	 *
 	 * Provides a thin seam so unit tests can substitute a test double
 	 * without requiring a real WordPress filesystem. In WP-CLI context
-	 * WP_Filesystem resolves to the "direct" backend, which is backed
-	 * by native PHP file functions — the safe indirection the WP
+	 * `WP_Filesystem` resolves to the "direct" backend, which is backed
+	 * by native PHP file functions — the safe indirection the WordPress
 	 * coding standards expect.
 	 *
 	 * @return \WP_Filesystem_Base
 	 *
 	 * @psalm-suppress UndefinedClass -- WP_Filesystem_Base is loaded by WordPress at runtime.
 	 * @psalm-suppress PossiblyUnusedMethod -- Called by export() and import().
+	 * @psalm-suppress MissingFile -- wp-admin/includes/file.php is available at runtime in WP-CLI.
 	 */
 	protected function filesystem() {
 		if ( ! function_exists( 'WP_Filesystem' ) ) {
-			// phpcs:ignore WordPress.WP.DiscouragedFunctions -- Required for WP_Filesystem().
-			/** @psalm-suppress MissingFile -- WP-core file resolved via ABSPATH at runtime. */
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
 		WP_Filesystem();

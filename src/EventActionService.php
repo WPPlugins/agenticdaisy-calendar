@@ -23,8 +23,6 @@ class EventActionService {
 	 *
 	 * @param int $event_id Event ID.
 	 * @param int $cat_id   Category ID.
-	 *
-	 * @psalm-suppress PossiblyUnusedMethod -- called from EventsController::create_event/update_event flows via $this->action_service()->save_category()
 	 */
 	public function save_category( int $event_id, int $cat_id ): void {
 		$container = Container::get_instance();
@@ -42,8 +40,6 @@ class EventActionService {
 	 * Delete category associations for an event.
 	 *
 	 * @param int $event_id Event ID.
-	 *
-	 * @psalm-suppress PossiblyUnusedMethod -- called from EventsController::update_event via $this->action_service()->delete_category()
 	 */
 	public function delete_category( int $event_id ): void {
 		$container = Container::get_instance();
@@ -64,10 +60,7 @@ class EventActionService {
 	 * @param array<string>  $participant_logins User logins.
 	 */
 	public function notify_participants( Event $event, array $participant_logins ): void {
-		if ( ! \webcal_feature_available( 'email_notifications' ) ) {
-			return;
-		}
-
+		// email_notifications is a free-tier feature; no gating.
 		$container = Container::get_instance();
 		/** @var \WebCalendar\Core\Domain\Repository\UserRepositoryInterface */
 		$user_repo = $container->get( 'user_repository' );

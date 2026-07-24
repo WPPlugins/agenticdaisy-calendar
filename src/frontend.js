@@ -4,7 +4,6 @@ import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './frontend.css';
 import apiFetch from '@wordpress/api-fetch';
 import { __ } from '@wordpress/i18n';
-import SubmitEventForm from './Admin/components/SubmitEventForm';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -1143,10 +1142,8 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.webcalendar-frontend-root').forEach(initCalendarElement);
     document.querySelectorAll('.webcalendar-upcoming-events-root').forEach(initUpcomingElement);
 
-    const submitRoot = document.querySelector('.webcalendar-submit-root');
-    if (submitRoot) {
-        render(<SubmitEventForm />, submitRoot);
-    }
+    // SubmitEventForm (.webcalendar-submit-root) is rendered by the
+    // premium-submit-event bundle — stripped from the free build.
 
     // Elementor editor: when widgets are rendered dynamically in the preview
     // iframe, DOMContentLoaded has already fired. Hook into Elementor's
