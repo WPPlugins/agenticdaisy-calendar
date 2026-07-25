@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WebCalendar\WP\Migration;
 
+defined( 'ABSPATH' ) || exit;
+
 use DateTimeZone;
 use PDO;
 
@@ -58,11 +60,11 @@ final class LegacyMigrationImporter {
 				array( $import_id, 'WebCalendar 1.9 migration', (int) gmdate( 'Ymd' ), 'migration', '' )
 			);
 
-			$cat_map   = ( $options['include_categories'] ?? true )
+			$cat_map                             = ( $options['include_categories'] ?? true )
 				? $this->import_categories( $dump, $user_map, $report )
 				: array();
-			$entry_map = $this->import_entries( $dump, $site_tz, $user_map, $server_url, $import_id, $report );
-			$this->import_entry_children( $dump, $entry_map, $cat_map, $user_map );
+			list( $entry_map, $entry_owner_map ) = $this->import_entries( $dump, $site_tz, $user_map, $server_url, $import_id, $report );
+			$this->import_entry_children( $dump, $entry_map, $entry_owner_map, $cat_map, $user_map );
 
 			if ( $options['include_reminders'] ?? true ) {
 				$this->copy_rekeyed( $dump, 'webcal_reminders', 'cal_id', $entry_map );
@@ -174,7 +176,7 @@ final class LegacyMigrationImporter {
 				"INSERT INTO {$this->prefix}webcal_categories ( cat_id, cat_owner, cat_name, cat_color, cat_status ) VALUES ( ?, ?, ?, ?, ? )",
 				array( $new_id, $owner, $name, $row['cat_color'] ?? null, $row['cat_status'] ?? 'A' )
 			);
-			$map[ $legacy_id ]     = $new_id;
+			$map[ $legacy_id ]    = $new_id;
 			$report['categories'] = (int) $report['categories'] + 1;
 		}
 		return $map;
@@ -183,13 +185,21 @@ final class LegacyMigrationImporter {
 	/**
 	 * @param array<string, string>                  $user_map Login map.
 	 * @param array{import_id: int, imported: int, duplicates: int, skipped: int, categories: int, layers: int, remote: int, warnings: list<string>} $report Accumulating report.
-	 * @return array<int, int> Legacy cal_id => new cal_id.
+	 * @return array{0: array<int, int>, 1: array<int, string>} [ legacy cal_id => new cal_id, legacy cal_id => event-owner login ].
 	 */
 	private function import_entries( LegacyDump $dump, DateTimeZone $site_tz, array $user_map, string $server_url, int $import_id, array &$report ): array {
-		$map = array();
+		$deleted   = $this->deleted_event_ids( $dump );
+		$map       = array();
+		$owner_map = array();
 		foreach ( $dump->rows( 'webcal_entry' ) as $row ) {
 			// Continuation rows from pre-1.9 databases are render duplicates.
 			if ( null !== ( $row['cal_ext_for_id'] ?? null ) ) {
+				++$report['skipped'];
+				continue;
+			}
+			// Legacy soft-deletes an event (every participant's status = 'D');
+			// such an event is gone from all calendars and must not be migrated.
+			if ( isset( $deleted[ (int) $row['cal_id'] ] ) ) {
 				++$report['skipped'];
 				continue;
 			}
@@ -235,8 +245,9 @@ final class LegacyMigrationImporter {
 					$uid,
 				)
 			);
-			$new_id            = (int) $this->pdo->lastInsertId();
-			$map[ $legacy_id ] = $new_id;
+			$new_id                  = (int) $this->pdo->lastInsertId();
+			$map[ $legacy_id ]       = $new_id;
+			$owner_map[ $legacy_id ] = $login;
 			++$report['imported'];
 
 			$this->exec(
@@ -244,17 +255,46 @@ final class LegacyMigrationImporter {
 				array( $import_id, $new_id, $login, 'migration', $uid )
 			);
 		}
-		return $map;
+		return array( $map, $owner_map );
+	}
+
+	/**
+	 * Legacy soft-deletes an event by setting every participant's
+	 * webcal_entry_user.cal_status to 'D'. Such an event is gone from all
+	 * calendars and must not be migrated. Returns the legacy cal_ids whose
+	 * participant rows are ALL 'D' (events with no participant rows are not
+	 * treated as deleted).
+	 *
+	 * @return array<int, true> legacy cal_id => true
+	 */
+	private function deleted_event_ids( LegacyDump $dump ): array {
+		$has_any  = array();
+		$has_live = array();
+		foreach ( $dump->rows( 'webcal_entry_user' ) as $row ) {
+			$id             = (int) ( $row['cal_id'] ?? 0 );
+			$has_any[ $id ] = true;
+			if ( 'D' !== (string) ( $row['cal_status'] ?? 'A' ) ) {
+				$has_live[ $id ] = true;
+			}
+		}
+		$deleted = array();
+		foreach ( array_keys( $has_any ) as $id ) {
+			if ( ! isset( $has_live[ $id ] ) ) {
+				$deleted[ $id ] = true;
+			}
+		}
+		return $deleted;
 	}
 
 	/**
 	 * Repeats, exceptions, participants and category assignments.
 	 *
-	 * @param array<int, int>                        $entry_map Legacy => new entry ids.
-	 * @param array<int, int>                        $cat_map   Legacy => new category ids.
-	 * @param array<string, string>                  $user_map  Login map.
+	 * @param array<int, int>                        $entry_map       Legacy => new entry ids.
+	 * @param array<int, string>                     $entry_owner_map Legacy cal_id => event-owner login.
+	 * @param array<int, int>                        $cat_map         Legacy => new category ids.
+	 * @param array<string, string>                  $user_map        Login map.
 	 */
-	private function import_entry_children( LegacyDump $dump, array $entry_map, array $cat_map, array $user_map ): void {
+	private function import_entry_children( LegacyDump $dump, array $entry_map, array $entry_owner_map, array $cat_map, array $user_map ): void {
 		foreach ( $dump->rows( 'webcal_entry_repeats' ) as $row ) {
 			$new_id = $entry_map[ (int) $row['cal_id'] ] ?? null;
 			if ( null === $new_id ) {
@@ -264,6 +304,10 @@ final class LegacyMigrationImporter {
 			if ( '' === $byday && '' !== (string) ( $row['cal_days'] ?? '' ) ) {
 				$byday = LegacyTransformer::cal_days_to_byday( (string) $row['cal_days'] );
 			}
+			// Drop junk tokens so a corrupt legacy value cannot build an
+			// unparseable RRULE that later breaks the calendar feed.
+			$byday    = LegacyTransformer::sanitize_byday( $byday );
+			$bysetpos = LegacyTransformer::sanitize_bysetpos( (string) ( $row['cal_bysetpos'] ?? '' ) );
 			$this->exec(
 				"INSERT INTO {$this->prefix}webcal_entry_repeats ( cal_id, cal_type, cal_end, cal_endtime, cal_frequency, cal_bymonth, cal_bymonthday, cal_byday, cal_bysetpos, cal_wkst, cal_count ) VALUES ( ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? )",
 				array(
@@ -275,7 +319,7 @@ final class LegacyMigrationImporter {
 					$row['cal_bymonth'] ?? null,
 					$row['cal_bymonthday'] ?? null,
 					'' !== $byday ? $byday : null,
-					$row['cal_bysetpos'] ?? null,
+					'' !== $bysetpos ? $bysetpos : null,
 					$row['cal_wkst'] ?? 'MO',
 					$row['cal_count'] ?? null,
 				)
@@ -300,6 +344,11 @@ final class LegacyMigrationImporter {
 			if ( null === $new_id || null === $login || '' === $login ) {
 				continue;
 			}
+			// A participant who deleted the event from their calendar (status
+			// 'D') is not carried over.
+			if ( 'D' === (string) ( $row['cal_status'] ?? 'A' ) ) {
+				continue;
+			}
 			$category = null !== ( $row['cal_category'] ?? null ) ? ( $cat_map[ (int) $row['cal_category'] ] ?? null ) : null;
 			$this->exec(
 				"INSERT INTO {$this->prefix}webcal_entry_user ( cal_id, cal_login, cal_status, cal_category, cal_percent ) VALUES ( ?, ?, ?, ?, ? )",
@@ -307,13 +356,31 @@ final class LegacyMigrationImporter {
 			);
 		}
 
+		$seen_categories = array();
 		foreach ( $dump->rows( 'webcal_entry_categories' ) as $row ) {
-			$new_id = $entry_map[ (int) $row['cal_id'] ] ?? null;
-			$cat_id = $cat_map[ (int) $row['cat_id'] ] ?? null;
+			$legacy_id = (int) $row['cal_id'];
+			$new_id    = $entry_map[ $legacy_id ] ?? null;
+			$cat_id    = $cat_map[ (int) $row['cat_id'] ] ?? null;
 			if ( null === $new_id || null === $cat_id ) {
 				continue;
 			}
+			// The plugin reads an event's categories by the viewing user
+			// (webcal_entry_categories.cat_owner = <login>), so the assignment
+			// must be owned by the event's creator. Legacy dumps store '' here,
+			// which would never match. Prefer a real (mapped) legacy owner, then
+			// fall back to the event owner.
 			$owner = $this->map_login( (string) ( $row['cat_owner'] ?? '' ), $user_map ) ?? '';
+			if ( '' === $owner ) {
+				$owner = $entry_owner_map[ $legacy_id ] ?? '';
+			}
+			// Remapping owners can collapse a personal ('cknudsen') and a global
+			// ('') legacy assignment of the same category onto one row; dedupe so
+			// the (cal_id, cat_id, cat_owner) primary key is not violated.
+			$key = $new_id . '|' . $cat_id . '|' . $owner;
+			if ( isset( $seen_categories[ $key ] ) ) {
+				continue;
+			}
+			$seen_categories[ $key ] = true;
 			$this->exec(
 				"INSERT INTO {$this->prefix}webcal_entry_categories ( cal_id, cat_id, cat_order, cat_owner ) VALUES ( ?, ?, ?, ? )",
 				array( $new_id, $cat_id, (int) ( $row['cat_order'] ?? 1 ), $owner )
@@ -331,8 +398,19 @@ final class LegacyMigrationImporter {
 				continue;
 			}
 			$row[ $id_column ] = (string) $new_id;
-			$columns           = array_keys( $row );
-			$placeholders      = implode( ', ', array_fill( 0, count( $columns ), '?' ) );
+
+			// Legacy dumps store NULL for columns the current schema declares
+			// NOT NULL (e.g. webcal_reminders.cal_last_sent INT NOT NULL DEFAULT 0).
+			// Drop NULL values so the column's schema default applies instead of
+			// hitting an integrity-constraint violation. Non-null falsy values
+			// (0, '', 'N') are kept.
+			$row = array_filter( $row, static fn( $value ): bool => null !== $value );
+			if ( array() === $row ) {
+				continue;
+			}
+
+			$columns      = array_keys( $row );
+			$placeholders = implode( ', ', array_fill( 0, count( $columns ), '?' ) );
 			$this->exec(
 				"INSERT INTO {$this->prefix}{$table} ( " . implode( ', ', $columns ) . " ) VALUES ( {$placeholders} )",
 				array_values( $row )

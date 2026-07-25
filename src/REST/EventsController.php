@@ -15,6 +15,12 @@ use DateTimeImmutable;
  */
 class EventsController extends Controller {
     /**
+     * Synthetic creator that owns imported global holidays. Kept in sync with
+     * HolidaysController::GLOBAL_CREATOR.
+     */
+    private const HOLIDAY_CREATOR = '__holidays__';
+
+    /**
      * @var ?\WebCalendar\WP\EventActionService
      */
     private $action_service = null;
@@ -478,12 +484,12 @@ class EventsController extends Controller {
                 $range = new DateRange($now->modify( '-1 year' ), $now->modify( '+1 year' ));
                 $events = $event_service->getEventsInDateRange( $range );
             }
-            // Build category name map for export
+            // Build category name map for export. Categories belong to the event's
+            // creator (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
-            $user_login = ( is_user_logged_in() ? wp_get_current_user()->user_login : '' );
             foreach ( $events as $event ) {
                 $event_id = $event->id()->value();
-                $categories = $category_repo->getForEvent( $event->id(), ( $user_login ?: $event->createdBy() ) );
+                $categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
                 if ( !empty( $categories ) ) {
                     $category_map[$event_id] = array_map( fn( $cat ) => $cat->name(), $categories );
                 }
@@ -525,12 +531,12 @@ class EventsController extends Controller {
                 $range = new DateRange($now->modify( '-1 year' ), $now->modify( '+1 year' ));
             }
             $events = $event_service->getEventsInDateRange( $range );
-            // Build category name map
+            // Build category name map. Categories belong to the event's creator
+            // (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
-            $user_login = ( is_user_logged_in() ? wp_get_current_user()->user_login : '' );
             foreach ( $events as $event ) {
                 $event_id = $event->id()->value();
-                $categories = $category_repo->getForEvent( $event->id(), ( $user_login ?: $event->createdBy() ) );
+                $categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
                 if ( !empty( $categories ) ) {
                     $category_map[$event_id] = $categories[0]->name();
                 }
@@ -629,10 +635,10 @@ class EventsController extends Controller {
                 ]);
             }
             $collection = new \WebCalendar\Core\Domain\ValueObject\EventCollection([$event]);
-            // Build category map for this event
+            // Build category map for this event. Categories belong to the event's
+            // creator (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
-            $user_login = ( is_user_logged_in() ? wp_get_current_user()->user_login : '' );
-            $categories = $category_repo->getForEvent( $event->id(), ( $user_login ?: $event->createdBy() ) );
+            $categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
             if ( !empty( $categories ) ) {
                 $category_map[$id] = array_map( fn( $cat ) => $cat->name(), $categories );
             }
@@ -825,6 +831,13 @@ class EventsController extends Controller {
                 // users' calendars are hidden.
             }
             // Logged-in admin: $user and $access_level both null → no access filter
+            // Global holidays are a shared overlay shown on every calendar. When an
+            // explicit user filter is in effect it would otherwise exclude them, so
+            // add the holidays creator (its events are Public and survive the
+            // post-filter below). A null filter already returns them.
+            if ( $users_filter !== null && !in_array( self::HOLIDAY_CREATOR, $users_filter, true ) ) {
+                $users_filter[] = self::HOLIDAY_CREATOR;
+            }
             $events_collection = $event_service->getEventsInDateRange(
                 $range,
                 $user,
@@ -877,7 +890,11 @@ class EventsController extends Controller {
             if ( !empty( $category_param ) && is_scalar( $category_param ) ) {
                 $cat_id = $this->int( $category_param );
                 global $wpdb;
-                $cat_event_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ec.cal_id\n\t\t\t\t\t\t FROM {$wpdb->prefix}webcal_entry_categories ec\n\t\t\t\t\t\t JOIN {$wpdb->prefix}webcal_categories c\n\t\t\t\t\t\t   ON ec.cat_id = c.cat_id AND ec.cat_owner = c.cat_owner\n\t\t\t\t\t\t WHERE ec.cat_id = %d", $cat_id ) );
+                // Match any event assigned to this category regardless of the
+                // assignment's owner. cat_id uniquely identifies a category, so
+                // joining on cat_owner would wrongly exclude personal assignments
+                // (cat_owner = a user) of a global category (cat_owner = '').
+                $cat_event_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ec.cal_id\n\t\t\t\t\t\t FROM {$wpdb->prefix}webcal_entry_categories ec\n\t\t\t\t\t\t WHERE ec.cat_id = %d", $cat_id ) );
                 $cat_event_set = array_flip( $cat_event_ids );
                 $events = array_values( array_filter( $events, fn( $event ) => isset( $cat_event_set[$event->id()->value()] ) ) );
             }
@@ -886,8 +903,20 @@ class EventsController extends Controller {
             $participant_repo = $this->container->get_participant_repository();
             $participants_map = $participant_repo->get_participants_batch( $event_ids );
             $category_repo = $this->container->get_category_repository();
-            $user_login = ( is_user_logged_in() ? wp_get_current_user()->user_login : '' );
-            $categories_map = $this->transformer()->get_categories_batch( $event_ids, $user_login );
+            // Category assignments are stored per assigning user
+            // (webcal_entry_categories.cat_owner), so an event's categories belong
+            // to its creator. Read each event's categories as its creator — not the
+            // viewer — otherwise events shown to a different user (admin, anonymous,
+            // or a migrated calendar) appear uncategorised. Group by creator because
+            // getForEventsBatch() filters on a single owner.
+            $ids_by_creator = array();
+            foreach ( $events as $creator_event ) {
+                $ids_by_creator[$creator_event->createdBy()][] = $creator_event->id()->value();
+            }
+            $categories_map = array();
+            foreach ( $ids_by_creator as $creator => $creator_ids ) {
+                $categories_map += $this->transformer()->get_categories_batch( $creator_ids, (string) $creator );
+            }
             $attachments_map = $this->transformer()->get_attachments_batch( $event_ids );
             $featured_images_map = $this->transformer()->get_featured_images_batch( $event_ids );
             // Lightweight queue of refs keeps peak memory proportional to base
@@ -895,19 +924,26 @@ class EventsController extends Controller {
             /** @var array<int, array{event: \WebCalendar\Core\Domain\Entity\Event, occurrence: mixed}> $queue */
             $queue = [];
             foreach ( $events as $event ) {
-                if ( $event->recurrence()->isRepeating() ) {
-                    $occurrences = $recurrence_svc->expand( $event, $range );
-                    foreach ( $occurrences as $occurrence ) {
+                try {
+                    if ( $event->recurrence()->isRepeating() ) {
+                        $occurrences = $recurrence_svc->expand( $event, $range );
+                        foreach ( $occurrences as $occurrence ) {
+                            $queue[] = [
+                                'event'      => $event,
+                                'occurrence' => $occurrence,
+                            ];
+                        }
+                    } else {
                         $queue[] = [
                             'event'      => $event,
-                            'occurrence' => $occurrence,
+                            'occurrence' => null,
                         ];
                     }
-                } else {
-                    $queue[] = [
-                        'event'      => $event,
-                        'occurrence' => null,
-                    ];
+                } catch ( \Throwable $e ) {
+                    // One event with an unparseable recurrence rule (e.g. a corrupt
+                    // rule left by a migration) must not blank the whole calendar.
+                    // Skip it and log; the rest of the feed still renders.
+                    $this->get_logger()->error( sprintf( 'Skipped event %d with an invalid recurrence rule: %s', $event->id()->value(), $e->getMessage() ) );
                 }
             }
             // Pagination applied to the lightweight queue.

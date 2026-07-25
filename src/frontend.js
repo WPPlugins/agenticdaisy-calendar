@@ -3,7 +3,7 @@ import Calendar from '@toast-ui/calendar';
 import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './frontend.css';
 import apiFetch from '@wordpress/api-fetch';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -146,50 +146,155 @@ const getDateKey = (dateStr) => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-/** Category legend bar with colored checkboxes + subscribed calendars. */
-const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, onToggle, onShowAll, onHideAll }) => {
+/**
+ * A single compact multi-select dropdown of colored, checkable options.
+ * Reused for both the Categories and Layers filters.
+ *
+ * @param {object}   props
+ * @param {string}   props.label        Button label ("Categories" / "Layers").
+ * @param {Array}    props.options      [{ key, reactKey, name, color }].
+ * @param {Set}      props.hidden       Keys currently hidden.
+ * @param {Function} props.onToggle     (key) => void.
+ * @param {Function} props.onSelectAll  () => void.
+ * @param {Function} props.onSelectNone () => void.
+ */
+const FilterDropdown = ({ label, options, hidden, onToggle, onSelectAll, onSelectNone }) => {
+    const [open, setOpen] = useState(false);
+    const [query, setQuery] = useState('');
+    const rootRef = useRef(null);
+
+    // Close the panel on an outside click or the Escape key.
+    useEffect(() => {
+        if (!open) return undefined;
+        const onDocClick = (e) => {
+            if (rootRef.current && !rootRef.current.contains(e.target)) setOpen(false);
+        };
+        const onKey = (e) => {
+            if (e.key === 'Escape') setOpen(false);
+        };
+        document.addEventListener('mousedown', onDocClick);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('mousedown', onDocClick);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+
+    if (!options || options.length === 0) return null;
+
+    const needle = query.trim().toLowerCase();
+    const shown = needle ? options.filter(o => o.name.toLowerCase().includes(needle)) : options;
+    const hiddenCount = options.filter(o => hidden.has(o.key)).length;
+    let summary;
+    if (hiddenCount === 0) {
+        summary = __('All', 'agenticdaisy-calendar');
+    } else if (hiddenCount === options.length) {
+        summary = __('None', 'agenticdaisy-calendar');
+    } else {
+        // translators: %d is the number of hidden items.
+        summary = sprintf( _n( '%d hidden', '%d hidden', hiddenCount, 'agenticdaisy-calendar' ), hiddenCount );
+    }
+
+    return (
+        <div className="webcal-category-filter" ref={rootRef}>
+            <button
+                type="button"
+                className="webcal-category-filter__toggle"
+                aria-haspopup="true"
+                aria-expanded={open}
+                onClick={() => setOpen(o => !o)}
+            >
+                <span>{label}: {summary}</span>
+                <span className="webcal-category-filter__caret" aria-hidden="true">▾</span>
+            </button>
+            {open && (
+                <div className="webcal-category-filter__panel" role="dialog" aria-label={label}>
+                    {options.length > 8 && (
+                        <input
+                            type="search"
+                            className="webcal-category-filter__search"
+                            placeholder={__('Search…', 'agenticdaisy-calendar')}
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            /* eslint-disable-next-line jsx-a11y/no-autofocus */
+                            autoFocus
+                        />
+                    )}
+                    <div className="webcal-category-filter__list">
+                        {shown.map(o => (
+                            <label key={o.reactKey} className="webcal-category-legend__item">
+                                <input
+                                    type="checkbox"
+                                    checked={!hidden.has(o.key)}
+                                    onChange={() => onToggle(o.key)}
+                                />
+                                <span className="webcal-category-dot" style={{ backgroundColor: o.color }}></span>
+                                {o.name}
+                            </label>
+                        ))}
+                        {shown.length === 0 && (
+                            <div className="webcal-category-filter__empty">{__('No matches', 'agenticdaisy-calendar')}</div>
+                        )}
+                    </div>
+                    <div className="webcal-category-filter__actions">
+                        <button type="button" className="webcal-category-legend__link" onClick={onSelectAll}>{__('Select all', 'agenticdaisy-calendar')}</button>
+                        {' / '}
+                        <button type="button" className="webcal-category-legend__link" onClick={onSelectNone}>{__('None', 'agenticdaisy-calendar')}</button>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+};
+
+/** Filter bar: a Categories dropdown and (when present) a Layers dropdown.
+ *  Category and layer visibility are independent axes — an event shows only
+ *  when both its category and its calendar (layer) are selected. */
+const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hiddenLayers,
+    onToggle, onToggleLayer, onShowAll, onHideAll, onShowAllLayers, onHideAllLayers }) => {
     const layers = window.webcalApiSettings?.layers || [];
-    if ((!categories || categories.length === 0) && !hasUncategorized && layers.length === 0) return null;
+
+    const categoryOptions = [
+        ...categories.map(c => ({ key: c.id, reactKey: String(c.id), name: c.name, color: c.color || '#0073aa' })),
+        ...(hasUncategorized ? [{ key: null, reactKey: '__uncategorized__', name: __('Uncategorized', 'agenticdaisy-calendar'), color: '#a7aaad' }] : []),
+    ];
+    const layerOptions = layers.map(l => ({ key: l.layerUser, reactKey: l.layerUser, name: l.name, color: l.color }));
+
+    if (categoryOptions.length === 0 && layerOptions.length === 0) return null;
 
     return (
         <div className="webcal-category-legend">
-            {categories.map(cat => (
-                <label key={cat.id} className="webcal-category-legend__item">
-                    <input
-                        type="checkbox"
-                        checked={!hiddenCategories.has(cat.id)}
-                        onChange={() => onToggle(cat.id)}
-                    />
-                    <span className="webcal-category-dot" style={{ backgroundColor: cat.color || '#0073aa' }}></span>
-                    {cat.name}
-                </label>
-            ))}
-            {hasUncategorized && (
-                <label className="webcal-category-legend__item">
-                    <input
-                        type="checkbox"
-                        checked={!hiddenCategories.has(null)}
-                        onChange={() => onToggle(null)}
-                    />
-                    <span className="webcal-category-dot" style={{ backgroundColor: '#a7aaad' }}></span>
-                    {__('Uncategorized', 'agenticdaisy-calendar')}
-                </label>
-            )}
-            {layers.length > 0 && (
-                <span className="webcal-category-legend__separator" style={{ borderLeft: '1px solid #ccc', marginLeft: 8, paddingLeft: 8 }}>
-                    {layers.map(layer => (
-                        <span key={layer.layerUser} className="webcal-category-legend__item" style={{ display: 'inline-flex', alignItems: 'center', marginRight: 12 }}>
-                            <span className="webcal-category-dot" style={{ backgroundColor: layer.color }}></span>
-                            {layer.name}
-                        </span>
-                    ))}
-                </span>
-            )}
-            <span className="webcal-category-legend__actions">
-                <button type="button" className="webcal-category-legend__link" onClick={onShowAll}>{__('All', 'agenticdaisy-calendar')}</button>
-                {' / '}
-                <button type="button" className="webcal-category-legend__link" onClick={onHideAll}>{__('None', 'agenticdaisy-calendar')}</button>
-            </span>
+            <FilterDropdown
+                label={__('Categories', 'agenticdaisy-calendar')}
+                options={categoryOptions}
+                hidden={hiddenCategories}
+                onToggle={onToggle}
+                onSelectAll={onShowAll}
+                onSelectNone={onHideAll}
+            />
+            <FilterDropdown
+                label={__('Layers', 'agenticdaisy-calendar')}
+                options={layerOptions}
+                hidden={hiddenLayers}
+                onToggle={onToggleLayer}
+                onSelectAll={onShowAllLayers}
+                onSelectNone={onHideAllLayers}
+            />
+            {/* Static colour key for printing — the interactive dropdowns are hidden on paper. */}
+            <div className="webcal-category-legend__print" aria-hidden="true">
+                {categoryOptions.filter(o => !hiddenCategories.has(o.key)).map(o => (
+                    <span key={o.reactKey} className="webcal-category-legend__item">
+                        <span className="webcal-category-dot" style={{ backgroundColor: o.color }}></span>
+                        {o.name}
+                    </span>
+                ))}
+                {layerOptions.filter(o => !hiddenLayers.has(o.key)).map(o => (
+                    <span key={o.reactKey} className="webcal-category-legend__item">
+                        <span className="webcal-category-dot" style={{ backgroundColor: o.color }}></span>
+                        {o.name}
+                    </span>
+                ))}
+            </div>
         </div>
     );
 };
@@ -292,6 +397,9 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const [categories, setCategories] = useState([]);
     const [hiddenCategories, setHiddenCategories] = useState(new Set());
     const hiddenCategoriesRef = useRef(new Set());
+    // Subscribed-calendar layers hidden by the viewer, keyed by layerUser login.
+    const [hiddenLayers, setHiddenLayers] = useState(new Set());
+    const hiddenLayersRef = useRef(new Set());
     const [hasUncategorized, setHasUncategorized] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const searchTermRef = useRef('');
@@ -362,8 +470,11 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const renderFilteredEvents = useCallback((events, hidden, term) => {
         if (!calendarRef.current) return;
         const lc = (term || '').toLowerCase();
+        const hiddenLayerSet = hiddenLayersRef.current;
         const filtered = events.filter(e => {
+            // Category and layer are independent axes: hide if either is off.
             if (hidden.has(e.category_id)) return false;
+            if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
             if (!lc) return true;
             return (e.title || '').toLowerCase().includes(lc)
                 || (e.description || '').toLowerCase().includes(lc)
@@ -473,7 +584,11 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             useDetailPopup: true,
             isReadOnly: true,
             week: { taskView: false, startDayOfWeek },
-            month: { startDayOfWeek },
+            // isAlways6Weeks defaults to true, which pads every month to a
+            // 6-week grid — so a 5-week month (e.g. June 2026) shows an extra
+            // trailing row belonging entirely to the next month. Render only
+            // the weeks the month actually spans.
+            month: { startDayOfWeek, isAlways6Weeks: false },
             usageStatistics: false,
             timezone: {
                 zones: [
@@ -744,10 +859,46 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         }
     };
 
+    const showAllLayers = () => {
+        const empty = new Set();
+        setHiddenLayers(empty);
+        hiddenLayersRef.current = empty;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, searchTermRef.current);
+        }
+    };
+
+    const hideAllLayers = () => {
+        const layerList = window.webcalApiSettings?.layers || [];
+        const allLayers = new Set(layerList.map(l => l.layerUser));
+        setHiddenLayers(allLayers);
+        hiddenLayersRef.current = allLayers;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, searchTermRef.current);
+        }
+    };
+
+    /** Toggle a subscribed-calendar layer on/off by re-rendering filtered events. */
+    const toggleLayer = (layerUser) => {
+        const next = new Set(hiddenLayersRef.current);
+        if (next.has(layerUser)) {
+            next.delete(layerUser);
+        } else {
+            next.add(layerUser);
+        }
+        setHiddenLayers(next);
+        hiddenLayersRef.current = next;
+        if (currentView !== 'list') {
+            renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, searchTermRef.current);
+        }
+    };
+
     const filterEventsForList = useCallback((events, hidden, term) => {
         const lc = (term || '').toLowerCase();
+        const hiddenLayerSet = hiddenLayersRef.current;
         return events.filter(e => {
             if (hidden.has(e.category_id)) return false;
+            if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
             if (!lc) return true;
             return (e.title || '').toLowerCase().includes(lc)
                 || (e.description || '').toLowerCase().includes(lc)
@@ -905,9 +1056,13 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     categories={categories}
                     hiddenCategories={hiddenCategories}
                     hasUncategorized={hasUncategorized}
+                    hiddenLayers={hiddenLayers}
                     onToggle={toggleCategory}
+                    onToggleLayer={toggleLayer}
                     onShowAll={showAllCategories}
                     onHideAll={hideAllCategories}
+                    onShowAllLayers={showAllLayers}
+                    onHideAllLayers={hideAllLayers}
                 />
             )}
             {currentView === 'list' ? (

@@ -242,9 +242,11 @@ class HolidaysController extends Controller {
 			$saved_event = $event_repo->findByUid( $event->uid() );
 			$event_id    = $saved_event ? $saved_event->id()->value() : 0;
 
-			// Assign to Holiday category (ID 3 by default from Activator)
+			// Assign to Holiday category (ID 3 by default from Activator). Owned by
+			// the holidays creator so the feed (which reads categories by event
+			// creator) returns it for every viewer.
 			if ( $event_id ) {
-				$action_svc->save_category( $event_id, 3 );
+				$action_svc->save_category( $event_id, 3, self::GLOBAL_CREATOR );
 			}
 
 			return new WP_REST_Response( [ 'id' => $event_id ], 201 );
@@ -258,12 +260,12 @@ class HolidaysController extends Controller {
 	 * Import holidays from a provider.
 	 */
 	public function import_standard_holidays( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$params      = $this->safe_params( $request );
-		$source      = $this->str( $params['source'] ?? 'nager' );
-		$country     = $this->str( $params['country'] ?? 'US' );
-		$year_param  = $this->int( $params['year'] ?? 0 );
+		$params       = $this->safe_params( $request );
+		$source       = $this->str( $params['source'] ?? 'nager' );
+		$country      = $this->str( $params['country'] ?? 'US' );
+		$year_param   = $this->int( $params['year'] ?? 0 );
 		$current_year = (int) gmdate( 'Y' );
-		$year        = $year_param <= 0 ? $current_year : $year_param;
+		$year         = $year_param <= 0 ? $current_year : $year_param;
 
 		// Nager.Date returns single-year ICS; import 3 years when no year specified.
 		$years_to_import = ( 'nager' === $source && $year_param <= 0 )
@@ -314,7 +316,7 @@ class HolidaysController extends Controller {
 			$events = $event_repo->findByDateRange( $range, null, null, [ self::GLOBAL_CREATOR ] );
 
 			foreach ( $events as $event ) {
-				$action_svc->save_category( $event->id()->value(), 3 );
+				$action_svc->save_category( $event->id()->value(), 3, self::GLOBAL_CREATOR );
 			}
 
 			return new WP_REST_Response(

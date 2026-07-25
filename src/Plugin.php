@@ -342,6 +342,23 @@ class Plugin {
                 ];
             }
         }
+        // Global holidays are shown on every calendar (EventsController adds the
+        // '__holidays__' creator to the feed). Expose a matching, always-available
+        // "Holidays" overlay so any viewer — even one who never subscribed to the
+        // layer — can toggle it. Skip if the viewer already has it as a real layer.
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- indexed one-row existence probe on a webcal_* table; no WP API covers these tables.
+        $has_holidays = (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->prefix}webcal_entry WHERE cal_create_by = %s LIMIT 1", '__holidays__' ) );
+        if ( $has_holidays && !in_array( '__holidays__', array_column( $layers_data, 'layerUser' ), true ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- single-row color lookup on a webcal_* table; no WP API covers these tables.
+            $holiday_color = $wpdb->get_var( $wpdb->prepare( "SELECT cal_color FROM {$wpdb->prefix}webcal_user_layers WHERE cal_layeruser = %s LIMIT 1", '__holidays__' ) );
+            $layers_data[] = [
+                'layerUser'      => '__holidays__',
+                'color'          => ( $holiday_color ? $holiday_color : '#dc3232' ),
+                'showDuplicates' => false,
+                'name'           => __( 'Holidays', 'agenticdaisy-calendar' ),
+            ];
+        }
         $start_of_week_raw = filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT );
         $start_of_week = ( $start_of_week_raw === false ? 0 : $start_of_week_raw );
         $api_settings = [

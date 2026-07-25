@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -117,6 +117,12 @@ Yes. Use the `[webcalendar]` shortcode inside any page builder. The calendar ren
 
 The calendar uses standard WordPress styles and adapts to your theme's container width. It is designed to be responsive and works on desktop, tablet, and mobile.
 
+= Do the AI features need a specific WordPress version? =
+
+The built-in MCP server works on every WordPress version this plugin supports (6.6 and newer). Connect your assistant from the AI admin page and all eight calendar tools are available.
+
+One optional extra requires WordPress 6.9 or newer: the WordPress Abilities API integration. On 6.9+ the same eight tools are additionally registered as core "abilities", which makes them discoverable through WordPress's own `wp-abilities/v1` REST endpoints, available to WordPress 7.0's built-in AI client, and usable by the MCP Adapter plugin without any configuration. On 6.6 through 6.8 that registration is skipped automatically — nothing errors, and the plugin's own MCP endpoint is unaffected.
+
 = What is your versioning and compatibility policy? =
 
 WebCalendar follows [Semantic Versioning](https://semver.org/). Patch releases (1.0.x) contain bug fixes only. Minor releases (1.x.0) add features without breaking existing functionality. Major releases may include breaking changes and will be documented in the changelog. The REST API is versioned (`/v1/`) and will not introduce breaking changes within a major version. Security vulnerabilities should be reported to security@agenticdaisy.com — see [Security Policy](https://agenticdaisy.com/security/) for our disclosure policy.
@@ -220,6 +226,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.1.5 =
+* New: Import a large WebCalendar 1.9 export without changing PHP limits — place the .sql file in wp-content/uploads and use the new "Import a file already on the server" option on the migration screen. A "wp webcal migrate <file.sql>" WP-CLI command does the same from the command line.
+* Improved: When a file is too large to upload, the import pages now show the current size limits and how to raise them (or how to work around them), instead of a bare server error.
+* Fix: Migrating a WebCalendar 1.9 database no longer fails with a fatal error on event reminders. A failed migration now shows a clear message, imports nothing, and removes any WordPress accounts it created for the run — instead of an error page with orphaned data.
+* Fix: The AI page's "Try It" test showed 7 tools instead of 8. The count is now read from the actual tool list. Only the admin test panel was affected.
+
 = 1.1.4 =
 * New: AI/MCP integration is now **free for everyone**, including this edition — you can connect an AI assistant to your calendar out of the box.
 * New: AI assistants can list calendar users and shared/remote calendars (the webcalendar_list_users tool), so they can look up the logins used to filter events by user or add participants.
@@ -308,11 +320,14 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Upgrade Notice ==
 
+= 1.1.5 =
+Adds a way to import large WebCalendar 1.9 exports without changing PHP upload limits (a server-file option and a WP-CLI command), clearer upload-size errors, and a small AI tool-count fix.
+
 = 1.1.4 =
-Adds migration from standalone WebCalendar 1.9 installations, with user mapping, safe re-import and undo. Restores the AI/MCP integration missing in 1.1.3 and fixes an hourly fatal error in the free edition. Heads-up: AI assistant access is now limited to administrators by default — if you relied on non-admin AI connections, set Settings → AI Access to "All calendar users".
+Adds migration from a standalone WebCalendar 1.9 install (user mapping, safe re-import, undo) and restores the AI/MCP integration missing in 1.1.3. Heads-up: AI access is now admin-only by default — set Settings → AI Access to "All calendar users" to restore non-admin AI connections.
 
 = 1.1.3 =
-Fixes a fatal error when activating the free edition. Remote calendar subscriptions now pick up events edited on the remote calendar instead of keeping stale copies. Fixes week view hiding events on the last day of the week for visitors in time zones ahead of UTC. Also warns if your site time zone is a fixed UTC offset, which makes imported event times an hour off for part of the year.
+Fixes a fatal error when activating the free edition. Remote calendar subscriptions now pick up events edited upstream instead of keeping stale copies, and week view no longer hides last-day events for visitors in time zones ahead of UTC.
 
 = 1.1.2 =
 Fixes holiday import (Thunderbird URLs, Nager.Date multi-year), calendar start-of-week setting, and shortcode expansion in event descriptions. Adds supported-fields help text to the import page.

@@ -854,24 +854,11 @@ class Import {
 	 * @param int $code One of the UPLOAD_ERR_* constants.
 	 */
 	private function get_upload_error_message( int $code ): string {
-		return match ( $code ) {
-			UPLOAD_ERR_INI_SIZE => sprintf(
-				// translators: %s is the PHP upload_max_filesize limit.
-				__( 'The file exceeds the server upload limit (%s). Increase upload_max_filesize in php.ini or contact your host.', 'agenticdaisy-calendar' ),
-				ini_get( 'upload_max_filesize' ) ?: '?'
-			),
-			UPLOAD_ERR_FORM_SIZE => __( 'The file exceeds the maximum size allowed by the form.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_PARTIAL => __( 'The file was only partially uploaded. Please try again.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_NO_FILE => __( 'No file was selected. Please choose a file to import.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_NO_TMP_DIR => __( 'Server configuration error: missing temporary upload directory.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_CANT_WRITE => __( 'Server error: failed to write the uploaded file to disk.', 'agenticdaisy-calendar' ),
-			UPLOAD_ERR_EXTENSION => __( 'A server extension blocked the upload.', 'agenticdaisy-calendar' ),
-			default => sprintf(
-				// translators: %d is the PHP upload error code.
-				__( 'Upload failed with error code %d.', 'agenticdaisy-calendar' ),
-				$code
-			),
-		};
+		return UploadError::for_code(
+			$code,
+			UploadError::ini_size( 'upload_max_filesize' ),
+			UploadError::ini_size( 'post_max_size' )
+		);
 	}
 
 	/**

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WebCalendar\WP\Migration;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Immutable result of parsing a legacy SQL dump.
  *

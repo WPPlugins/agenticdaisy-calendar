@@ -21,6 +21,8 @@ use WebCalendar\WP\Migration\LegacyMigrationImporter;
  *
  * @psalm-suppress RedundantCast -- defensive coercion for PHPStan Level 9.
  * @psalm-suppress RedundantCastGivenDocblockType -- same as above.
+ * @psalm-suppress RedundantCondition -- superglobal guards PHPStan requires but Psalm types away.
+ * @psalm-suppress TypeDoesNotContainType -- same as above.
  */
 final class LegacyMigrationTab {
 
@@ -33,11 +35,29 @@ final class LegacyMigrationTab {
 	}
 
 	public function render(): void {
+		$this->render_double_submit_guard();
+
+		// A POST body larger than post_max_size makes PHP discard $_POST and
+		// $_FILES entirely, so the form looks un-submitted. Detect that here and
+		// explain it, rather than falling through to a misleading empty form.
+		$method   = isset( $_SERVER['REQUEST_METHOD'] ) && is_string( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+		$length   = isset( $_SERVER['CONTENT_LENGTH'] ) && is_numeric( $_SERVER['CONTENT_LENGTH'] ) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
+		$post_max = UploadError::ini_size( 'post_max_size' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- a body over post_max leaves $_POST empty (no nonce possible); this only shows a message.
+		if ( array() === $_POST && UploadError::post_max_exceeded( $method, $length, UploadError::bytes( $post_max ) ) ) {
+			$this->render_upload_form( UploadError::post_max_message( $post_max ) );
+			return;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- step routing only; each handler verifies its own nonce.
 		$step = isset( $_POST['webcal_legacy_step'] ) && is_string( $_POST['webcal_legacy_step'] ) ? sanitize_text_field( wp_unslash( $_POST['webcal_legacy_step'] ) ) : '';
 
 		if ( 'upload' === $step ) {
 			$this->handle_upload();
+			return;
+		}
+		if ( 'serverfile' === $step ) {
+			$this->handle_server_file();
 			return;
 		}
 		if ( 'run' === $step ) {
@@ -51,6 +71,31 @@ final class LegacyMigrationTab {
 		$this->render_upload_form();
 	}
 
+	/**
+	 * Disable a migration action button and relabel it on submit, so a slow
+	 * upload or import cannot be triggered twice. Uses document-level event
+	 * delegation, so it works for whichever form is currently rendered.
+	 */
+	private function render_double_submit_guard(): void {
+		?>
+		<script>
+		( function () {
+			document.addEventListener( 'submit', function ( e ) {
+				var form = e.target;
+				if ( ! form || ! form.querySelector ) { return; }
+				var btn = form.querySelector( '[type=submit][data-webcal-loading]' );
+				if ( ! btn ) { return; }
+				if ( form.dataset.webcalSubmitting ) { e.preventDefault(); return; }
+				form.dataset.webcalSubmitting = '1';
+				var loading = btn.getAttribute( 'data-webcal-loading' );
+				if ( loading ) { btn.value = loading; }
+				btn.disabled = true;
+			} );
+		} )();
+		</script>
+		<?php
+	}
+
 	private function render_upload_form( string $error = '' ): void {
 		if ( '' !== $error ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( $error ) . '</p></div>';
@@ -62,10 +107,109 @@ final class LegacyMigrationTab {
 			<?php wp_nonce_field( 'webcal_legacy_migration' ); ?>
 			<input type="hidden" name="webcal_legacy_step" value="upload">
 			<input type="file" name="webcal_legacy_file" accept=".sql" required>
-			<?php submit_button( __( 'Analyze File', 'agenticdaisy-calendar' ) ); ?>
+			<?php submit_button( __( 'Analyze File', 'agenticdaisy-calendar' ), 'primary', 'submit', true, array( 'data-webcal-loading' => __( 'Analyzing…', 'agenticdaisy-calendar' ) ) ); ?>
 		</form>
 		<?php
+		$this->render_server_file_form();
 		$this->render_previous_runs();
+	}
+
+	/**
+	 * "Import a file already on the server" — the no-upload workaround for
+	 * files larger than the PHP upload limit.
+	 */
+	private function render_server_file_form(): void {
+		$files = $this->scan_server_files();
+		?>
+		<h3><?php esc_html_e( 'Import a file already on the server', 'agenticdaisy-calendar' ); ?></h3>
+		<p><?php esc_html_e( 'Too large to upload? Place the .sql file in the wp-content/uploads folder (via SFTP or your host\'s File Manager) and choose it here — this bypasses the upload size limit. The file is deleted after a successful import.', 'agenticdaisy-calendar' ); ?></p>
+		<?php if ( array() === $files ) : ?>
+			<p><em><?php esc_html_e( 'No .sql files found in wp-content/uploads yet.', 'agenticdaisy-calendar' ); ?></em></p>
+		<?php else : ?>
+			<form method="post">
+				<?php wp_nonce_field( 'webcal_legacy_migration' ); ?>
+				<input type="hidden" name="webcal_legacy_step" value="serverfile">
+				<select name="webcal_server_file">
+					<?php foreach ( $files as $path => $label ) : ?>
+						<option value="<?php echo esc_attr( $path ); ?>"><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php submit_button( __( 'Analyze Server File', 'agenticdaisy-calendar' ), 'secondary', 'submit', false, array( 'data-webcal-loading' => __( 'Analyzing…', 'agenticdaisy-calendar' ) ) ); ?>
+			</form>
+		<?php endif; ?>
+		<?php
+	}
+
+	private function handle_server_file(): void {
+		check_admin_referer( 'webcal_legacy_migration' );
+		if ( ! current_user_can( 'webcal_can_import' ) ) {
+			wp_die( esc_html__( 'You do not have permission to import.', 'agenticdaisy-calendar' ) );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified above.
+		$posted = isset( $_POST['webcal_server_file'] ) && is_string( $_POST['webcal_server_file'] )
+			? sanitize_text_field( wp_unslash( $_POST['webcal_server_file'] ) )
+			: '';
+		$path   = $this->resolve_server_file( $posted );
+		if ( null === $path ) {
+			$this->render_upload_form( __( 'That file could not be found in the uploads folder. Place a .sql file in wp-content/uploads and try again.', 'agenticdaisy-calendar' ) );
+			return;
+		}
+		set_transient( self::TRANSIENT . get_current_user_id(), $path, HOUR_IN_SECONDS );
+		$this->render_mapping_form( $path );
+	}
+
+	/**
+	 * List `.sql` files sitting in the uploads directory.
+	 *
+	 * @return array<string, string> realpath => display name.
+	 */
+	public function scan_server_files(): array {
+		$uploads = wp_upload_dir();
+		$base    = $uploads['basedir'];
+		if ( '' === $base || ! is_dir( $base ) ) {
+			return array();
+		}
+		$found = array();
+		foreach ( (array) glob( trailingslashit( $base ) . '*.sql' ) as $path ) {
+			if ( is_string( $path ) && is_file( $path ) ) {
+				$real = realpath( $path );
+				if ( false !== $real ) {
+					$found[ $real ] = basename( $real );
+				}
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Validate a chosen server path: it must resolve inside the uploads
+	 * directory and be an existing `.sql` file. Returns the safe realpath, or
+	 * null. The posted value is never trusted directly — this guards against
+	 * path traversal / reading arbitrary server files.
+	 *
+	 * @param string $posted The user-supplied path.
+	 * @return string|null
+	 */
+	public function resolve_server_file( string $posted ): ?string {
+		if ( '' === trim( $posted ) ) {
+			return null;
+		}
+		$uploads = wp_upload_dir();
+		$base    = realpath( $uploads['basedir'] );
+		$real    = realpath( $posted );
+		if ( false === $base || false === $real ) {
+			return null;
+		}
+		if ( $real !== $base && 0 !== strpos( $real, $base . DIRECTORY_SEPARATOR ) ) {
+			return null;
+		}
+		if ( ! is_file( $real ) ) {
+			return null;
+		}
+		if ( 'sql' !== strtolower( (string) pathinfo( $real, PATHINFO_EXTENSION ) ) ) {
+			return null;
+		}
+		return $real;
 	}
 
 	private function render_previous_runs(): void {
@@ -94,7 +238,15 @@ final class LegacyMigrationTab {
 								<?php wp_nonce_field( 'webcal_legacy_migration' ); ?>
 								<input type="hidden" name="webcal_legacy_step" value="rollback">
 								<input type="hidden" name="webcal_import_id" value="<?php echo esc_attr( (string) $run['import_id'] ); ?>">
-								<?php submit_button( __( 'Undo', 'agenticdaisy-calendar' ), 'delete small', 'submit', false ); ?>
+								<?php
+								submit_button(
+									__( 'Undo', 'agenticdaisy-calendar' ),
+									'delete small',
+									'submit',
+									false,
+									array( 'onclick' => "return confirm('" . esc_js( __( 'This permanently removes every event this migration imported. Continue?', 'agenticdaisy-calendar' ) ) . "');" )
+								);
+								?>
 							</form>
 						</td>
 					</tr>
@@ -151,6 +303,19 @@ final class LegacyMigrationTab {
 			'size'     => is_numeric( $raw['size'] ?? null ) ? (int) $raw['size'] : 0,
 		);
 
+		// Surface a rich message (with the current limits and workarounds) for a
+		// rejected upload, instead of wp_handle_upload()'s terse default.
+		if ( UPLOAD_ERR_OK !== $file['error'] ) {
+			$this->render_upload_form(
+				UploadError::for_code(
+					$file['error'],
+					UploadError::ini_size( 'upload_max_filesize' ),
+					UploadError::ini_size( 'post_max_size' )
+				)
+			);
+			return;
+		}
+
 		$upload = wp_handle_upload(
 			$file,
 			array(
@@ -170,7 +335,7 @@ final class LegacyMigrationTab {
 	private function render_mapping_form( string $path ): void {
 		$dump = ( new LegacyDumpParser() )->parse_file( $path );
 
-		$wp_users = array_map(
+		$wp_users     = array_map(
 			static fn( \WP_User $u ): string => $u->user_login,
 			get_users( array( 'fields' => 'all' ) )
 		);
@@ -227,7 +392,7 @@ final class LegacyMigrationTab {
 					</td>
 				</tr>
 			</table>
-			<?php submit_button( __( 'Run Migration', 'agenticdaisy-calendar' ) ); ?>
+			<?php submit_button( __( 'Run Migration', 'agenticdaisy-calendar' ), 'primary', 'submit', true, array( 'data-webcal-loading' => __( 'Running migration…', 'agenticdaisy-calendar' ) ) ); ?>
 		</form>
 		<?php
 	}
@@ -256,21 +421,37 @@ final class LegacyMigrationTab {
 
 		$dump = ( new LegacyDumpParser() )->parse_file( $path );
 
-		list( $user_map, $created, $notes ) = $this->resolve_user_map( $user_map, $dump );
+		list( $user_map, $created, $notes, $created_ids ) = $this->resolve_user_map( $user_map, $dump );
 
 		$importer = new LegacyMigrationImporter( $this->pdo, $this->table_prefix );
-		$report   = $importer->import(
-			$dump,
-			wp_timezone(),
-			$user_map,
-			array(
-				'include_categories'  => $include['categories'] ?? false,
-				'include_reminders'   => $include['reminders'] ?? false,
-				'include_layers'      => $include['layers'] ?? false,
-				'include_remote_cals' => $include['remote_cals'] ?? false,
-				'include_site_extras' => $include['site_extras'] ?? false,
-			)
-		);
+		try {
+			$report = $importer->import(
+				$dump,
+				wp_timezone(),
+				$user_map,
+				array(
+					'include_categories'  => $include['categories'] ?? false,
+					'include_reminders'   => $include['reminders'] ?? false,
+					'include_layers'      => $include['layers'] ?? false,
+					'include_remote_cals' => $include['remote_cals'] ?? false,
+					'include_site_extras' => $include['site_extras'] ?? false,
+				)
+			);
+		} catch ( \Throwable $e ) {
+			// The importer rolls its transaction back on failure, so no calendar
+			// data was written — but undo the WordPress accounts we created for
+			// this run (a separate connection the transaction cannot cover), and
+			// keep the staged file so the user can adjust and retry.
+			$this->delete_created_users( $created_ids );
+			$this->render_upload_form(
+				sprintf(
+					/* translators: %s: error detail */
+					__( 'The migration could not be completed and no data was imported (any accounts created for it were removed): %s', 'agenticdaisy-calendar' ),
+					$e->getMessage()
+				)
+			);
+			return;
+		}
 
 		wp_delete_file( $path );
 		delete_transient( self::TRANSIENT . get_current_user_id() );
@@ -355,12 +536,13 @@ final class LegacyMigrationTab {
 	 * legacy user is mapped onto it and a note is emitted instead.
 	 *
 	 * @param array<string, string> $user_map Raw mapping from the form.
-	 * @return array{0: array<string, string>, 1: int, 2: list<string>} Resolved map, created count, notes.
+	 * @return array{0: array<string, string>, 1: int, 2: list<string>, 3: list<int>} Resolved map, created count, notes, and the ids of accounts created (so a failed import can undo them).
 	 */
 	public function resolve_user_map( array $user_map, \WebCalendar\WP\Migration\LegacyDump $dump ): array {
-		$created = 0;
-		$notes   = array();
-		$legacy  = array();
+		$created     = 0;
+		$created_ids = array();
+		$notes       = array();
+		$legacy      = array();
 		foreach ( $dump->rows( 'webcal_user' ) as $row ) {
 			$legacy[ (string) ( $row['cal_login'] ?? '' ) ] = $row;
 		}
@@ -415,9 +597,30 @@ final class LegacyMigrationTab {
 
 			wp_new_user_notification( $user_id, null, 'user' );
 			$user_map[ $legacy_login ] = $login;
+			$created_ids[]             = (int) $user_id;
 			++$created;
 		}
 
-		return array( $user_map, $created, $notes );
+		return array( $user_map, $created, $notes, $created_ids );
+	}
+
+	/**
+	 * Delete WordPress accounts created for a migration run that then failed —
+	 * the importer's transaction reverts the calendar data, but wp_insert_user()
+	 * writes through a separate connection the transaction cannot cover.
+	 *
+	 * @param list<int> $ids Account ids created during this run.
+	 */
+	public function delete_created_users( array $ids ): void {
+		if ( array() === $ids ) {
+			return;
+		}
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			/** @psalm-suppress MissingFile -- WP-core file resolved via ABSPATH at runtime. */
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		foreach ( $ids as $id ) {
+			wp_delete_user( $id );
+		}
 	}
 }

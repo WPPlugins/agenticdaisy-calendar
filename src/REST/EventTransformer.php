@@ -147,8 +147,10 @@ class EventTransformer {
 	public function get_category_for_event( Event $event ): array {
 		try {
 			$category_repo = Container::get_instance()->get_category_repository();
-			$user_login    = \is_user_logged_in() ? \wp_get_current_user()->user_login : $event->createdBy();
-			$categories    = $category_repo->getForEvent( $event->id(), $user_login );
+			// Category assignments belong to the event's creator (they are stored
+			// per assigning user), so read them as the creator, not the viewer —
+			// otherwise the event shows uncategorised to other users.
+			$categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
 			if ( ! empty( $categories ) ) {
 				return [
 					'id'    => $categories[0]->id(),

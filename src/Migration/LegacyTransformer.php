@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WebCalendar\WP\Migration;
 
+defined( 'ABSPATH' ) || exit;
+
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -126,6 +128,45 @@ final class LegacyTransformer {
 	 */
 	public static function normalize_repeat_type( string $type ): string {
 		return 'monthlyByDayR' === $type ? 'monthlyByDay' : $type;
+	}
+
+	/**
+	 * Keep only valid RFC 5545 BYDAY tokens from a legacy cal_byday value.
+	 *
+	 * Legacy dumps occasionally carry junk in this field (e.g. "TH,-17"), which
+	 * builds an unparseable RRULE (`BYDAY=TH,-17`) that then 500s the calendar
+	 * feed. Each token must be an optional ±ordinal followed by a weekday
+	 * (SU/MO/TU/WE/TH/FR/SA); anything else is dropped.
+	 *
+	 * @param string $byday Comma-separated legacy BYDAY value.
+	 * @return string Sanitised comma-separated BYDAY value ('' if none valid).
+	 */
+	public static function sanitize_byday( string $byday ): string {
+		$valid = array();
+		foreach ( explode( ',', $byday ) as $token ) {
+			$token = trim( $token );
+			if ( '' !== $token && 1 === preg_match( '/^[+-]?[0-9]{0,2}(SU|MO|TU|WE|TH|FR|SA)$/', $token ) ) {
+				$valid[] = $token;
+			}
+		}
+		return implode( ',', $valid );
+	}
+
+	/**
+	 * Keep only integer tokens from a legacy cal_bysetpos value.
+	 *
+	 * @param string $bysetpos Comma-separated legacy BYSETPOS value.
+	 * @return string Sanitised comma-separated integer list ('' if none valid).
+	 */
+	public static function sanitize_bysetpos( string $bysetpos ): string {
+		$valid = array();
+		foreach ( explode( ',', $bysetpos ) as $token ) {
+			$token = trim( $token );
+			if ( '' !== $token && 1 === preg_match( '/^-?[0-9]+$/', $token ) ) {
+				$valid[] = $token;
+			}
+		}
+		return implode( ',', $valid );
 	}
 
 	/**

@@ -297,6 +297,19 @@ final class McpServer {
 	}
 
 	/**
+	 * Names of every registered MCP tool, unfiltered.
+	 *
+	 * Unlike get_tools() this ignores read-only mode — it reports what the build
+	 * ships, so callers (e.g. the admin "Try It" diagnostic) can show the true
+	 * registered-tool count without it drifting when tools are added.
+	 *
+	 * @return array<int, string>
+	 */
+	public function get_tool_names(): array {
+		return array_keys( $this->get_tool_map() );
+	}
+
+	/**
 	 * Whether the MCP server is restricted to read-only tools.
 	 *
 	 * When enabled, the mutating tools (create/update/delete) are hidden from

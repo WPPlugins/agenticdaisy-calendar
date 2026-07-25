@@ -21,14 +21,21 @@ class EventActionService {
 	/**
 	 * Save a category association for an event.
 	 *
-	 * @param int $event_id Event ID.
-	 * @param int $cat_id   Category ID.
+	 * Category assignments are stored per owner (webcal_entry_categories.cat_owner)
+	 * and the REST feed reads them by the event's creator. For events owned by a
+	 * synthetic creator (e.g. global holidays under '__holidays__'), pass that
+	 * creator as $owner so the assignment is readable; otherwise it defaults to
+	 * the current user.
+	 *
+	 * @param int         $event_id Event ID.
+	 * @param int         $cat_id   Category ID.
+	 * @param string|null $owner    Assignment owner; defaults to the current user.
 	 */
-	public function save_category( int $event_id, int $cat_id ): void {
+	public function save_category( int $event_id, int $cat_id, ?string $owner = null ): void {
 		$container = Container::get_instance();
 		/** @var \WebCalendar\Core\Domain\Repository\CategoryRepositoryInterface */
 		$category_repo = $container->get( 'category_repository' );
-		$user_login    = \wp_get_current_user()->user_login;
+		$user_login    = $owner ?? \wp_get_current_user()->user_login;
 		$category_repo->assignToEvent(
 			new EventId( $event_id ),
 			$user_login,

@@ -243,6 +243,7 @@ return array(
     'WebCalendar\\WP\\Admin\\Settings' => $baseDir . '/src/Admin/Settings.php',
     'WebCalendar\\WP\\Admin\\SharedCalendars' => $baseDir . '/src/Admin/SharedCalendars.php',
     'WebCalendar\\WP\\Admin\\SiteHealth' => $baseDir . '/src/Admin/SiteHealth.php',
+    'WebCalendar\\WP\\Admin\\UploadError' => $baseDir . '/src/Admin/UploadError.php',
     'WebCalendar\\WP\\Bridge\\PdoFactory' => $baseDir . '/src/Bridge/PdoFactory.php',
     'WebCalendar\\WP\\Bridge\\WpAuthService' => $baseDir . '/src/Bridge/WpAuthService.php',
     'WebCalendar\\WP\\Bridge\\WpConfigRepository' => $baseDir . '/src/Bridge/WpConfigRepository.php',

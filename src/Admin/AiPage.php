@@ -488,7 +488,7 @@ final class AiPage {
 					'total_categories'      => count( $categories ),
 					'time_format'           => get_option( 'webcal_config_TIME_FORMAT', '12' ),
 					'site_name'             => get_bloginfo( 'name' ),
-					'mcp_tools_registered'  => 7,
+					'mcp_tools_registered'  => count( ( new \WebCalendar\WP\MCP\McpServer( new \WebCalendar\WP\Abilities() ) )->get_tool_names() ),
 					'status'                => __( 'MCP tools are working correctly.', 'agenticdaisy-calendar' ),
 				]
 			);

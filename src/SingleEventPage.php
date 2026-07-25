@@ -195,8 +195,8 @@ class SingleEventPage {
 
 			if ( $map_prov === 'osm' ) {
 				$plugin_url = plugin_dir_url( __DIR__ );
-				wp_enqueue_style( 'leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.css', [], '1.9.4' );
-				wp_enqueue_script( 'leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.js', [], '1.9.4', true );
+				wp_enqueue_style( 'webcal-leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.css', [], '1.9.4' );
+				wp_enqueue_script( 'webcal-leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.js', [], '1.9.4', true );
 
 				$loc_json_raw     = wp_json_encode( $event->location() );
 				$loc_json         = $loc_json_raw === false ? '""' : $loc_json_raw;

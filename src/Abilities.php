@@ -44,6 +44,9 @@ final class Abilities {
 	 * Register the WebCalendar ability category.
 	 */
 	public function register_category(): void {
+		if ( ! function_exists( 'wp_register_ability_category' ) ) {
+			return;
+		}
 		wp_register_ability_category(
 			self::CATEGORY,
 			[
@@ -92,6 +95,9 @@ final class Abilities {
 	 * List events in a date range.
 	 */
 	private function register_list_events(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/list-events',
 			[
@@ -251,6 +257,9 @@ final class Abilities {
 	 * Get a single event by ID.
 	 */
 	private function register_get_event(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/get-event',
 			[
@@ -323,6 +332,9 @@ final class Abilities {
 	 * Create a new event.
 	 */
 	private function register_create_event(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/create-event',
 			[
@@ -496,6 +508,9 @@ final class Abilities {
 	 * Update an existing event.
 	 */
 	private function register_update_event(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/update-event',
 			[
@@ -673,6 +688,9 @@ final class Abilities {
 	 * Delete an event.
 	 */
 	private function register_delete_event(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/delete-event',
 			[
@@ -748,6 +766,9 @@ final class Abilities {
 	 * List categories.
 	 */
 	private function register_list_users(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/list-users',
 			[
@@ -865,6 +886,9 @@ final class Abilities {
 	}
 
 	private function register_list_categories(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/list-categories',
 			[
@@ -924,6 +948,9 @@ final class Abilities {
 	 * Get calendar info and statistics.
 	 */
 	private function register_get_calendar_info(): void {
+		if ( ! function_exists( 'wp_register_ability' ) ) {
+			return;
+		}
 		wp_register_ability(
 			'webcalendar/get-calendar-info',
 			[

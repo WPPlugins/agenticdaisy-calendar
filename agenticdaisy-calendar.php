@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.1.4
+ * Version:           1.1.5
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Agentic Daisy
@@ -24,7 +24,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.1.4' );
+define( 'WEBCALENDAR_WP_VERSION', '1.1.5' );
 
 /**
  * Path to the plugin root directory.
@@ -56,9 +56,9 @@ if ( function_exists( 'webcal_fs' ) ) {
 		}
 
 		// Load Freemius SDK (guarded so tests work without it).
-		$freemius_init = WEBCALENDAR_WP_PATH . 'freemius-init.php';
-		if ( file_exists( WEBCALENDAR_WP_PATH . 'freemius/start.php' ) && file_exists( $freemius_init ) ) {
-			require_once $freemius_init;
+		$webcal_freemius_init = WEBCALENDAR_WP_PATH . 'freemius-init.php';
+		if ( file_exists( WEBCALENDAR_WP_PATH . 'freemius/start.php' ) && file_exists( $webcal_freemius_init ) ) {
+			require_once $webcal_freemius_init;
 		}
 	}
 
@@ -145,6 +145,6 @@ if ( function_exists( 'webcal_fs' ) ) {
 
 	require_once WEBCALENDAR_WP_PATH . 'src/functions.php';
 	require_once WEBCALENDAR_WP_PATH . 'src/Plugin.php';
-	$plugin = new \WebCalendar\WP\Plugin(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- local variable, not overriding global $plugin
-	$plugin->run();
+	$webcal_plugin = new \WebCalendar\WP\Plugin();
+	$webcal_plugin->run();
 }

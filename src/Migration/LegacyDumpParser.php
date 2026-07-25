@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace WebCalendar\WP\Migration;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Parses a legacy WebCalendar SQL dump WITHOUT ever executing it.
  *

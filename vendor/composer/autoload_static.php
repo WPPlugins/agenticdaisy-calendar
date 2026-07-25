@@ -279,6 +279,7 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\Admin\\Settings' => __DIR__ . '/../..' . '/src/Admin/Settings.php',
         'WebCalendar\\WP\\Admin\\SharedCalendars' => __DIR__ . '/../..' . '/src/Admin/SharedCalendars.php',
         'WebCalendar\\WP\\Admin\\SiteHealth' => __DIR__ . '/../..' . '/src/Admin/SiteHealth.php',
+        'WebCalendar\\WP\\Admin\\UploadError' => __DIR__ . '/../..' . '/src/Admin/UploadError.php',
         'WebCalendar\\WP\\Bridge\\PdoFactory' => __DIR__ . '/../..' . '/src/Bridge/PdoFactory.php',
         'WebCalendar\\WP\\Bridge\\WpAuthService' => __DIR__ . '/../..' . '/src/Bridge/WpAuthService.php',
         'WebCalendar\\WP\\Bridge\\WpConfigRepository' => __DIR__ . '/../..' . '/src/Bridge/WpConfigRepository.php',

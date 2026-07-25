@@ -6,6 +6,9 @@ namespace WebCalendar\WP\CLI;
 defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\WP\Container;
+use WebCalendar\WP\Admin\LegacyMigrationTab;
+use WebCalendar\WP\Migration\LegacyDumpParser;
+use WebCalendar\WP\Migration\LegacyMigrationImporter;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
 use DateTimeImmutable;
 
@@ -200,6 +203,187 @@ final class WebCalCommand {
 		} catch ( \Exception $e ) {
 			\WP_CLI::error( $e->getMessage() );
 		}
+	}
+
+	/**
+	 * Migrate a WebCalendar 1.9 database export into this site.
+	 *
+	 * Reads a SQL dump of the legacy webcal_* tables straight from disk, so it
+	 * is NOT limited by upload_max_filesize / post_max_size — the way to import
+	 * a large legacy calendar that the admin wizard cannot accept.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <file>
+	 * : Path to the .sql export (WebCalendar 1.9 "Export for WordPress", or a
+	 *   plain mysqldump of the webcal_* tables).
+	 *
+	 * [--map=<json>]
+	 * : JSON object mapping legacy logins to WordPress logins, e.g.
+	 *   '{"jsmith":"john"}'. Unlisted legacy users auto-map to a WordPress
+	 *   account with the same login when one exists.
+	 *
+	 * [--create-missing]
+	 * : Create WordPress accounts for legacy users with no matching login
+	 *   (each gets a password-setup email). Otherwise their events are skipped.
+	 *
+	 * [--include=<list>]
+	 * : Comma-separated extras to import. Accepts: categories, reminders,
+	 *   layers, remote_cals, site_extras. Default: all.
+	 *
+	 * [--dry-run]
+	 * : Parse and report what would be imported, without writing anything.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp webcal migrate webcal-export.sql
+	 *     wp webcal migrate dump.sql --create-missing
+	 *     wp webcal migrate dump.sql --map='{"jsmith":"john"}' --include=categories,reminders
+	 *     wp webcal migrate dump.sql --dry-run
+	 *
+	 * @subcommand migrate
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
+	 *
+	 * @psalm-suppress RedundantCastGivenDocblockType -- defensive coercion PHPStan Level 9 needs.
+	 *
+	 * @param array<int, string> $args Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function migrate( array $args, array $assoc_args ): void {
+		$file = $args[0] ?? '';
+		$fs   = $this->filesystem();
+		if ( '' === $file || ! $fs->exists( $file ) ) {
+			\WP_CLI::error( sprintf( 'File not found: %s', $file ) );
+			return;
+		}
+
+		$explicit = array();
+		if ( isset( $assoc_args['map'] ) && '' !== $assoc_args['map'] ) {
+			$decoded = json_decode( (string) $assoc_args['map'], true );
+			if ( ! is_array( $decoded ) ) {
+				\WP_CLI::error( '--map must be a JSON object of legacy_login:wp_login pairs.' );
+				return;
+			}
+			foreach ( $decoded as $legacy => $wp_login ) {
+				if ( is_scalar( $wp_login ) ) {
+					$explicit[ (string) $legacy ] = (string) $wp_login;
+				}
+			}
+		}
+		$create_missing = isset( $assoc_args['create-missing'] );
+		$include        = isset( $assoc_args['include'] ) ? (string) $assoc_args['include'] : null;
+
+		try {
+			$dump = ( new LegacyDumpParser() )->parse_file( $file );
+		} catch ( \Exception $e ) {
+			\WP_CLI::error( 'Could not parse the SQL file: ' . $e->getMessage() );
+			return;
+		}
+
+		$legacy_logins = array();
+		foreach ( $dump->rows( 'webcal_user' ) as $row ) {
+			$legacy_logins[] = (string) ( $row['cal_login'] ?? '' );
+		}
+		$initial_map = self::migration_initial_map(
+			$legacy_logins,
+			$explicit,
+			$create_missing,
+			static fn( string $login ): bool => false !== username_exists( $login )
+		);
+
+		$events = $dump->count( 'webcal_entry' );
+		$mapped = count( array_filter( $initial_map, static fn( string $target ): bool => '' !== $target ) );
+
+		if ( isset( $assoc_args['dry-run'] ) ) {
+			\WP_CLI::log( sprintf( 'Dry run: %d events across %d legacy users; %d users would be imported.', $events, count( $legacy_logins ), $mapped ) );
+			return;
+		}
+
+		global $wpdb;
+		$pdo    = Container::get_instance()->get_pdo();
+		$prefix = $wpdb->prefix;
+
+		$tab = new LegacyMigrationTab( $pdo, $prefix );
+		list( $user_map, $created, $notes, $created_ids ) = $tab->resolve_user_map( $initial_map, $dump );
+		foreach ( $notes as $note ) {
+			\WP_CLI::log( $note );
+		}
+
+		$importer = new LegacyMigrationImporter( $pdo, $prefix );
+		try {
+			$report = $importer->import( $dump, wp_timezone(), $user_map, self::migration_include_options( $include ) );
+		} catch ( \Throwable $e ) {
+			// Import rolled back the calendar data; remove the WordPress accounts
+			// created for this run so a failure leaves nothing behind.
+			$tab->delete_created_users( $created_ids );
+			\WP_CLI::error( 'Migration failed; no data imported and any created accounts were removed: ' . $e->getMessage() );
+			return;
+		}
+
+		if ( $created > 0 ) {
+			\WP_CLI::log( sprintf( 'Created %d WordPress users (password-setup emails sent).', $created ) );
+		}
+		\WP_CLI::success(
+			sprintf(
+				'Imported %d events (%d duplicates skipped, %d skipped for unmapped users), %d categories.',
+				(int) $report['imported'],
+				(int) $report['duplicates'],
+				(int) $report['skipped'],
+				(int) $report['categories']
+			)
+		);
+	}
+
+	/**
+	 * Build the initial legacy→WordPress login map for a migration.
+	 *
+	 * For each legacy login: use an explicit mapping if given; else auto-map to
+	 * a WordPress account with the same login when one exists; else mark it
+	 * `__create__` when $create_missing is set; else leave it empty (skip).
+	 *
+	 * @param list<string>          $legacy_logins Legacy `cal_login` values.
+	 * @param array<string, string> $explicit      Explicit legacy→wp overrides.
+	 * @param bool                  $create_missing Create accounts for unmatched users.
+	 * @param callable(string):bool $login_exists  Whether a WordPress login exists.
+	 * @return array<string, string> legacy login → target (wp login, `__create__`, or '').
+	 */
+	public static function migration_initial_map( array $legacy_logins, array $explicit, bool $create_missing, callable $login_exists ): array {
+		$map = array();
+		foreach ( $legacy_logins as $login ) {
+			if ( '' === $login ) {
+				continue;
+			}
+			if ( isset( $explicit[ $login ] ) && '' !== $explicit[ $login ] ) {
+				$map[ $login ] = $explicit[ $login ];
+			} elseif ( $login_exists( $login ) ) {
+				$map[ $login ] = $login;
+			} elseif ( $create_missing ) {
+				$map[ $login ] = '__create__';
+			} else {
+				$map[ $login ] = '';
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Translate an `--include` CSV into the importer's option flags.
+	 *
+	 * @param string|null $csv Comma-separated tokens, or null for "all".
+	 * @return array{include_categories: bool, include_reminders: bool, include_layers: bool, include_remote_cals: bool, include_site_extras: bool}
+	 */
+	public static function migration_include_options( ?string $csv ): array {
+		$all      = array( 'categories', 'reminders', 'layers', 'remote_cals', 'site_extras' );
+		$selected = null === $csv ? $all : array_values( array_filter( array_map( 'trim', explode( ',', $csv ) ) ) );
+
+		return array(
+			'include_categories'  => in_array( 'categories', $selected, true ),
+			'include_reminders'   => in_array( 'reminders', $selected, true ),
+			'include_layers'      => in_array( 'layers', $selected, true ),
+			'include_remote_cals' => in_array( 'remote_cals', $selected, true ),
+			'include_site_extras' => in_array( 'site_extras', $selected, true ),
+		);
 	}
 
 	/**
