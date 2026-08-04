@@ -6,6 +6,8 @@ namespace WebCalendar\WP\CLI;
 defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\WP\Container;
+use WebCalendar\WP\Admin\CsvFormat;
+use WebCalendar\WP\Admin\CsvImporter;
 use WebCalendar\WP\Admin\LegacyMigrationTab;
 use WebCalendar\WP\Migration\LegacyDumpParser;
 use WebCalendar\WP\Migration\LegacyMigrationImporter;
@@ -137,20 +139,42 @@ final class WebCalCommand {
 	}
 
 	/**
-	 * Import events from an ICS file.
+	 * Import events from an ICS or CSV file.
 	 *
 	 * ## OPTIONS
 	 *
 	 * <file>
-	 * : Path to the .ics file to import.
+	 * : Path to the .ics or .csv file to import.
 	 *
 	 * [--user=<login>]
 	 * : WordPress user login to own imported events. Defaults to current user.
+	 *
+	 * [--format=<format>]
+	 * : Input format. Defaults to csv for a .csv file, ics otherwise.
+	 * ---
+	 * options:
+	 *   - ics
+	 *   - csv
+	 * ---
+	 *
+	 * [--map=<json>]
+	 * : Column mapping for a CSV whose headers are not recognised as Google or
+	 *   Outlook, as a JSON object of field name => zero-based column index,
+	 *   e.g. '{"title":0,"start_date":1}'. Required for such files; ignored for
+	 *   ICS. "title" and "start_date" must both be mapped.
+	 *
+	 * [--update-existing]
+	 * : Overwrite events whose UID is already present instead of skipping them.
+	 *   Off by default, so re-running an import is safe. ICS only — matching is
+	 *   by UID, which CSV rows do not carry.
 	 *
 	 * ## EXAMPLES
 	 *
 	 *     wp webcal import calendar.ics
 	 *     wp webcal import holidays.ics --user=admin
+	 *     wp webcal import google-export.csv
+	 *     wp webcal import rows.csv --map='{"title":0,"start_date":1}'
+	 *     wp webcal import calendar.ics --update-existing
 	 *
 	 * @subcommand import
 	 */
@@ -181,6 +205,23 @@ final class WebCalCommand {
 			return;
 		}
 
+		// CLI-1: before this branch existed, every file went to importIcal(),
+		// so a CSV parsed as iCal, matched nothing, and reported the cheerful
+		// "Imported 0 events, skipped 0 duplicates" — a silent no-op.
+		$format = strtolower( trim( $assoc_args['format'] ?? '' ) );
+		if ( $format === '' ) {
+			$format = strtolower( pathinfo( $file, PATHINFO_EXTENSION ) ) === 'csv' ? 'csv' : 'ics';
+		}
+		if ( ! in_array( $format, [ 'ics', 'csv' ], true ) ) {
+			\WP_CLI::error( sprintf( 'Unknown --format "%s". Expected ics or csv.', $format ) );
+			return;
+		}
+
+		if ( $format === 'csv' ) {
+			$this->import_csv( $content, $login, $assoc_args );
+			return;
+		}
+
 		$container      = Container::get_instance();
 		$import_service = $container->get_import_service();
 
@@ -191,7 +232,91 @@ final class WebCalCommand {
 				\WP_CLI::error( sprintf( 'User not found: %s', $login ) );
 				return;
 			}
-			$result = $import_service->importIcal( $content, $user );
+			// IMPORT-1: without this the CLI could never refresh an event that
+			// changed upstream — remote sync and the admin screen both had the
+			// option, the command line did not.
+			$update_existing = isset( $assoc_args['update-existing'] );
+
+			$result = $import_service->importIcal( $content, $user, $update_existing );
+			\WP_CLI::success(
+				sprintf(
+				// translators: 1: imported count, 2: updated count, 3: skipped count
+					__( 'Imported %1$d events, updated %2$d, skipped %3$d duplicates.', 'agenticdaisy-calendar' ),
+					$result->importedCount,
+					$result->updatedCount,
+					$result->skippedCount
+				)
+			);
+		} catch ( \Exception $e ) {
+			\WP_CLI::error( $e->getMessage() );
+		}
+	}
+
+	/**
+	 * CsvImporter factory — a seam so tests can substitute a double without
+	 * standing up the whole Container behind the real importer.
+	 *
+	 * Resolving CsvImporter here also loads src/Admin/CsvImporter.php, which is
+	 * where the CsvFormat enum is declared. CsvFormat is not autoloadable on its
+	 * own (two types in one file), so nothing may reference it before this runs.
+	 *
+	 * @return CsvImporter
+	 */
+	protected function csv_importer(): CsvImporter {
+		return new CsvImporter( Container::get_instance() );
+	}
+
+	/**
+	 * Import CSV content on behalf of import().
+	 *
+	 * @param string                $content    Raw CSV file content.
+	 * @param string                $login      Target user login.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	private function import_csv( string $content, string $login, array $assoc_args ): void {
+		$importer = $this->csv_importer();
+
+		$rows = $importer->parse_csv( $content );
+		if ( count( $rows ) < 2 ) {
+			\WP_CLI::error( 'CSV file is empty or has no data rows.' );
+			return;
+		}
+
+		$format = $importer->detect_format( $rows[0] );
+
+		$column_map = [];
+		if ( $format === CsvFormat::GENERIC ) {
+			$raw = $assoc_args['map'] ?? '';
+			if ( $raw === '' ) {
+				\WP_CLI::error(
+					'CSV headers were not recognised as Google or Outlook. '
+					. 'Supply a column mapping with --map, e.g. '
+					. '--map=\'{"title":0,"start_date":1}\'. '
+					. 'Headers found: ' . implode( ', ', $rows[0] )
+				);
+				return;
+			}
+
+			$decoded = json_decode( $raw, true );
+			if ( ! is_array( $decoded ) ) {
+				\WP_CLI::error( 'Could not parse --map as JSON. Expected an object of field => column index.' );
+				return;
+			}
+
+			foreach ( $decoded as $field => $index ) {
+				if ( is_string( $field ) && is_numeric( $index ) ) {
+					$column_map[ $field ] = (int) $index;
+				}
+			}
+
+			if ( ! isset( $column_map['title'], $column_map['start_date'] ) ) {
+				\WP_CLI::error( '--map must include at least "title" and "start_date".' );
+				return;
+			}
+		}
+
+		try {
+			$result = $importer->import( $content, $login, $format, $column_map );
 			\WP_CLI::success(
 				sprintf(
 				// translators: 1: imported count, 2: skipped count
@@ -200,6 +325,9 @@ final class WebCalCommand {
 					$result->skippedCount
 				)
 			);
+			foreach ( $result->warnings as $warning ) {
+				\WP_CLI::warning( sprintf( 'Line %d: %s', $warning['line'], $warning['message'] ) );
+			}
 		} catch ( \Exception $e ) {
 			\WP_CLI::error( $e->getMessage() );
 		}

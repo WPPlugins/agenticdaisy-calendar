@@ -1,0 +1,175 @@
+<?php
+declare(strict_types=1);
+
+namespace WebCalendar\WP\License;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Single source of truth for the paid-tier feature matrix.
+ *
+ * Every gated (or deliberately ungated) feature key is declared here with its
+ * minimum tier and the metadata external surfaces need. Consumers:
+ *
+ * - License::is_feature_available() — runtime gating (rank comparison).
+ * - bin/generate-feature-tiers.php  — generates docs/FEATURE_TIERS.md.
+ * - tests/Unit/FeatureGatingSyncTest.php — verifies the `enforced` and
+ *   `stripped` flags against reality (call-site scan, @fs_premium_only list).
+ *
+ * Field semantics:
+ * - min_tier: lowest tier that gets the feature. FREE marks a feature that is
+ *   deliberately available on every tier (checked at call sites, never gated).
+ * - enforced: at least one webcal_feature_available() call site exists.
+ *   Declared-but-unenforced keys gate nothing and must not be documented or
+ *   marketed as paid features.
+ * - stripped: the feature's code is physically removed from the free
+ *   WordPress.org build (whole files via @fs_premium_only or partial via
+ *   __premium_only markers). Which files, exactly, is asserted in
+ *   FeatureGatingSyncTest::STRIP_SPEC.
+ * - readme: the canonical feature bullet in readme.txt (without the leading
+ *   "* " and without the trailing tier annotation), or null if the feature
+ *   is not advertised in readme.txt. FeatureGatingSyncTest asserts the line
+ *   appears exactly once, carries the correct "*(Tier+)*" suffix, and that
+ *   no other tier annotations exist in readme.txt.
+ *
+ * History notes (moved from License::get_feature_mapping()):
+ * - 'multi_user_filter' was removed rather than wired. It was declared
+ *   Starter+ but had no call site, so multi-user calendar views worked on
+ *   every tier including the WordPress.org build. Re-add only together with
+ *   an enforcing call site.
+ */
+final class FeatureMap {
+
+	/**
+	 * Tier ladder, lowest first. Each paid tier includes everything below it.
+	 */
+	public const TIER_ORDER = [
+		License::FREE,
+		License::STARTER,
+		License::BUSINESS,
+		License::AGENCY,
+	];
+
+	/**
+	 * The feature matrix.
+	 */
+	private const FEATURES = [
+		// --- Starter+ (enforced, stripped from the free build) ---
+		'conflict_detection'    => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Conflict detection',
+			'desc'     => 'Warns about overlapping events when creating or rescheduling, based on participant availability.',
+			'readme'   => 'Conflict detection warns you about overlapping events',
+			'enforced' => true,
+			'stripped' => true,
+		],
+		'remote_calendars'      => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Remote calendar subscriptions',
+			'desc'     => 'Subscribe to external iCal feeds (e.g. a public Google Calendar URL) with automatic hourly one-way sync.',
+			'readme'   => 'Subscribe to remote iCal feeds with automatic hourly sync',
+			'enforced' => true,
+			'stripped' => true,
+		],
+		'image_sideload'        => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Image sideloading on iCal import',
+			'desc'     => 'Images referenced by imported iCal events are downloaded into the WordPress Media Library automatically.',
+			'readme'   => null,
+			'enforced' => true,
+			'stripped' => true,
+		],
+		'frontend_submission'   => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Front-end event submission',
+			'desc'     => 'Site visitors can submit events from the public site into an admin approval queue.',
+			'readme'   => 'Frontend event submissions with admin approval queue',
+			'enforced' => true,
+			'stripped' => true,
+		],
+		// --- Business+ ---
+		'category_merge'        => [
+			'min_tier' => License::BUSINESS,
+			'label'    => 'Category merge',
+			'desc'     => 'Merge duplicate categories and reassign all of their events in one step.',
+			'readme'   => 'Category merging for cleaning up duplicate categories',
+			'enforced' => true,
+			'stripped' => true,
+		],
+		// Planned two-way Google/Outlook sync — not yet implemented. Declared
+		// so call sites added later are gated correctly. Do not document or
+		// market as a paid feature until enforced.
+		'remote_calendars_sync' => [
+			'min_tier' => License::BUSINESS,
+			'label'    => 'Two-way Google/Outlook sync',
+			'desc'     => 'Two-way synchronization with Google and Outlook calendars.',
+			'readme'   => null,
+			'enforced' => false,
+			'stripped' => false,
+		],
+		// --- Agency ---
+		// Planned — no multisite code exists yet.
+		'multisite'             => [
+			'min_tier' => License::AGENCY,
+			'label'    => 'Multisite network calendars',
+			'desc'     => 'Shared calendars across a WordPress multisite network.',
+			'readme'   => null,
+			'enforced' => false,
+			'stripped' => false,
+		],
+		// --- Deliberately free on every tier ---
+		// Email notifications and reminders are free-tier features.
+		'email_notifications'   => [
+			'min_tier' => License::FREE,
+			'label'    => 'Email notifications & reminders',
+			'desc'     => 'Event email notifications and reminders via wp_mail().',
+			'readme'   => null,
+			'enforced' => true,
+			'stripped' => false,
+		],
+		// AI/MCP integration is a free, built-in differentiator for Agentic
+		// Daisy, available to all tiers including the WordPress.org edition.
+		'mcp'                   => [
+			'min_tier' => License::FREE,
+			'label'    => 'AI / MCP integration',
+			'desc'     => 'Built-in MCP server and WordPress Abilities API integration so AI assistants can manage the calendar.',
+			'readme'   => null,
+			'enforced' => true,
+			'stripped' => false,
+		],
+	];
+
+	/**
+	 * The full feature matrix.
+	 *
+	 * Consumed outside the Psalm project scope: bin/generate-feature-tiers.php
+	 * and tests/Unit/FeatureGatingSyncTest.php.
+	 *
+	 * @psalm-api
+	 * @return array<string, array{min_tier: string, label: string, desc: string, readme: ?string, enforced: bool, stripped: bool}>
+	 */
+	public static function all(): array {
+		return self::FEATURES;
+	}
+
+	/**
+	 * Minimum tier for a feature, or null if the key is not declared.
+	 *
+	 * @param string $feature Feature identifier.
+	 * @return string|null
+	 */
+	public static function min_tier( string $feature ): ?string {
+		return self::FEATURES[ $feature ]['min_tier'] ?? null;
+	}
+
+	/**
+	 * Rank of a tier in the ladder. Unknown tier strings rank as free.
+	 *
+	 * @param string $tier Tier identifier.
+	 * @return int
+	 */
+	public static function tier_rank( string $tier ): int {
+		$rank = array_search( $tier, self::TIER_ORDER, true );
+		return false === $rank ? 0 : $rank;
+	}
+}

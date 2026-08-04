@@ -52,7 +52,7 @@ class License {
 	}
 
 	public function set_tier( string $tier ): void {
-		if ( in_array( $tier, [ self::FREE, self::STARTER, self::BUSINESS, self::AGENCY ], true ) ) {
+		if ( in_array( $tier, FeatureMap::TIER_ORDER, true ) ) {
 			update_option( self::TIER_OPTION, $tier );
 		}
 	}
@@ -64,15 +64,15 @@ class License {
 	 * @return bool
 	 */
 	public function is_feature_available( string $feature ): bool {
-		$current_tier = $this->get_tier();
-		$mapping      = $this->get_feature_mapping();
+		$min_tier = FeatureMap::min_tier( $feature );
 
-		if ( ! isset( $mapping[ $feature ] ) ) {
-			return true; // Default to true for non-gated features
+		if ( null === $min_tier ) {
+			// Undeclared keys are not gated. FeatureGatingSyncTest forbids
+			// unknown keys at call sites, so this cannot hide a typo.
+			return true;
 		}
 
-		$required_tiers = $mapping[ $feature ];
-		return in_array( $current_tier, $required_tiers, true );
+		return FeatureMap::tier_rank( $this->get_tier() ) >= FeatureMap::tier_rank( $min_tier );
 	}
 
 	/**
@@ -160,33 +160,5 @@ class License {
 	private function get_tier_from_options(): string {
 		$value = get_option( self::TIER_OPTION, self::FREE );
 		return is_scalar( $value ) ? (string) $value : self::FREE;
-	}
-
-	/**
-	 * Get feature to tier mapping.
-	 *
-	 * @return array<string, array<string>>
-	 */
-	private function get_feature_mapping(): array {
-		return [
-			// Starter+
-			'conflict_detection'    => [ self::STARTER, self::BUSINESS, self::AGENCY ],
-			'remote_calendars'      => [ self::STARTER, self::BUSINESS, self::AGENCY ],
-			'image_sideload'        => [ self::STARTER, self::BUSINESS, self::AGENCY ],
-			'multi_user_filter'     => [ self::STARTER, self::BUSINESS, self::AGENCY ],
-			'frontend_submission'   => [ self::STARTER, self::BUSINESS, self::AGENCY ],
-			// Business+
-			'category_merge'        => [ self::BUSINESS, self::AGENCY ],
-			// Planned (Business+) — two-way Google/Outlook sync, not yet implemented.
-			// Listed here so call sites added later are gated correctly.
-			'remote_calendars_sync' => [ self::BUSINESS, self::AGENCY ],
-			// Agency only
-			'multisite'             => [ self::AGENCY ],
-			// Note: 'email_notifications' is intentionally not gated — email
-			// notifications and reminders are free-tier features.
-			// Note: 'mcp' (AI/MCP integration) is intentionally not gated — it is
-			// a free, built-in differentiator for Agentic Daisy, available to all
-			// tiers including the WordPress.org free edition.
-		];
 	}
 }

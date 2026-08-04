@@ -113,7 +113,6 @@ class Settings {
                 'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
                 'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
                 'email_notifications' => webcal_feature_available( 'email_notifications' ),
-                'multi_user_filter'   => webcal_feature_available( 'multi_user_filter' ),
                 'category_merge'      => webcal_feature_available( 'category_merge' ),
                 'frontend_submission' => webcal_feature_available( 'frontend_submission' ),
                 'mcp'                 => webcal_feature_available( 'mcp' ),

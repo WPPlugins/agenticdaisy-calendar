@@ -122,7 +122,7 @@ final class McpEndpoint {
 	 */
 	private function check_auth( ?int $json_rpc_id = null ): ?\WP_REST_Response {
 		// AI/MCP integration is a free, built-in feature on all tiers — no
-		// license gate here (see License::get_feature_mapping notes).
+		// license gate here (see FeatureMap notes).
 
 		// Manually authenticate via Application Passwords if not already logged in.
 		// We bypass the permission_callback (using __return_true) to avoid HTTP 401,

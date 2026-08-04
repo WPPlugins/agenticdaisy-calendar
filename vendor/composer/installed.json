@@ -54,12 +54,12 @@
         },
         {
             "name": "craigk5n/webcalendar-core",
-            "version": "v4.3.8",
-            "version_normalized": "4.3.8.0",
+            "version": "v4.3.10",
+            "version_normalized": "4.3.10.0",
             "dist": {
                 "type": "path",
                 "url": "/var/www/html/webcalendar-core",
-                "reference": "8729f3c6f78124ce39bf4a503e791e76a859e76c"
+                "reference": "45b39d2e9d5b059b34d738b14a9709b4c1a01387"
             },
             "require": {
                 "craigk5n/php-icalendar-core": "^1.2.0",

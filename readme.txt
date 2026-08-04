@@ -4,15 +4,15 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-A modern calendar plugin with recurring events, iCal import/export, remote calendar sync, Gutenberg blocks, and access control.
+A modern calendar plugin with recurring events, iCal import/export, holiday imports, Gutenberg blocks, and access control.
 
 == Description ==
 
-WebCalendar gives your WordPress site a clean, responsive calendar with the features you actually need — recurring events, iCal import, remote sync, email reminders, and fine-grained permissions — without the complexity.
+WebCalendar gives your WordPress site a clean, responsive calendar with the features you actually need — recurring events, iCal import, holiday imports, email reminders, and fine-grained permissions — without the complexity.
 
 **Calendar Views & Display**
 
@@ -41,10 +41,9 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 * Invite WordPress users to events with email notifications
 * Event reminders via WP-Cron
 * 36 granular capabilities mapped to WordPress roles — control who can view, create, edit, and manage events
+* Multi-user calendar filtering and shared calendar views
 * Frontend event submissions with admin approval queue *(Starter+)*
-* Multi-user calendar filtering and shared views *(Starter+)*
 * Category merging for cleaning up duplicate categories *(Business+)*
-* Network-wide calendar sharing for multisite *(Agency)*
 
 **SEO & Sharing**
 
@@ -60,9 +59,9 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 
 **For Developers**
 
-* Full REST API for events, categories, holidays, and remote calendars
+* Full REST API for events, categories, holidays, layers, and shared calendars
 * Built on Clean Architecture with `webcalendar-core` business logic library
-* PSR-4 autoloading, PHPStan Level 9, 1100+ automated tests
+* PSR-4 autoloading, PHPStan Level 9, 1400+ automated tests
 * All calendar data in dedicated `webcal_*` tables — no Custom Post Types
 
 **Technical Note: Database Architecture**
@@ -116,6 +115,10 @@ Yes. Use the `[webcalendar]` shortcode inside any page builder. The calendar ren
 = Does the calendar work with my theme? =
 
 The calendar uses standard WordPress styles and adapts to your theme's container width. It is designed to be responsive and works on desktop, tablet, and mobile.
+
+= Is my Google Maps API key safe to use? =
+
+The key appears in your site's public HTML — that is how the Google Maps Embed API works, and Google designs these keys to be publicly visible. What protects it is restrictions, not secrecy: in the [Google Cloud Console](https://console.cloud.google.com/apis/credentials), add a **website restriction** (HTTP referrers) so the key only works on your domain, and an **API restriction** limiting it to the Maps Embed API. With both set, the key is useless to anyone who copies it. Without them, other sites can use your key and their traffic bills against your Google account. The default OpenStreetMap provider needs no key at all.
 
 = Do the AI features need a specific WordPress version? =
 
@@ -226,6 +229,15 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.1.6 =
+* Security: AI/MCP tool calls now run through the WordPress Abilities API, so security and agent-governance plugins can see, audit, and block them. Previously such plugins saw only an opaque API request and could not enforce policies like "deny deletes". Tool calls also gain the ability's own input and output validation. (WordPress 6.9+ — older versions keep the previous behavior.)
+* New: "wp webcal import --update-existing" — re-importing an iCal file from the command line can now update events that already exist (matched by UID) instead of skipping them, matching what the admin Import screen and remote calendar sync already do. Off by default; the summary reports imported, updated, and skipped counts separately.
+* Fix: "wp webcal import" now actually imports CSV files. It previously parsed every file as iCal, so a CSV reported "Imported 0 events" without importing anything. CSV files from Google Calendar and Outlook are detected automatically; other layouts can supply a column map. The admin Import screen was never affected.
+* Fix: "wp webcal export" no longer fails on calendars with roughly 65,000 or more events ("Prepared statement contains too many placeholders").
+* Fix: Event titles and descriptions containing emoji could fail to save with an "Incorrect string value" database error on sites whose wp-config.php sets DB_CHARSET to utf8 (the WordPress sample-config default). The plugin's database connection now upgrades to utf8mb4 exactly as WordPress core does.
+* Improved: A new FAQ explains how to restrict your Google Maps API key in Google Cloud Console so a copied key cannot bill against your account.
+* Bumped craigk5n/webcalendar-core to ^4.3.10 (large-export fix and duplicate-id hardening for the batch loaders).
+
 = 1.1.5 =
 * New: Import a large WebCalendar 1.9 export without changing PHP limits — place the .sql file in wp-content/uploads and use the new "Import a file already on the server" option on the migration screen. A "wp webcal migrate <file.sql>" WP-CLI command does the same from the command line.
 * Improved: When a file is too large to upload, the import pages now show the current size limits and how to raise them (or how to work around them), instead of a bare server error.
@@ -319,6 +331,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.1.6 =
+AI/MCP tool calls now run through the WordPress Abilities API so security plugins can audit and block them. Also fixes WP-CLI CSV import (silent no-op) and export of very large calendars, and adds an --update-existing import flag.
 
 = 1.1.5 =
 Adds a way to import large WebCalendar 1.9 exports without changing PHP upload limits (a server-file option and a WP-CLI command), clearer upload-size errors, and a small AI tool-count fix.

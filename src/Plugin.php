@@ -377,7 +377,6 @@ class Plugin {
                 'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
                 'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
                 'email_notifications' => webcal_feature_available( 'email_notifications' ),
-                'multi_user_filter'   => webcal_feature_available( 'multi_user_filter' ),
                 'category_merge'      => webcal_feature_available( 'category_merge' ),
                 'frontend_submission' => webcal_feature_available( 'frontend_submission' ),
                 'mcp'                 => webcal_feature_available( 'mcp' ),
@@ -414,6 +413,7 @@ class Plugin {
         // webcalApiSettings + apiFetch middleware.
         $submit_asset = WEBCALENDAR_WP_PATH . 'build/premium-submit-event.asset.php';
         if ( file_exists( $submit_asset ) && file_exists( WEBCALENDAR_WP_PATH . 'build/premium-submit-event.js' ) ) {
+            /** @psalm-suppress MissingFile -- build artifact resolved at runtime; guarded by file_exists(). */
             $submit = (require $submit_asset);
             wp_register_script(
                 'webcal-premium-submit-event',

@@ -224,9 +224,22 @@ final class McpServer {
 		}
 
 		try {
-			$execute = $tool_def['execute_callback'];
-			/** @var array<string, mixed> $tool_result */
-			$tool_result = $execute( $arguments );
+			$tool_result = $this->execute_tool( $tool_name, $tool_def, $arguments );
+
+			if ( is_wp_error( $tool_result ) ) {
+				return $this->result(
+					$id,
+					[
+						'content' => [
+							[
+								'type' => 'text',
+								'text' => $tool_result->get_error_message(),
+							],
+						],
+						'isError' => true,
+					]
+				);
+			}
 
 			if ( isset( $tool_result['error'] ) ) {
 				return $this->result(
@@ -268,6 +281,74 @@ final class McpServer {
 				]
 			);
 		}
+	}
+
+	/**
+	 * Map of MCP tool name to the ability that implements it.
+	 *
+	 * Every tool has an ability; the two lists are kept in step by
+	 * `McpServerTest::test_every_tool_maps_to_a_registered_ability_name()`.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function tool_ability_map(): array {
+		return [
+			'webcalendar_list_events'       => 'webcalendar/list-events',
+			'webcalendar_get_event'         => 'webcalendar/get-event',
+			'webcalendar_list_users'        => 'webcalendar/list-users',
+			'webcalendar_create_event'      => 'webcalendar/create-event',
+			'webcalendar_update_event'      => 'webcalendar/update-event',
+			'webcalendar_delete_event'      => 'webcalendar/delete-event',
+			'webcalendar_list_categories'   => 'webcalendar/list-categories',
+			'webcalendar_get_calendar_info' => 'webcalendar/get-calendar-info',
+		];
+	}
+
+	/**
+	 * Execute a tool, preferring the Abilities API.
+	 *
+	 * Tool calls run through `WP_Ability::execute()` rather than calling the
+	 * `Abilities` method directly. This matters for more than tidiness: filters
+	 * on `wp_register_ability_args` wrap an ability's execute callback, and
+	 * plugins that govern agent behaviour — Agent Firewall's policy engine, for
+	 * one — rely on that wrapper being in the call path. Invoking
+	 * `$this->abilities->execute_delete_event()` reaches identical code with
+	 * the wrapper stripped off, so the guard never runs. Going through the
+	 * ability also applies its own input validation and permission check.
+	 *
+	 * Falls back to the direct callback when no ability answers: WordPress
+	 * before 6.9 has no Abilities API at all (this plugin supports 6.6+), and
+	 * registration can be filtered away. Losing governance beats breaking every
+	 * calendar tool on those installs.
+	 *
+	 * @param string               $tool_name The resolved (snake_case) tool name.
+	 * @param array<string, mixed> $tool_def  The tool definition.
+	 * @param array<string, mixed> $arguments Tool arguments.
+	 * @return array<string, mixed>|\WP_Error
+	 */
+	private function execute_tool( string $tool_name, array $tool_def, array $arguments ) {
+		$ability_name = self::tool_ability_map()[ $tool_name ] ?? null;
+
+		if ( null !== $ability_name && function_exists( 'wp_get_ability' ) ) {
+			$ability = wp_get_ability( $ability_name );
+			if ( null !== $ability ) {
+				/** @var array<string, mixed>|\WP_Error $result */
+				$result = $ability->execute( $arguments );
+				return $result;
+			}
+		}
+
+		$execute = $tool_def['execute_callback'];
+		if ( ! is_callable( $execute ) ) {
+			return new \WP_Error(
+				'webcal_mcp_missing_executor',
+				__( 'This tool has no executor configured.', 'agenticdaisy-calendar' )
+			);
+		}
+
+		/** @var array<string, mixed> $result */
+		$result = $execute( $arguments );
+		return $result;
 	}
 
 	/**

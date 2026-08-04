@@ -30,7 +30,7 @@ class PdoFactory {
 	 */
 	public static function create(): PDO {
 		$parts = self::parse_db_host( DB_HOST );
-		$dsn   = self::build_dsn( $parts, DB_NAME, defined( 'DB_CHARSET' ) ? DB_CHARSET : 'utf8mb4' );
+		$dsn   = self::build_dsn( $parts, DB_NAME, self::resolve_charset( defined( 'DB_CHARSET' ) ? DB_CHARSET : '' ) );
 
 		$options = [
 			PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -46,6 +46,28 @@ class PdoFactory {
 		}
 
 		return new PDO( $dsn, DB_USER, DB_PASSWORD, $options );
+	}
+
+	/**
+	 * Resolve the connection charset from the configured DB_CHARSET.
+	 *
+	 * Mirrors wpdb::determine_charset(): WordPress silently upgrades 'utf8'
+	 * to 'utf8mb4' when the server supports it, so the webcal_* tables
+	 * (created via $wpdb->charset) are utf8mb4 even on the stock
+	 * wp-config-sample.php value of 'utf8'. Without the same upgrade here,
+	 * the PDO connection talks 3-byte utf8 and any 4-byte character (emoji)
+	 * fails with SQLSTATE 1366 on strict-mode servers. The plugin's MySQL
+	 * 5.7+/MariaDB 10.3+ floor always supports utf8mb4, so no capability
+	 * probe is needed.
+	 *
+	 * @param string $configured DB_CHARSET value ('' when undefined).
+	 * @return string
+	 */
+	public static function resolve_charset( string $configured ): string {
+		if ( '' === $configured || 'utf8' === $configured || 'utf8mb3' === $configured ) {
+			return 'utf8mb4';
+		}
+		return $configured;
 	}
 
 	/**
