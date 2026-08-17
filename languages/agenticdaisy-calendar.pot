@@ -1,0 +1,3205 @@
+# Copyright (C) 2026 Agentic Daisy
+# This file is distributed under the GPL-2.0-or-later.
+msgid ""
+msgstr ""
+"Project-Id-Version: WebCalendar 1.2.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/agenticdaisy-calendar\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-08-13T22:35:28+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: agenticdaisy-calendar\n"
+
+#. Plugin Name of the plugin
+msgid "WebCalendar"
+msgstr ""
+
+#. Description of the plugin
+msgid "A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine."
+msgstr ""
+
+#. Author of the plugin
+msgid "Agentic Daisy"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "https://agenticdaisy.com"
+msgstr ""
+
+msgid "Calendar event management abilities provided by the WebCalendar plugin."
+msgstr ""
+
+msgid "List Events"
+msgstr ""
+
+msgid "Retrieve calendar events within a date range, optionally filtered by user or category."
+msgstr ""
+
+msgid "Start date in ISO 8601 format (e.g. 2026-03-01)."
+msgstr ""
+
+msgid "End date in ISO 8601 format (e.g. 2026-03-31)."
+msgstr ""
+
+msgid "Filter by WordPress user login. Omit for all users."
+msgstr ""
+
+msgid "Filter by category ID."
+msgstr ""
+
+msgid "Maximum number of events to return (default 50, max 200)."
+msgstr ""
+
+msgid "Total number of events found."
+msgstr ""
+
+msgid "Failed to list events: "
+msgstr ""
+
+msgid "Get Event"
+msgstr ""
+
+msgid "Retrieve full details of a single calendar event by its ID."
+msgstr ""
+
+msgid "The event ID."
+msgstr ""
+
+msgid "Event not found."
+msgstr ""
+
+msgid "Failed to get event: "
+msgstr ""
+
+msgid "Create Event"
+msgstr ""
+
+msgid "Create a new calendar event with title, date/time, location, and optional recurrence."
+msgstr ""
+
+msgid "Event title."
+msgstr ""
+
+msgid "Start date/time in ISO 8601 format (e.g. 2026-03-15T14:00:00). Times without a timezone offset are interpreted as the site's configured timezone. A date-only value (e.g. 2026-03-15) creates an all-day event."
+msgstr ""
+
+msgid "Duration in minutes (default 60)."
+msgstr ""
+
+msgid "Whether this is an all-day event."
+msgstr ""
+
+msgid "Event description (plain text or HTML)."
+msgstr ""
+
+msgid "Event location."
+msgstr ""
+
+msgid "Access level: P (Public), C (Confidential), or R (Private). Default: P."
+msgstr ""
+
+msgid "RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=MO,WE,FR)."
+msgstr ""
+
+msgid "Category ID to assign."
+msgstr ""
+
+msgid "WordPress user logins to add as participants."
+msgstr ""
+
+msgid "Created event ID."
+msgstr ""
+
+msgid "Event created successfully."
+msgstr ""
+
+msgid "Failed to create event: "
+msgstr ""
+
+msgid "Update Event"
+msgstr ""
+
+msgid "Update an existing calendar event. Only provided fields are changed."
+msgstr ""
+
+msgid "The event ID to update."
+msgstr ""
+
+msgid "New event title."
+msgstr ""
+
+msgid "New start date/time in ISO 8601 format (e.g. 2026-03-15T14:00:00). Times without a timezone offset are interpreted as the site's configured timezone. A date-only value (e.g. 2026-03-15) creates an all-day event."
+msgstr ""
+
+msgid "New duration in minutes."
+msgstr ""
+
+msgid "New event description."
+msgstr ""
+
+msgid "New event location."
+msgstr ""
+
+msgid "Access level: P, C, or R."
+msgstr ""
+
+msgid "Category ID to assign (0 to remove)."
+msgstr ""
+
+msgid "WordPress user logins to set as participants (replaces existing)."
+msgstr ""
+
+msgid "You do not have permission to edit this event."
+msgstr ""
+
+msgid "Event updated successfully."
+msgstr ""
+
+msgid "Failed to update event: "
+msgstr ""
+
+msgid "Delete Event"
+msgstr ""
+
+msgid "Permanently delete a calendar event by ID."
+msgstr ""
+
+msgid "The event ID to delete."
+msgstr ""
+
+msgid "You do not have permission to delete this event."
+msgstr ""
+
+msgid "Event deleted successfully."
+msgstr ""
+
+msgid "Failed to delete event: "
+msgstr ""
+
+msgid "List Users"
+msgstr ""
+
+msgid "List calendar users and shared/remote calendars (login, display name, and type) so events can be filtered by user and participants can be specified by login."
+msgstr ""
+
+msgid "Optional search term to filter by login, display name, or email."
+msgstr ""
+
+msgid "Failed to list users: "
+msgstr ""
+
+msgid "List Categories"
+msgstr ""
+
+msgid "Retrieve all event categories with their names and colors."
+msgstr ""
+
+msgid "Failed to list categories: "
+msgstr ""
+
+msgid "Get Calendar Info"
+msgstr ""
+
+msgid "Get general calendar information including total events, categories, and configuration."
+msgstr ""
+
+msgid "Failed to get calendar info: "
+msgstr ""
+
+msgid "AI"
+msgstr ""
+
+msgid "AI Integration"
+msgstr ""
+
+msgid "Copied!"
+msgstr ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "Running..."
+msgstr ""
+
+msgid "Error: "
+msgstr ""
+
+msgid "Run webcalendar_get_calendar_info"
+msgstr ""
+
+msgid "What is MCP?"
+msgstr ""
+
+msgid "The Model Context Protocol (MCP) is an open standard that lets AI assistants like Claude, ChatGPT, and others interact with your applications. When MCP is enabled, AI assistants can read, create, update, and delete calendar events on your behalf."
+msgstr ""
+
+msgid "WebCalendar includes a built-in MCP server that exposes calendar tools over the Streamable HTTP transport. AI clients connect directly to your site — no additional plugins required."
+msgstr ""
+
+msgid "Get Connected in 3 Steps"
+msgstr ""
+
+msgid "Step 1:"
+msgstr ""
+
+msgid "MCP is enabled"
+msgstr ""
+
+msgid "Enable MCP in Settings"
+msgstr ""
+
+msgid "Step 2:"
+msgstr ""
+
+msgid "Application Password created"
+msgstr ""
+
+msgid "Create an Application Password"
+msgstr ""
+
+msgid "Step 3:"
+msgstr ""
+
+msgid "Add the mcp.json config to your AI client (see Configuration below)"
+msgstr ""
+
+msgid "What Can You Do With It?"
+msgstr ""
+
+msgid "Once connected, try typing prompts like these into your AI assistant:"
+msgstr ""
+
+msgid "Compatible AI Clients"
+msgstr ""
+
+msgid "Any MCP-compatible client can connect to your calendar. Popular options include:"
+msgstr ""
+
+msgid "Client"
+msgstr ""
+
+msgid "Type"
+msgstr ""
+
+msgid "Config File"
+msgstr ""
+
+msgid "Status"
+msgstr ""
+
+msgid "MCP Server"
+msgstr ""
+
+msgid "Active"
+msgstr ""
+
+msgid "Disabled"
+msgstr ""
+
+msgid "Change in Settings"
+msgstr ""
+
+msgid "MCP Endpoint"
+msgstr ""
+
+msgid "Enable MCP to activate the endpoint."
+msgstr ""
+
+msgid "Tool Access"
+msgstr ""
+
+msgid "Read-only"
+msgstr ""
+
+msgid "assistants can view but not create, edit, or delete events"
+msgstr ""
+
+msgid "Full (read &amp; write)"
+msgstr ""
+
+msgid "WordPress Abilities API"
+msgstr ""
+
+msgid "tools also registered as WordPress abilities"
+msgstr ""
+
+msgid "Not available (WP 6.9+)"
+msgstr ""
+
+msgid "not required — the MCP server works without it"
+msgstr ""
+
+msgid "Available Tools"
+msgstr ""
+
+msgid "These tools are exposed via the built-in MCP server when enabled."
+msgstr ""
+
+msgid "Read-only mode is on."
+msgstr ""
+
+#. translators: %s: URL to the settings page.
+#, php-format
+msgid "The create, update, and delete tools are disabled and hidden from assistants. %s"
+msgstr ""
+
+msgid "Tool"
+msgstr ""
+
+msgid "Description"
+msgstr ""
+
+msgid "Required Inputs"
+msgstr ""
+
+msgid "Permission"
+msgstr ""
+
+msgid "Write — disabled"
+msgstr ""
+
+msgid "Write"
+msgstr ""
+
+msgid "Read"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Configuration"
+msgstr ""
+
+msgid "To connect an AI assistant to your calendar, add the following to your MCP client configuration (e.g. Claude Desktop's mcp.json):"
+msgstr ""
+
+msgid "Authentication:"
+msgstr ""
+
+#. translators: %s: URL path to WP Application Passwords
+#, php-format
+msgid "Replace YOUR_BASE64_ENCODED_CREDENTIALS with your Base64-encoded \"username:application_password\" string. Create an Application Password at %s, then encode it:"
+msgstr ""
+
+msgid "Users &rarr; Profile &rarr; Application Passwords"
+msgstr ""
+
+msgid "Prefer Basic auth?"
+msgstr ""
+
+msgid "Some clients use Basic auth instead of a Bearer token. The credential value is identical — only the scheme word differs:"
+msgstr ""
+
+msgid "The MCP server is built into WebCalendar — no additional plugins are required."
+msgstr ""
+
+msgid "HTTP detected:"
+msgstr ""
+
+msgid "WordPress disables Application Passwords on non-HTTPS sites. For local development, add this to your theme's functions.php or a mu-plugin:"
+msgstr ""
+
+msgid "Try It"
+msgstr ""
+
+msgid "Click the button below to test the webcalendar_get_calendar_info tool. This calls the same code that AI assistants use."
+msgstr ""
+
+msgid "curl Example"
+msgstr ""
+
+msgid "Test the MCP server directly from your terminal:"
+msgstr ""
+
+msgid "Replace YOUR_BASE64_CREDENTIALS with your Base64-encoded \"username:application_password\" string."
+msgstr ""
+
+msgid "Permission denied."
+msgstr ""
+
+msgid "MCP tools are working correctly."
+msgstr ""
+
+msgid "Test failed: "
+msgstr ""
+
+msgid "List calendar users and shared/remote calendars (login, name, type) for use in the user filter and participant fields."
+msgstr ""
+
+msgid "What's on my calendar next week?"
+msgstr ""
+
+msgid "Uses: webcalendar_list_events"
+msgstr ""
+
+msgid "Schedule a team standup every weekday at 9am starting Monday"
+msgstr ""
+
+msgid "Uses: webcalendar_create_event with recurrence"
+msgstr ""
+
+msgid "Show me the details for event #42"
+msgstr ""
+
+msgid "Uses: webcalendar_get_event"
+msgstr ""
+
+msgid "Move Friday's design review to Monday at 2pm"
+msgstr ""
+
+msgid "Uses: webcalendar_list_events + webcalendar_update_event"
+msgstr ""
+
+msgid "What categories do we have?"
+msgstr ""
+
+msgid "Uses: webcalendar_list_categories"
+msgstr ""
+
+msgid "Give me a summary of our calendar setup"
+msgstr ""
+
+msgid "Uses: webcalendar_get_calendar_info"
+msgstr ""
+
+msgid "Desktop app"
+msgstr ""
+
+msgid "CLI / Terminal"
+msgstr ""
+
+msgid "Code editor"
+msgstr ""
+
+msgid "Any MCP client"
+msgstr ""
+
+msgid "Various"
+msgstr ""
+
+msgid "CSV file is empty or has no data rows."
+msgstr ""
+
+msgid "CSV must have at least Title and Start Date columns."
+msgstr ""
+
+#. translators: %d is the max events limit.
+#, php-format
+msgid "Import limit reached (%d events). Remaining rows skipped."
+msgstr ""
+
+#. translators: 1: row number, 2: error message.
+#, php-format
+msgid "Row %1$d: %2$s"
+msgstr ""
+
+msgid "Skipped: empty title."
+msgstr ""
+
+#. translators: %s is the date string that could not be parsed.
+#, php-format
+msgid "Skipped: could not parse start date \"%s\"."
+msgstr ""
+
+#. translators: 1: category name, 2: error message.
+#, php-format
+msgid "Could not assign category \"%1$s\": %2$s"
+msgstr ""
+
+msgid "Global Holidays"
+msgstr ""
+
+msgid "Holidays"
+msgstr ""
+
+msgid "Import Events"
+msgstr ""
+
+msgid "Import"
+msgstr ""
+
+msgid "You do not have sufficient permissions to access this page."
+msgstr ""
+
+msgid "iCal"
+msgstr ""
+
+msgid "CSV"
+msgstr ""
+
+msgid "WebCalendar 1.9"
+msgstr ""
+
+msgid "The Events Calendar"
+msgstr ""
+
+msgid "Import To"
+msgstr ""
+
+msgid "iCal File (.ics)"
+msgstr ""
+
+msgid "Accepts .ics / .ical / .ifb files from Google Calendar, Apple Calendar, Outlook, Thunderbird, and any RFC 5545-compliant source."
+msgstr ""
+
+msgid "Supported iCal fields"
+msgstr ""
+
+msgid "iCal Property"
+msgstr ""
+
+msgid "Maps To"
+msgstr ""
+
+msgid "Event title"
+msgstr ""
+
+msgid "Start and end date/time (all-day events supported)"
+msgstr ""
+
+msgid "Event description"
+msgstr ""
+
+msgid "Location"
+msgstr ""
+
+msgid "Recurrence rule (daily, weekly, monthly, yearly)"
+msgstr ""
+
+msgid "Access level (PUBLIC, PRIVATE, CONFIDENTIAL)"
+msgstr ""
+
+msgid "Category (matched by name; created if not found)"
+msgstr ""
+
+msgid "Participants"
+msgstr ""
+
+msgid "Unique identifier — prevents duplicate imports"
+msgstr ""
+
+msgid "Existing Events"
+msgstr ""
+
+msgid "Update events that have already been imported"
+msgstr ""
+
+msgid "Events are matched by their UID. Leave this unchecked to skip anything already imported (the default). Check it to overwrite those events with the values in this file — useful when re-importing a corrected file. Any edits made to those events here will be replaced."
+msgstr ""
+
+msgid "Importing events — this may take a moment for large files..."
+msgstr ""
+
+msgid "CSV File (.csv)"
+msgstr ""
+
+msgid "Supports Google Calendar, Outlook, and generic CSV formats. The format is auto-detected from column headers."
+msgstr ""
+
+msgid "Supported CSV columns"
+msgstr ""
+
+msgid "Column / Field"
+msgstr ""
+
+msgid "Notes"
+msgstr ""
+
+msgid "Title"
+msgstr ""
+
+msgid "Event title / subject (required)"
+msgstr ""
+
+msgid "Start Date"
+msgstr ""
+
+msgid "Start date in any recognisable format, e.g. 2025-06-15 or 06/15/2025 (required)"
+msgstr ""
+
+msgid "Start Time"
+msgstr ""
+
+msgid "e.g. 09:00 or 9:00 AM"
+msgstr ""
+
+msgid "End Date"
+msgstr ""
+
+msgid "Defaults to Start Date if omitted"
+msgstr ""
+
+msgid "End Time"
+msgstr ""
+
+msgid "e.g. 10:30 or 10:30 AM"
+msgstr ""
+
+msgid "All Day"
+msgstr ""
+
+msgid "TRUE / FALSE, Yes / No, or 1 / 0"
+msgstr ""
+
+msgid "Event description or notes"
+msgstr ""
+
+msgid "Address or venue name"
+msgstr ""
+
+msgid "Category"
+msgstr ""
+
+msgid "Category name (matched by name; created if not found)"
+msgstr ""
+
+msgid "Private / Sensitivity"
+msgstr ""
+
+msgid "Private, Confidential, or Public"
+msgstr ""
+
+msgid "Google Calendar and Outlook CSV files are detected automatically. For other CSV files, you will be prompted to map columns to fields."
+msgstr ""
+
+msgid "Upload CSV"
+msgstr ""
+
+msgid "Please select a CSV file to upload."
+msgstr ""
+
+#. translators: %s is the error message.
+#, php-format
+msgid "Error during CSV import: %s"
+msgstr ""
+
+msgid "Unknown CSV format detected. Please map your columns to the correct fields below."
+msgstr ""
+
+msgid "Column Mapping"
+msgstr ""
+
+msgid "— Skip —"
+msgstr ""
+
+msgid "Data Preview"
+msgstr ""
+
+msgid "Import CSV Events"
+msgstr ""
+
+msgid "CSV data has expired. Please upload the file again."
+msgstr ""
+
+msgid "Title and Start Date columns are required."
+msgstr ""
+
+#. translators: %d is the number of events imported.
+#, php-format
+msgid "Import completed successfully. %d event(s) imported."
+msgstr ""
+
+#. translators: %d is the number of existing events updated.
+#, php-format
+msgid "%d existing event(s) updated."
+msgstr ""
+
+#. translators: %d is the number of events skipped.
+#, php-format
+msgid "%d event(s) skipped."
+msgstr ""
+
+msgid "Skipped events were already imported (matched by UID). To overwrite them with the contents of this file, import again with \"Update events that have already been imported\" checked."
+msgstr ""
+
+#. translators: %d is the number of parse warnings.
+#, php-format
+msgid "%d warning(s) — click to expand"
+msgstr ""
+
+msgid "Row"
+msgstr ""
+
+msgid "Warning"
+msgstr ""
+
+msgid "My Calendar"
+msgstr ""
+
+msgid "Please select a file to upload."
+msgstr ""
+
+msgid "Invalid file content. The file does not appear to be a valid iCalendar file."
+msgstr ""
+
+#. translators: 1: error message, 2: line number, 3: line content.
+#, php-format
+msgid "Error during import: %1$s at line %2$d. Problematic line: %3$s"
+msgstr ""
+
+#. translators: %s is the error message.
+#, php-format
+msgid "Error during import: %s"
+msgstr ""
+
+msgid "Failed to read the uploaded file."
+msgstr ""
+
+msgid "My Subscriptions"
+msgstr ""
+
+msgid "Migrate from WebCalendar 1.9"
+msgstr ""
+
+msgid "Upload the SQL file produced by WebCalendar 1.9's \"Export for WordPress\" admin page (a plain mysqldump of the webcal_* tables also works). Nothing is written until you confirm the user mapping on the next screen."
+msgstr ""
+
+msgid "Analyze File"
+msgstr ""
+
+msgid "Analyzing…"
+msgstr ""
+
+msgid "Import a file already on the server"
+msgstr ""
+
+msgid "Too large to upload? Place the .sql file in the wp-content/uploads folder (via SFTP or your host's File Manager) and choose it here — this bypasses the upload size limit. The file is deleted after a successful import."
+msgstr ""
+
+msgid "No .sql files found in wp-content/uploads yet."
+msgstr ""
+
+msgid "Analyze Server File"
+msgstr ""
+
+msgid "You do not have permission to import."
+msgstr ""
+
+msgid "That file could not be found in the uploads folder. Place a .sql file in wp-content/uploads and try again."
+msgstr ""
+
+msgid "Previous Migrations"
+msgstr ""
+
+msgid "Undo removes every event a migration run imported, including its repeats, participants, reminders and category assignments. Categories, layers and resource calendars it created are kept."
+msgstr ""
+
+msgid "Date"
+msgstr ""
+
+msgid "Events"
+msgstr ""
+
+msgid "Undo"
+msgstr ""
+
+msgid "This permanently removes every event this migration imported. Continue?"
+msgstr ""
+
+#. translators: %d: number of removed events
+#, php-format
+msgid "Removed %d migrated events."
+msgstr ""
+
+msgid "Upload failed."
+msgstr ""
+
+msgid "Map Users and Confirm"
+msgstr ""
+
+#. translators: 1: number of events, 2: legacy version
+#, php-format
+msgid "Found %1$d events (WebCalendar %2$s). Choose a WordPress account for each legacy user; unmapped users and their events are skipped. Passwords are never migrated."
+msgstr ""
+
+msgid "— skip this user —"
+msgstr ""
+
+msgid "— create new WordPress user —"
+msgstr ""
+
+msgid "Also import"
+msgstr ""
+
+msgid "Categories"
+msgstr ""
+
+msgid "Reminders"
+msgstr ""
+
+msgid "Layers"
+msgstr ""
+
+msgid "Resource / remote calendars"
+msgstr ""
+
+msgid "Custom field data (site extras)"
+msgstr ""
+
+msgid "Run Migration"
+msgstr ""
+
+msgid "Running migration…"
+msgstr ""
+
+msgid "The uploaded file expired. Please upload it again."
+msgstr ""
+
+#. translators: %s: error detail
+#, php-format
+msgid "The migration could not be completed and no data was imported (any accounts created for it were removed): %s"
+msgstr ""
+
+#. translators: %d: number of WordPress users created
+#, php-format
+msgid "Created %d WordPress users; each was sent a password-setup email."
+msgstr ""
+
+msgid "Migration Complete"
+msgstr ""
+
+#. translators: 1: imported count, 2: duplicate count, 3: skipped count, 4: category count
+#, php-format
+msgid "Imported %1$d events (%2$d duplicates skipped, %3$d skipped for unmapped users), %4$d categories."
+msgstr ""
+
+msgid "Spot-check a known event's date and time against the legacy calendar. Imported remote calendar subscriptions will sync within the next minute."
+msgstr ""
+
+#. translators: 1: legacy timezone list, 2: site timezone
+#, php-format
+msgid "The legacy calendar used time zone(s) %1$s, but this site is set to %2$s. Imported events will show in the site time zone. If that is not intended, set the site time zone (Settings → General) BEFORE importing — it cannot be corrected afterwards."
+msgstr ""
+
+#. translators: %s: legacy login
+#, php-format
+msgid "Could not create a WordPress user for \"%s\"; their data was skipped."
+msgstr ""
+
+#. translators: 1: legacy login, 2: existing WP login
+#, php-format
+msgid "A WordPress user named \"%2$s\" already exists; \"%1$s\" was mapped to it instead of creating a new account."
+msgstr ""
+
+#. translators: 1: legacy login, 2: error message
+#, php-format
+msgid "Could not create a WordPress user for \"%1$s\" (%2$s); their data was skipped."
+msgstr ""
+
+msgid "WebCalendar Preferences"
+msgstr ""
+
+msgid "Default Event Visibility"
+msgstr ""
+
+msgid "Public"
+msgstr ""
+
+msgid "Confidential"
+msgstr ""
+
+msgid "Private"
+msgstr ""
+
+msgid "The default visibility for new events you create."
+msgstr ""
+
+msgid "Single Event Pages"
+msgstr ""
+
+msgid "Enabled"
+msgstr ""
+
+msgid "When disabled, your events will not have individual event pages or appear in search engine results."
+msgstr ""
+
+msgid "Remote Calendars"
+msgstr ""
+
+msgid "Calendar"
+msgstr ""
+
+msgid "Custom Fields"
+msgstr ""
+
+msgid "Venues & Organizers"
+msgstr ""
+
+msgid "Submissions"
+msgstr ""
+
+#. translators: %s: pending count badge HTML
+#, php-format
+msgid "Submissions%s"
+msgstr ""
+
+msgid "Settings"
+msgstr ""
+
+msgid "Event Submissions"
+msgstr ""
+
+msgid "Extra fields that appear on every event, in addition to the built-in ones. Removing a field here hides it; the values already entered are kept, and come back if the field is added again."
+msgstr ""
+
+msgid "Places your events happen and the people or groups running them. Events imported from The Events Calendar bring theirs with them."
+msgstr ""
+
+msgid "Venues"
+msgstr ""
+
+msgid "Organizers"
+msgstr ""
+
+msgid "General Settings"
+msgstr ""
+
+msgid "Maps"
+msgstr ""
+
+msgid "License Settings"
+msgstr ""
+
+msgid "Time Format"
+msgstr ""
+
+msgid "Date Format"
+msgstr ""
+
+msgid "Import Event Limit"
+msgstr ""
+
+msgid "API Rate Limit"
+msgstr ""
+
+msgid "Delete Data on Uninstall"
+msgstr ""
+
+msgid "AI/MCP Integration"
+msgstr ""
+
+msgid "AI Read-Only Mode"
+msgstr ""
+
+msgid "AI Access"
+msgstr ""
+
+msgid "Frontend Event Submission"
+msgstr ""
+
+msgid "Enable Frontend Submission"
+msgstr ""
+
+msgid "Require Approval"
+msgstr ""
+
+msgid "Map Provider"
+msgstr ""
+
+msgid "Google Maps API Key"
+msgstr ""
+
+msgid "License Status"
+msgstr ""
+
+msgid "Dev Override"
+msgstr ""
+
+msgid "Dev Tier"
+msgstr ""
+
+msgid "iCal Subscription Feed"
+msgstr ""
+
+msgid "Feed URLs"
+msgstr ""
+
+msgid "System Info"
+msgstr ""
+
+msgid "Configure basic calendar behavior."
+msgstr ""
+
+msgid "Configure how event location maps are displayed on single event pages and calendar popups."
+msgstr ""
+
+msgid "OpenStreetMap (free, no API key required)"
+msgstr ""
+
+msgid "Google Maps (requires API key)"
+msgstr ""
+
+msgid "Choose which map service to embed on event pages. OpenStreetMap works out of the box with no configuration."
+msgstr ""
+
+msgid "Please enter a Google Maps API key, or switch to OpenStreetMap."
+msgstr ""
+
+msgid "AIza..."
+msgstr ""
+
+#. translators: %s: URL to Google Cloud Console
+#, php-format
+msgid "Enter your Google Maps Embed API key. Get one at %s. Restrict the key to the Maps Embed API and your site's domain for security."
+msgstr ""
+
+msgid "A Google Maps API key is required when Google Maps is selected as the map provider. The map provider has been reset to OpenStreetMap."
+msgstr ""
+
+msgid "Maximum number of events allowed per ICS file import (100–50,000)."
+msgstr ""
+
+msgid "requests per"
+msgstr ""
+
+msgid "seconds"
+msgstr ""
+
+msgid "Maximum REST API requests per client. Set higher for API-heavy integrations."
+msgstr ""
+
+msgid "Check this to delete all calendar data when the plugin is uninstalled."
+msgstr ""
+
+msgid "Allow AI assistants to access calendar data via the built-in MCP server. Works on any supported WordPress version. On WP 6.9+, tools are also registered with the WordPress Abilities API."
+msgstr ""
+
+msgid "Restrict AI assistants to read-only access. They can list and view events and categories, but cannot create, update, or delete events. Applies to every connected assistant."
+msgstr ""
+
+msgid "Takes effect once AI/MCP integration is enabled above."
+msgstr ""
+
+msgid "Administrators only"
+msgstr ""
+
+msgid "All calendar users"
+msgstr ""
+
+msgid "Who may connect an AI assistant to this site. \"Administrators only\" limits the MCP endpoint (and the AI setup page) to admins. \"All calendar users\" lets any user who can view the calendar connect their own assistant, scoped to their own permissions."
+msgstr ""
+
+msgid "Allow visitors to submit events from the frontend. Requires Business plan or higher."
+msgstr ""
+
+msgid "Allow logged-in users to submit events from the frontend using the [webcalendar-submit] shortcode or Submit Event block."
+msgstr ""
+
+msgid "Allow logged-in users with the \"Submit\" capability to submit events for review."
+msgstr ""
+
+msgid "This feature requires the Business plan or higher."
+msgstr ""
+
+msgid "When enabled, submitted events require admin approval before appearing on the calendar. When disabled, events are published immediately."
+msgstr ""
+
+msgid "Off"
+msgstr ""
+
+msgid "Public events only"
+msgstr ""
+
+msgid "All events"
+msgstr ""
+
+msgid "Generate SEO-friendly permalink pages for events. \"Off\" is recommended for personal calendars."
+msgstr ""
+
+msgid "Manage your WebCalendar license and features."
+msgstr ""
+
+msgid "Free"
+msgstr ""
+
+msgid "Starter"
+msgstr ""
+
+msgid "Business"
+msgstr ""
+
+msgid "Agency"
+msgstr ""
+
+msgid "Manage Account"
+msgstr ""
+
+msgid "Upgrade to unlock more features."
+msgstr ""
+
+msgid "Override Freemius tier with the Dev Tier dropdown below (debug mode only)."
+msgstr ""
+
+msgid "Simulated tier for development testing. Requires Dev Override enabled above."
+msgstr ""
+
+msgid "12-hour (1:00 PM)"
+msgstr ""
+
+msgid "24-hour (13:00)"
+msgstr ""
+
+msgid "Standard PHP date format (e.g., Ymd, m/d/Y)."
+msgstr ""
+
+msgid "Feed token regenerated successfully. Update the personal URL in your calendar app."
+msgstr ""
+
+msgid "Total Events"
+msgstr ""
+
+msgid "Active Users"
+msgstr ""
+
+msgid "Last Sync"
+msgstr ""
+
+#. translators: %s is a human-readable time difference like "2 hours ago".
+#, php-format
+msgid "%s ago"
+msgstr ""
+
+msgid "Next Sync"
+msgstr ""
+
+#. translators: %s is a human-readable time until next sync like "45 minutes".
+#, php-format
+msgid "in %s"
+msgstr ""
+
+msgid "Sync"
+msgstr ""
+
+msgid "Not scheduled"
+msgstr ""
+
+msgid "Subscribe to your calendar from external apps like Google Calendar, Apple Calendar, or Outlook."
+msgstr ""
+
+msgid "Public Feed (public events only)"
+msgstr ""
+
+msgid "Subscribe with webcal://"
+msgstr ""
+
+msgid "Personal Feed (includes your private events)"
+msgstr ""
+
+msgid "Keep this URL private. Anyone with it can see your private events."
+msgstr ""
+
+msgid "Regenerate token? External apps using the old personal URL will stop working."
+msgstr ""
+
+msgid "Regenerate Token"
+msgstr ""
+
+msgid "Invalidates the current personal feed URL and issues a new one. Apps using the old URL will stop syncing."
+msgstr ""
+
+msgid "Shared Calendars"
+msgstr ""
+
+msgid "Calendar event times"
+msgstr ""
+
+msgid "Calendar event times follow daylight saving time"
+msgstr ""
+
+#. translators: %s is a timezone name such as "America/New_York".
+#, php-format
+msgid "Your site timezone is %s, which follows daylight saving time. Imported event times will be correct year-round."
+msgstr ""
+
+msgid "Calendar event times cannot follow daylight saving time"
+msgstr ""
+
+#. translators: %s is a UTC offset such as "UTC-5".
+#, php-format
+msgid "Your site timezone is set to a fixed offset (%s) rather than a city. A fixed offset cannot follow daylight saving time, so if your region observes it, imported event times will be off by an hour for part of the year."
+msgstr ""
+
+msgid "Event times are stored as local wall-clock at import, so correcting this afterwards will not repair events that have already been imported."
+msgstr ""
+
+msgid "Choose a city in General Settings"
+msgstr ""
+
+msgid "Plugin version"
+msgstr ""
+
+msgid "Unknown"
+msgstr ""
+
+msgid "webcalendar-core"
+msgstr ""
+
+msgid "php-icalendar-core"
+msgstr ""
+
+msgid "PHP version"
+msgstr ""
+
+msgid "Event timezone"
+msgstr ""
+
+msgid "Not installed"
+msgstr ""
+
+#. translators: %s: comma-separated field labels.
+#, php-format
+msgid "These Additional Fields could not be read and were not imported: %s."
+msgstr ""
+
+#. translators: 1: event title, 2: error detail.
+#, php-format
+msgid "Skipped \"%1$s\": %2$s"
+msgstr ""
+
+msgid "Import from The Events Calendar"
+msgstr ""
+
+msgid "No data from The Events Calendar was found in this site's database."
+msgstr ""
+
+#. translators: %s: comma-separated field labels.
+#, php-format
+msgid "Additional Fields from The Events Calendar Pro will be imported as custom fields: %s. Matching fields are created under Calendar → Custom Fields if they do not exist."
+msgstr ""
+
+#. translators: %s: comma-separated field labels.
+#, php-format
+msgid "These Additional Fields cannot be read and will not be imported: %s."
+msgstr ""
+
+msgid "Imports published events — with venues, organizers, categories, featured images and recurrence — into WebCalendar. The Events Calendar's own data is not changed. Nothing is written until you confirm below, and the import can be undone afterwards."
+msgstr ""
+
+msgid "Published events"
+msgstr ""
+
+msgid "Unpublished (drafts etc., not imported)"
+msgstr ""
+
+msgid "Recurring events"
+msgstr ""
+
+msgid "With a venue"
+msgstr ""
+
+msgid "With an organizer"
+msgstr ""
+
+msgid "Also copy organizer details into each event description"
+msgstr ""
+
+msgid "Organizer name, phone, email and website are imported and shown on the event page whether or not this is ticked. Copying them into the description as well duplicates them, and the copy does not update if the organizer changes later."
+msgstr ""
+
+msgid "Assign imported events to"
+msgstr ""
+
+msgid "Each event's original author"
+msgstr ""
+
+msgid "A shared calendar:"
+msgstr ""
+
+msgid "Re-running the import skips events that were already imported regardless of this choice — to change the assignment of a completed import, undo it first."
+msgstr ""
+
+#. translators: %d: number of events.
+#, php-format
+msgid "Import %d events"
+msgstr ""
+
+msgid "Importing…"
+msgstr ""
+
+msgid "Keep in sync with The Events Calendar"
+msgstr ""
+
+msgid "Comparing side by side? Turn this on and WebCalendar mirrors The Events Calendar on a schedule: edits are copied over, new events appear, deleted events disappear. One-way only — The Events Calendar's data is never changed. Edits made to mirrored events in WebCalendar are overwritten on the next sync."
+msgstr ""
+
+#. translators: 1: UTC timestamp, 2: error detail.
+#, php-format
+msgid "Last sync attempt (%1$s UTC) failed: %2$s"
+msgstr ""
+
+#. translators: 1: UTC timestamp, 2: added, 3: updated, 4: removed, 5: unchanged.
+#, php-format
+msgid "Last sync %1$s UTC: %2$d added, %3$d updated, %4$d removed, %5$d unchanged."
+msgstr ""
+
+msgid "Sync automatically"
+msgstr ""
+
+msgid "Hourly"
+msgstr ""
+
+msgid "Twice daily"
+msgstr ""
+
+msgid "Daily"
+msgstr ""
+
+msgid "Not needed for the details to appear — they are shown on the event page either way. A copy in the description is written once per sync and will not match if the organizer changes upstream."
+msgstr ""
+
+msgid "Assign synced events to:"
+msgstr ""
+
+msgid "Save sync settings"
+msgstr ""
+
+msgid "Sync now"
+msgstr ""
+
+msgid "Syncing…"
+msgstr ""
+
+#. translators: %s: error detail.
+#, php-format
+msgid "Sync failed; nothing was written: %s"
+msgstr ""
+
+#. translators: 1: added, 2: updated, 3: removed, 4: unchanged.
+#, php-format
+msgid "Sync complete: %1$d added, %2$d updated, %3$d removed, %4$d unchanged."
+msgstr ""
+
+msgid "Sync is on. WebCalendar will keep mirroring The Events Calendar — keep both plugins active while you compare."
+msgstr ""
+
+msgid "Sync is off. Mirrored events stay as they are."
+msgstr ""
+
+msgid "Sync was turned off so the removed events do not come back on the next cycle."
+msgstr ""
+
+#. translators: %d: number of removed events.
+#, php-format
+msgid "Removed all %d events imported or synced from The Events Calendar. Categories that were created are kept."
+msgstr ""
+
+#. translators: %s: error detail.
+#, php-format
+msgid "The import could not be completed and no events were imported: %s"
+msgstr ""
+
+msgid "Import Complete"
+msgstr ""
+
+#. translators: 1: imported count, 2: duplicate count, 3: created category count, 4: created tag count.
+#, php-format
+msgid "Imported %1$d events (%2$d duplicates skipped), %3$d categories and %4$d tags created."
+msgstr ""
+
+#. translators: %d: number of expanded occurrences.
+#, php-format
+msgid "%d occurrences of recurring events whose repeat pattern could not be converted were imported as individual events."
+msgstr ""
+
+msgid "The Events Calendar's own events were not changed. Sync is on: keep The Events Calendar active while you compare — WebCalendar will mirror its changes. Ready to switch? Turn off sync below, then deactivate The Events Calendar."
+msgstr ""
+
+msgid "The Events Calendar's own events were not changed. To avoid showing every event twice, deactivate The Events Calendar once you have checked the result — or turn on sync below to run both side by side and compare."
+msgstr ""
+
+msgid "Open the Plugins screen"
+msgstr ""
+
+#. translators: %d: number of removed events.
+#, php-format
+msgid "Removed %d imported events."
+msgstr ""
+
+msgid "Previous Imports"
+msgstr ""
+
+msgid "Undo removes every event an import run created, including repeats and category assignments. Categories it created are kept."
+msgstr ""
+
+msgid "This permanently removes every event this import created. Continue?"
+msgstr ""
+
+msgid "Remove all TEC events"
+msgstr ""
+
+msgid "This permanently removes every event imported or synced from The Events Calendar, across all runs, and turns off sync. The Events Calendar's own data is not touched. Continue?"
+msgstr ""
+
+msgid "Done with the trial? This removes everything imported or synced from The Events Calendar in one step and turns off sync."
+msgstr ""
+
+#. translators: 1: upload_max_filesize, 2: post_max_size, 3: remediation guidance.
+#, php-format
+msgid "The file exceeds the server upload limit (%1$s per file, %2$s per request). %3$s"
+msgstr ""
+
+msgid "The file exceeds the maximum size allowed by the form."
+msgstr ""
+
+msgid "The file was only partially uploaded. Please try again."
+msgstr ""
+
+msgid "No file was selected. Please choose a file to import."
+msgstr ""
+
+msgid "Server configuration error: missing temporary upload directory."
+msgstr ""
+
+msgid "Server error: failed to write the uploaded file to disk."
+msgstr ""
+
+msgid "A server extension blocked the upload."
+msgstr ""
+
+#. translators: %d: PHP upload error code.
+#, php-format
+msgid "Upload failed with error code %d."
+msgstr ""
+
+#. translators: 1: post_max_size, 2: remediation guidance.
+#, php-format
+msgid "The upload was too large for this server (over the %1$s per-request limit). %2$s"
+msgstr ""
+
+msgid "To fix it: raise upload_max_filesize and post_max_size — in php.ini, in a .user.ini file in the site root on php-fpm hosts, or in .htaccess on Apache — or ask your host. If you cannot change those, upload the file to your server (for example into wp-content/uploads) with SFTP or your host's File Manager and choose it under \"Import a file already on the server\" below, or run \"wp webcal migrate <file.sql>\" with WP-CLI. Both bypass the upload limit entirely."
+msgstr ""
+
+#. translators: %s is the event name.
+#, php-format
+msgid "Invitation: %s"
+msgstr ""
+
+#. translators: 1: user first name, 2: event title, 3: event time, 4: event location, 5: event description.
+#, php-format
+msgid ""
+"Hello %1$s,\n"
+"\n"
+"You have been invited to the following event:\n"
+"\n"
+"Title: %2$s\n"
+"Time: %3$s\n"
+"Location: %4$s\n"
+"\n"
+"Description:\n"
+"%5$s\n"
+"\n"
+"Please log in to your calendar to accept or reject this invitation."
+msgstr ""
+
+#. translators: %s is a relative time like "2 hours ago"
+msgid "ago"
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+#. translators: 1: number of events, 2: file path
+#, php-format
+msgid "Exported %1$d events to %2$s"
+msgstr ""
+
+#. translators: 1: imported count, 2: updated count, 3: skipped count
+#, php-format
+msgid "Imported %1$d events, updated %2$d, skipped %3$d duplicates."
+msgstr ""
+
+#. translators: 1: imported count, 2: skipped count
+#, php-format
+msgid "Imported %1$d events, skipped %2$d duplicates."
+msgstr ""
+
+msgid "No audit log entries found."
+msgstr ""
+
+msgid "Create"
+msgstr ""
+
+msgid "Update"
+msgstr ""
+
+msgid "Approve"
+msgstr ""
+
+msgid "Reject"
+msgstr ""
+
+msgid "Notify"
+msgstr ""
+
+msgid "Reminder"
+msgstr ""
+
+msgid "Extra"
+msgstr ""
+
+msgid "Every 5 Minutes"
+msgstr ""
+
+msgid "This feature is not available in your current license tier."
+msgstr ""
+
+msgid "Upgrade now to unlock."
+msgstr ""
+
+msgid "Google Calendar (Public Holidays)"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code.
+#, php-format
+msgid "Google Calendar returned HTTP %1$d for %2$s"
+msgstr ""
+
+msgid "Empty response from Google Calendar"
+msgstr ""
+
+msgid "Nager.Date (Official Public Holidays)"
+msgstr ""
+
+#. translators: %d is the HTTP status code.
+#, php-format
+msgid "Nager.Date API returned HTTP %d"
+msgstr ""
+
+msgid "Invalid response from Nager.Date API"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code, 3: year.
+#, php-format
+msgid "Nager.Date API returned HTTP %1$d for %2$s/%3$d"
+msgstr ""
+
+msgid "Invalid holiday data from Nager.Date API"
+msgstr ""
+
+msgid "Thunderbird (Community Holidays)"
+msgstr ""
+
+#. translators: %s is the country code.
+#, php-format
+msgid "Unsupported country code for Thunderbird: %s"
+msgstr ""
+
+#. translators: 1: HTTP status code, 2: country code.
+#, php-format
+msgid "Thunderbird returned HTTP %1$d for %2$s"
+msgstr ""
+
+msgid "Empty response from Thunderbird"
+msgstr ""
+
+msgid "Calendar Settings"
+msgstr ""
+
+msgid "Default View"
+msgstr ""
+
+msgid "Month"
+msgstr ""
+
+msgid "Week"
+msgstr ""
+
+msgid "Day"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Category ID"
+msgstr ""
+
+msgid "Filter to a specific category ID. Leave empty for all."
+msgstr ""
+
+msgid "Initial Month"
+msgstr ""
+
+msgid "Start on a specific month (YYYY-MM). Leave empty for current month."
+msgstr ""
+
+msgid "Users"
+msgstr ""
+
+msgid "Comma-separated user logins to filter. Leave empty for all."
+msgstr ""
+
+msgid "Show Category Legend"
+msgstr ""
+
+msgid "Yes"
+msgstr ""
+
+msgid "No"
+msgstr ""
+
+msgid "Show Filter Bar"
+msgstr ""
+
+msgid "Upcoming Events"
+msgstr ""
+
+msgid "Upcoming Events Settings"
+msgstr ""
+
+msgid "Number of Events"
+msgstr ""
+
+msgid "Date Range (days)"
+msgstr ""
+
+msgid "7 days"
+msgstr ""
+
+msgid "30 days"
+msgstr ""
+
+msgid "90 days"
+msgstr ""
+
+msgid "365 days"
+msgstr ""
+
+msgid "Show Date"
+msgstr ""
+
+msgid "Show Time"
+msgstr ""
+
+msgid "Show Location"
+msgstr ""
+
+msgid "Show Description"
+msgstr ""
+
+msgid "Layout"
+msgstr ""
+
+msgid "Compact"
+msgstr ""
+
+msgid "Authentication required. Use a WordPress Application Password via Basic auth, or as a Bearer token containing base64(\"username:application password\")."
+msgstr ""
+
+msgid "You do not have permission to use MCP tools."
+msgstr ""
+
+msgid "Content-Type must be application/json"
+msgstr ""
+
+msgid "Parse error: invalid JSON"
+msgstr ""
+
+msgid "Send POST requests with JSON-RPC 2.0 messages to interact with this MCP server."
+msgstr ""
+
+msgid "Invalid Request: jsonrpc must be \"2.0\""
+msgstr ""
+
+msgid "Invalid Request: method is required"
+msgstr ""
+
+#. translators: %s: method name
+#, php-format
+msgid "Method not found: %s"
+msgstr ""
+
+msgid "Invalid params: tool name is required"
+msgstr ""
+
+#. translators: %s: tool name
+#, php-format
+msgid "Tool not found: %s"
+msgstr ""
+
+#. translators: %s: tool name
+#, php-format
+msgid "Tool \"%s\" is unavailable: the MCP server is in read-only mode, so create, update, and delete are disabled."
+msgstr ""
+
+msgid "Permission denied for this tool."
+msgstr ""
+
+msgid "Tool execution error: "
+msgstr ""
+
+msgid "This tool has no executor configured."
+msgstr ""
+
+msgid "Filter by WordPress user login."
+msgstr ""
+
+msgid "Maximum results (default 50, max 200)."
+msgstr ""
+
+msgid "Start date/time in ISO 8601 format."
+msgstr ""
+
+msgid "Event description."
+msgstr ""
+
+msgid "RFC 5545 recurrence rule."
+msgstr ""
+
+msgid "Participant user logins."
+msgstr ""
+
+msgid "New start date/time."
+msgstr ""
+
+msgid "Category ID (0 to remove)."
+msgstr ""
+
+msgid "(Untitled event)"
+msgstr ""
+
+#. translators: %d: The Events Calendar post id.
+#, php-format
+msgid "Event %d has no title; imported as \"(Untitled event)\"."
+msgstr ""
+
+#. translators: %s: invalid timezone identifier.
+#, php-format
+msgid "Unknown timezone \"%s\"; the site timezone was used instead."
+msgstr ""
+
+#. translators: %s: organizer name.
+#, php-format
+msgid "Organizer: %s"
+msgstr ""
+
+#. translators: %s: organizer phone number.
+#, php-format
+msgid "Phone: %s"
+msgstr ""
+
+#. translators: %s: organizer email address.
+#, php-format
+msgid "Email: %s"
+msgstr ""
+
+#. translators: %s: organizer website URL.
+#, php-format
+msgid "Website: %s"
+msgstr ""
+
+msgid "TEC sync disabled itself: no The Events Calendar data was found. Re-enable it from the Import screen if TEC comes back."
+msgstr ""
+
+msgid "A TEC sync cycle is already running."
+msgstr ""
+
+msgid "WebCalendar Mini Calendar"
+msgstr ""
+
+msgid "A compact month grid that highlights dates with events."
+msgstr ""
+
+msgid "Title:"
+msgstr ""
+
+msgid "Calendar page URL:"
+msgstr ""
+
+msgid "https://example.com/calendar/"
+msgstr ""
+
+msgid "URL of the page containing the [webcalendar] shortcode or block."
+msgstr ""
+
+#. translators: %d is the HTTP status code.
+#, php-format
+msgid "HTTP Error %d"
+msgstr ""
+
+msgid "Empty response body"
+msgstr ""
+
+msgid "Category name is required."
+msgstr ""
+
+msgid "Category not found."
+msgstr ""
+
+msgid "Category merge requires a Business license or higher."
+msgstr ""
+
+msgid "Source categories are required."
+msgstr ""
+
+msgid "Target category not found."
+msgstr ""
+
+msgid "No route was found matching the URL and request method."
+msgstr ""
+
+msgid "Too many requests. Please try again later."
+msgstr ""
+
+msgid "You do not have permission to perform this action."
+msgstr ""
+
+msgid "You do not have permission to view this event."
+msgstr ""
+
+msgid "Event not found"
+msgstr ""
+
+msgid "You do not have permission to edit events."
+msgstr ""
+
+msgid "Scheduling conflict detected."
+msgstr ""
+
+msgid "Invalid nonce."
+msgstr ""
+
+msgid "Failed to open output stream."
+msgstr ""
+
+msgid "Start"
+msgstr ""
+
+msgid "End"
+msgstr ""
+
+msgid "Created By"
+msgstr ""
+
+msgid "Access"
+msgstr ""
+
+msgid "Recurrence Rule"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "No venue with that id exists."
+msgstr ""
+
+msgid "No organizer with that id exists."
+msgstr ""
+
+msgid "You must be logged in to export calendar data."
+msgstr ""
+
+msgid "Scheduling conflict detected for one or more participants."
+msgstr ""
+
+msgid "Fields must be a list."
+msgstr ""
+
+msgid "Invalid feed token."
+msgstr ""
+
+msgid "Name and date are required"
+msgstr ""
+
+#. translators: %s is the holiday source name.
+#, php-format
+msgid "Unknown holiday source: %s"
+msgstr ""
+
+msgid "layerUser is required."
+msgstr ""
+
+msgid "You cannot subscribe to your own calendar."
+msgstr ""
+
+msgid "You are already subscribed to this calendar."
+msgstr ""
+
+msgid "Subscription not found."
+msgstr ""
+
+msgid "Organizer not found"
+msgstr ""
+
+msgid "An organizer needs a name."
+msgstr ""
+
+msgid "An organizer cannot be reassigned to itself."
+msgstr ""
+
+msgid "Remote calendar sync requires a Starter license or higher."
+msgstr ""
+
+msgid "Calendar not found"
+msgstr ""
+
+msgid "Missing required parameters"
+msgstr ""
+
+msgid "Calendar ID already exists"
+msgstr ""
+
+msgid "Premium feature."
+msgstr ""
+
+msgid "Please wait before syncing this calendar again."
+msgstr ""
+
+msgid "Invalid or prohibited URL"
+msgstr ""
+
+msgid "Only http and https protocols are allowed"
+msgstr ""
+
+msgid "Login and name are required."
+msgstr ""
+
+msgid "Invalid Calendar ID. Use only letters, numbers, underscores and hyphens."
+msgstr ""
+
+msgid "A calendar with this ID already exists."
+msgstr ""
+
+msgid "Shared calendar not found."
+msgstr ""
+
+msgid "Frontend event submission is not available on your plan."
+msgstr ""
+
+msgid "Frontend event submission is not enabled."
+msgstr ""
+
+msgid "Title is required."
+msgstr ""
+
+msgid "Start date is required."
+msgstr ""
+
+msgid "Invalid start date."
+msgstr ""
+
+msgid "Your event has been submitted for review."
+msgstr ""
+
+msgid "Your event has been created."
+msgstr ""
+
+msgid "Submission not found."
+msgstr ""
+
+msgid "This event is not pending approval."
+msgstr ""
+
+#. translators: %s: event title
+#, php-format
+msgid "[WebCalendar] New event submission: %s"
+msgstr ""
+
+#. translators: 1: submitter login, 2: event title, 3: event date
+#, php-format
+msgid ""
+"A new event has been submitted for review.\n"
+"\n"
+"Submitted by: %1$s\n"
+"Title: %2$s\n"
+"Date: %3$s\n"
+"\n"
+"Review pending submissions in the WordPress admin."
+msgstr ""
+
+#. translators: %s: event title
+#, php-format
+msgid "[WebCalendar] Your event has been approved: %s"
+msgstr ""
+
+#. translators: %s: event title
+#, php-format
+msgid "Your submitted event \"%s\" has been approved and is now visible on the calendar."
+msgstr ""
+
+#. translators: %s: event title
+#, php-format
+msgid "[WebCalendar] Your event submission was not approved: %s"
+msgstr ""
+
+#. translators: %s: event title
+#, php-format
+msgid "Your submitted event \"%s\" was reviewed and not approved."
+msgstr ""
+
+msgid "Remote"
+msgstr ""
+
+msgid "You must be logged in to access preferences."
+msgstr ""
+
+#. translators: 1: preference key, 2: allowed values
+#, php-format
+msgid "Invalid value for %1$s. Allowed: %2$s"
+msgstr ""
+
+msgid "Venue not found"
+msgstr ""
+
+msgid "A venue needs a name."
+msgstr ""
+
+msgid "A venue cannot be reassigned to itself."
+msgstr ""
+
+msgid "Map not available for this location."
+msgstr ""
+
+msgid "Back to Calendar"
+msgstr ""
+
+msgid "All day"
+msgstr ""
+
+#. translators: %s: meeting provider name, e.g. Zoom.
+#, php-format
+msgid "Join online (%s)"
+msgstr ""
+
+msgid "Join online"
+msgstr ""
+
+#. translators: %s: organizer name.
+#, php-format
+msgid "Organized by %s"
+msgstr ""
+
+msgid "Event location map"
+msgstr ""
+
+msgid "View larger map on OpenStreetMap"
+msgstr ""
+
+msgid "Add to Google Calendar"
+msgstr ""
+
+msgid "Add to Outlook"
+msgstr ""
+
+msgid "Add to Yahoo Calendar"
+msgstr ""
+
+msgid "Download .ics file"
+msgstr ""
+
+msgid "Share"
+msgstr ""
+
+msgid "Share on Facebook"
+msgstr ""
+
+msgid "Share on X"
+msgstr ""
+
+msgid "Share on LinkedIn"
+msgstr ""
+
+msgid "Share via Email"
+msgstr ""
+
+msgid "Email"
+msgstr ""
+
+#. translators: 1: event date
+#, php-format
+msgid "Event on %s"
+msgstr ""
+
+msgid "log in"
+msgstr ""
+
+#. translators: %s: HTML <a> tag wrapping the text "log in"
+#, php-format
+msgid "Please %s to submit an event."
+msgstr ""
+
+msgid "You do not have permission to submit events."
+msgstr ""
+
+#. translators: %s is a UTC offset such as "UTC-5".
+#, php-format
+msgid "%s (fixed offset, no daylight saving)"
+msgstr ""
+
+#. translators: %s is a UTC offset such as "UTC-5".
+#, php-format
+msgid "Your site timezone is set to a fixed offset (%s), which cannot follow daylight saving time. If your region observes daylight saving, imported event times will be off by an hour for part of the year."
+msgstr ""
+
+msgid "Choose a city (for example \"New York\") instead of a UTC offset. Times already imported keep the offset they were saved with, so fix the setting before importing."
+msgstr ""
+
+msgid "Open General Settings"
+msgstr ""
+
+msgid "Calendar timezone:"
+msgstr ""
+
+msgid "Select Attachments"
+msgstr ""
+
+msgid "Add to Event"
+msgstr ""
+
+msgid "Attachments"
+msgstr ""
+
+msgid "Add Attachments"
+msgstr ""
+
+msgid "Failed to create category."
+msgstr ""
+
+msgid "Failed to update category."
+msgstr ""
+
+msgid "is used by"
+msgstr ""
+
+msgid "event(s). Events will be uncategorized. Delete?"
+msgstr ""
+
+msgid "Delete category"
+msgstr ""
+
+msgid "Failed to delete category."
+msgstr ""
+
+msgid "Select at least 2 categories to merge."
+msgstr ""
+
+msgid "Failed to merge categories."
+msgstr ""
+
+msgid "Loading categories..."
+msgstr ""
+
+msgid "New category name"
+msgstr ""
+
+msgid "Add Category"
+msgstr ""
+
+msgid "Select 2 or more categories to merge"
+msgstr ""
+
+msgid "Merge Selected"
+msgstr ""
+
+msgid "Color"
+msgstr ""
+
+msgid "Name"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+msgid "No categories found. Add one above."
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Edit"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Merge Categories"
+msgstr ""
+
+msgid "All events from the other categories will be reassigned to the target. The other categories will be deleted."
+msgstr ""
+
+msgid "Keep as target:"
+msgstr ""
+
+msgid "events"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Merge"
+msgstr ""
+
+msgid "Select Category"
+msgstr ""
+
+msgid "URL:"
+msgstr ""
+
+msgid "Formatting options"
+msgstr ""
+
+msgid "Bold"
+msgstr ""
+
+msgid "Italic"
+msgstr ""
+
+msgid "Strikethrough"
+msgstr ""
+
+msgid "Bullet List"
+msgstr ""
+
+msgid "Ordered List"
+msgstr ""
+
+msgid "Blockquote"
+msgstr ""
+
+msgid "Horizontal Rule"
+msgstr ""
+
+msgid "Edit Recurring Event"
+msgstr ""
+
+msgid "This is a recurring event. Do you want to edit only this occurrence or the entire series?"
+msgstr ""
+
+msgid "Only this occurrence"
+msgstr ""
+
+msgid "The entire series"
+msgstr ""
+
+msgid "Continue"
+msgstr ""
+
+msgid "Title is required"
+msgstr ""
+
+msgid "Duration must be positive"
+msgstr ""
+
+msgid "Edit Event"
+msgstr ""
+
+msgid "Save Anyway"
+msgstr ""
+
+msgid "Event Title"
+msgstr ""
+
+msgid "Featured Image"
+msgstr ""
+
+msgid "Featured image"
+msgstr ""
+
+msgid "Remove Featured Image"
+msgstr ""
+
+msgid "Set Featured Image"
+msgstr ""
+
+msgid "Online Meeting URL"
+msgstr ""
+
+msgid "Leave blank for an in-person event. Fill in both this and Location for a hybrid event."
+msgstr ""
+
+msgid "Meeting Provider"
+msgstr ""
+
+msgid "Zoom, Google Meet, Teams…"
+msgstr ""
+
+msgid "All Day Event"
+msgstr ""
+
+msgid "Start Date & Time"
+msgstr ""
+
+msgid "Duration (minutes)"
+msgstr ""
+
+msgid "Visibility"
+msgstr ""
+
+msgid "Visible to everyone, including anonymous visitors."
+msgstr ""
+
+msgid "Visible only to you."
+msgstr ""
+
+msgid "Others see the time slot but not event details."
+msgstr ""
+
+msgid "Venue"
+msgstr ""
+
+msgid "Add a venue"
+msgstr ""
+
+msgid "Address"
+msgstr ""
+
+msgid "City"
+msgstr ""
+
+msgid "State or region"
+msgstr ""
+
+msgid "Postal code"
+msgstr ""
+
+msgid "Country"
+msgstr ""
+
+msgid "Phone"
+msgstr ""
+
+msgid "Website"
+msgstr ""
+
+msgid "—"
+msgstr ""
+
+msgid "Organizer"
+msgstr ""
+
+msgid "Add an organizer"
+msgstr ""
+
+msgid "Are you sure you want to delete this event?"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
+msgid "Export ICS"
+msgstr ""
+
+msgid "Save Event"
+msgstr ""
+
+msgid "Could not load the field list."
+msgstr ""
+
+msgid "Saved."
+msgstr ""
+
+msgid "Could not save."
+msgstr ""
+
+msgid "No undefined fields found in existing data."
+msgstr ""
+
+#. translators: %d: number of fields found.
+#, js-format
+msgid "Found %d field. Check its label and type, then save."
+msgid_plural "Found %d fields. Check their labels and types, then save."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Could not read existing data."
+msgstr ""
+
+msgid "Loading…"
+msgstr ""
+
+msgid "Label"
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "No custom fields yet."
+msgstr ""
+
+msgid "Choices, one per line"
+msgstr ""
+
+msgid "One choice per line"
+msgstr ""
+
+msgid "(from the label)"
+msgstr ""
+
+msgid "Hide this field? Values already entered are kept."
+msgstr ""
+
+msgid "Remove"
+msgstr ""
+
+msgid "Add a field"
+msgstr ""
+
+msgid "Saving…"
+msgstr ""
+
+msgid "Save fields"
+msgstr ""
+
+msgid "Find fields in existing data"
+msgstr ""
+
+msgid "Migrated from WebCalendar 1.9? The custom field values came across, but the field definitions did not. \"Find fields in existing data\" reads them back out of the values. Labels and choices are guesses — review them before saving."
+msgstr ""
+
+msgid "Failed to fetch holidays"
+msgstr ""
+
+msgid "Failed to fetch holiday sources"
+msgstr ""
+
+msgid "Failed to import holidays"
+msgstr ""
+
+msgid "Holiday added successfully"
+msgstr ""
+
+msgid "Failed to add holiday"
+msgstr ""
+
+msgid "Are you sure you want to delete this holiday?"
+msgstr ""
+
+msgid "Holiday deleted"
+msgstr ""
+
+msgid "Failed to delete holiday"
+msgstr ""
+
+msgid "Loading holidays..."
+msgstr ""
+
+msgid "Holiday name"
+msgstr ""
+
+msgid "Saving..."
+msgstr ""
+
+msgid "Add Holiday"
+msgstr ""
+
+msgid "Importing..."
+msgstr ""
+
+msgid "Import Holidays"
+msgstr ""
+
+msgid "No global holidays defined."
+msgstr ""
+
+msgid "Subscribed successfully."
+msgstr ""
+
+msgid "Failed to subscribe."
+msgstr ""
+
+msgid "Unsubscribe from"
+msgstr ""
+
+msgid "Unsubscribed successfully."
+msgstr ""
+
+msgid "Failed to unsubscribe."
+msgstr ""
+
+msgid "Loading subscriptions..."
+msgstr ""
+
+msgid "Current Subscriptions"
+msgstr ""
+
+msgid "You see events from your own calendar plus the calendars listed below."
+msgstr ""
+
+msgid "Calendar ID"
+msgstr ""
+
+msgid "No subscriptions yet. Add one below."
+msgstr ""
+
+msgid "Unsubscribe"
+msgstr ""
+
+msgid "Add Subscription"
+msgstr ""
+
+msgid "Select a calendar..."
+msgstr ""
+
+msgid "User Calendars"
+msgstr ""
+
+msgid "Subscribing..."
+msgstr ""
+
+msgid "Subscribe"
+msgstr ""
+
+msgid "You are subscribed to all available calendars."
+msgstr ""
+
+msgid "Could not load the list."
+msgstr ""
+
+msgid "Something went wrong."
+msgstr ""
+
+msgid "No venues yet. Add one below, or import a calendar from The Events Calendar."
+msgstr ""
+
+msgid "No organizers yet. Add one below, or import a calendar from The Events Calendar."
+msgstr ""
+
+msgid "Move its events to:"
+msgstr ""
+
+msgid "Nothing — leave them without one"
+msgstr ""
+
+#. translators: %s: "Venue" or "Organizer".
+#, js-format
+msgid "Add a %s"
+msgstr ""
+
+#. translators: %s: "venue" or "organizer".
+#, js-format
+msgid "Add %s"
+msgstr ""
+
+#. translators: %s: field label, e.g. Venue.
+#, js-format
+msgid "No %s"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
+msgid "A name is required."
+msgstr ""
+
+msgid "Remote calendar added successfully."
+msgstr ""
+
+msgid "Failed to create remote calendar."
+msgstr ""
+
+msgid "Delete remote calendar"
+msgstr ""
+
+msgid "This will also remove all its imported events."
+msgstr ""
+
+msgid "Remote calendar deleted."
+msgstr ""
+
+msgid "Failed to delete remote calendar."
+msgstr ""
+
+msgid "Sync completed successfully."
+msgstr ""
+
+msgid "Sync failed."
+msgstr ""
+
+msgid "Loading remote calendars..."
+msgstr ""
+
+msgid "Add New Remote Calendar"
+msgstr ""
+
+msgid "Calendar ID (unique slug)"
+msgstr ""
+
+msgid "Display Name"
+msgstr ""
+
+msgid "iCal URL (.ics)"
+msgstr ""
+
+msgid "ID"
+msgstr ""
+
+msgid "Source URL"
+msgstr ""
+
+msgid "No remote calendars found. Add one above."
+msgstr ""
+
+msgid "Syncing..."
+msgstr ""
+
+msgid "Sync Now"
+msgstr ""
+
+msgid "Remote calendars are automatically synced every hour via WP-Cron."
+msgstr ""
+
+msgid "Mon"
+msgstr ""
+
+msgid "Tue"
+msgstr ""
+
+msgid "Wed"
+msgstr ""
+
+msgid "Thu"
+msgstr ""
+
+msgid "Fri"
+msgstr ""
+
+msgid "Sat"
+msgstr ""
+
+msgid "Sun"
+msgstr ""
+
+msgid "Monday"
+msgstr ""
+
+msgid "Tuesday"
+msgstr ""
+
+msgid "Wednesday"
+msgstr ""
+
+msgid "Thursday"
+msgstr ""
+
+msgid "Friday"
+msgstr ""
+
+msgid "Saturday"
+msgstr ""
+
+msgid "Sunday"
+msgstr ""
+
+msgid "1st"
+msgstr ""
+
+msgid "2nd"
+msgstr ""
+
+msgid "3rd"
+msgstr ""
+
+msgid "4th"
+msgstr ""
+
+msgid "5th"
+msgstr ""
+
+msgid "Last"
+msgstr ""
+
+msgid "January"
+msgstr ""
+
+msgid "February"
+msgstr ""
+
+msgid "March"
+msgstr ""
+
+msgid "April"
+msgstr ""
+
+msgid "May"
+msgstr ""
+
+msgid "June"
+msgstr ""
+
+msgid "July"
+msgstr ""
+
+msgid "August"
+msgstr ""
+
+msgid "September"
+msgstr ""
+
+msgid "October"
+msgstr ""
+
+msgid "November"
+msgstr ""
+
+msgid "December"
+msgstr ""
+
+msgid "daily"
+msgstr ""
+
+msgid "weekly"
+msgstr ""
+
+msgid "monthly"
+msgstr ""
+
+msgid "yearly"
+msgstr ""
+
+msgid "Repeats"
+msgstr ""
+
+msgid "days"
+msgstr ""
+
+msgid "weeks"
+msgstr ""
+
+msgid "months"
+msgstr ""
+
+msgid "years"
+msgstr ""
+
+msgid "every"
+msgstr ""
+
+msgid "on"
+msgstr ""
+
+msgid "on day"
+msgstr ""
+
+msgid "on the"
+msgstr ""
+
+msgid "in"
+msgstr ""
+
+msgid "times"
+msgstr ""
+
+msgid "until"
+msgstr ""
+
+msgid "Repeat"
+msgstr ""
+
+msgid "Weekly"
+msgstr ""
+
+msgid "Monthly"
+msgstr ""
+
+msgid "Yearly"
+msgstr ""
+
+msgid "Every"
+msgstr ""
+
+msgid "day(s)"
+msgstr ""
+
+msgid "week(s)"
+msgstr ""
+
+msgid "month(s)"
+msgstr ""
+
+msgid "year(s)"
+msgstr ""
+
+msgid "On Days"
+msgstr ""
+
+msgid "Repeat on"
+msgstr ""
+
+msgid "Day of month"
+msgstr ""
+
+msgid "e.g."
+msgstr ""
+
+msgid "day"
+msgstr ""
+
+msgid "Day of week"
+msgstr ""
+
+msgid "Which"
+msgstr ""
+
+msgid "Weekday"
+msgstr ""
+
+msgid "Ends"
+msgstr ""
+
+msgid "After"
+msgstr ""
+
+msgid "On Date"
+msgstr ""
+
+msgid "occurrences"
+msgstr ""
+
+msgid "Hide advanced options"
+msgstr ""
+
+msgid "Advanced options"
+msgstr ""
+
+msgid "Position in set (BYSETPOS)"
+msgstr ""
+
+msgid "Filters recurrence set by position. E.g., with BYDAY=FR and BYSETPOS=-1: last Friday of the month."
+msgstr ""
+
+msgid "Week start day (WKST)"
+msgstr ""
+
+msgid "Affects how weekly recurrence counts weeks. Default is Monday."
+msgstr ""
+
+msgid "Restrict to months (BYMONTH)"
+msgstr ""
+
+msgid "Shared calendar created successfully."
+msgstr ""
+
+msgid "Failed to create shared calendar."
+msgstr ""
+
+msgid "Shared calendar updated."
+msgstr ""
+
+msgid "Failed to update shared calendar."
+msgstr ""
+
+msgid "Delete shared calendar"
+msgstr ""
+
+msgid "This will also remove all its events."
+msgstr ""
+
+msgid "Shared calendar deleted."
+msgstr ""
+
+msgid "Failed to delete shared calendar."
+msgstr ""
+
+msgid "Loading shared calendars..."
+msgstr ""
+
+msgid "Create Shared Calendar"
+msgstr ""
+
+msgid "Shared calendars allow multiple users to see events posted to a common calendar. Users must subscribe to see events."
+msgstr ""
+
+msgid "Creating..."
+msgstr ""
+
+msgid "Create Calendar"
+msgstr ""
+
+msgid "Admin"
+msgstr ""
+
+msgid "No shared calendars found. Create one above."
+msgstr ""
+
+msgid "Users can subscribe to shared calendars from the \"My Subscriptions\" page to see events on their calendar."
+msgstr ""
+
+msgid "Failed to load submissions."
+msgstr ""
+
+#. translators: %s: event title
+#, js-format
+msgid "\"%s\" has been approved."
+msgstr ""
+
+#. translators: %s: event title
+#, js-format
+msgid "Are you sure you want to reject \"%s\"? This will permanently delete the event."
+msgstr ""
+
+#. translators: %s: event title
+#, js-format
+msgid "\"%s\" has been rejected."
+msgstr ""
+
+msgid "Loading submissions..."
+msgstr ""
+
+msgid "No pending submissions."
+msgstr ""
+
+msgid "Date/Time"
+msgstr ""
+
+msgid "Submitted By"
+msgstr ""
+
+msgid "An error occurred while submitting your event."
+msgstr ""
+
+msgid "15 minutes"
+msgstr ""
+
+msgid "30 minutes"
+msgstr ""
+
+msgid "45 minutes"
+msgstr ""
+
+msgid "1 hour"
+msgstr ""
+
+msgid "1.5 hours"
+msgstr ""
+
+msgid "2 hours"
+msgstr ""
+
+msgid "3 hours"
+msgstr ""
+
+msgid "4 hours"
+msgstr ""
+
+msgid "8 hours"
+msgstr ""
+
+msgid "Submit an Event"
+msgstr ""
+
+msgid "Duration"
+msgstr ""
+
+msgid "Submitting..."
+msgstr ""
+
+msgid "Submit Event"
+msgstr ""
+
+msgid "Tags"
+msgstr ""
+
+msgid "Share:"
+msgstr ""
+
+msgid "View on Google Maps"
+msgstr ""
+
+msgid "View on OpenStreetMap"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+#. translators: %d is the number of hidden items.
+#, js-format
+msgid "%d hidden"
+msgid_plural "%d hidden"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Search…"
+msgstr ""
+
+msgid "No matches"
+msgstr ""
+
+msgid "Select all"
+msgstr ""
+
+msgid "Filter events"
+msgstr ""
+
+msgid "Tag"
+msgstr ""
+
+msgid "Clear filters"
+msgstr ""
+
+msgid "Uncategorized"
+msgstr ""
+
+msgid "Loading events..."
+msgstr ""
+
+msgid "No events in this period."
+msgstr ""
+
+msgid "View Event Details"
+msgstr ""
+
+msgid "Download ICS"
+msgstr ""
+
+msgid "Download .ics"
+msgstr ""
+
+msgid "Add to:"
+msgstr ""
+
+msgid "Today"
+msgstr ""
+
+msgid "Download visible events as .ics file"
+msgstr ""
+
+msgid "Export .ics"
+msgstr ""
+
+msgid "Print calendar"
+msgstr ""
+
+msgid "Print"
+msgstr ""
+
+msgid "Add a new event"
+msgstr ""
+
+msgid "Add Event"
+msgstr ""
+
+msgid "Search events..."
+msgstr ""
+
+msgid "No upcoming events."
+msgstr ""
+
+msgid "Current User (dynamic)"
+msgstr ""
+
+msgid "All Categories"
+msgstr ""
+
+msgid "Current month"
+msgstr ""
+
+msgid "YYYY-MM format (e.g. 2026-03). Leave empty for current month."
+msgstr ""
+
+msgid "Filter by Users"
+msgstr ""
+
+msgid "Show Category Filter"
+msgstr ""
+
+msgid "Display category checkboxes so visitors can toggle event visibility."
+msgstr ""
+
+msgid "Let visitors filter by tag, and by venue and organizer where available."
+msgstr ""
+
+msgid "View: "
+msgstr ""
+
+msgid "Category: "
+msgstr ""
+
+msgid "The interactive calendar will render on your live site."
+msgstr ""
+
+msgid "No upcoming events found."
+msgstr ""
+
+msgid "Event Settings"
+msgstr ""
+
+msgid "Date Range"
+msgstr ""
+
+msgid "Next 7 days"
+msgstr ""
+
+msgid "Next 30 days"
+msgstr ""
+
+msgid "Next 90 days"
+msgstr ""
+
+msgid "Next 365 days"
+msgstr ""
+
+msgid "Display Options"
+msgstr ""
+
+msgid "Next"
+msgstr ""
+
+msgid "Error updating event: "
+msgstr ""
+
+msgid "Error duplicating event: "
+msgstr ""
+
+msgid "Error deleting event: "
+msgstr ""
+
+msgid "+ Add Event"
+msgstr ""
+
+msgid "Download visible events as CSV spreadsheet"
+msgstr ""
+
+msgid "Export CSV"
+msgstr ""
+
+msgid "All Calendars"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Global Holiday"
+msgstr ""
+
+msgid "View Event Page"
+msgstr ""
+
+msgid "Latitude"
+msgstr ""
+
+msgid "Longitude"
+msgstr ""
+
+msgid "Submit Event Form"
+msgstr ""
+
+msgid "A frontend event submission form will render here for logged-in users."
+msgstr ""
+
+msgctxt "block title"
+msgid "WebCalendar"
+msgstr ""
+
+msgctxt "block description"
+msgid "Interactive calendar view for WebCalendar events."
+msgstr ""
+
+msgctxt "block title"
+msgid "Submit Event"
+msgstr ""
+
+msgctxt "block description"
+msgid "Frontend event submission form for WebCalendar."
+msgstr ""
+
+msgctxt "block title"
+msgid "Upcoming Events"
+msgstr ""
+
+msgctxt "block description"
+msgid "Display a list of upcoming events from WebCalendar."
+msgstr ""

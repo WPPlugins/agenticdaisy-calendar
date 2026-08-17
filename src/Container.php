@@ -27,6 +27,7 @@ use WebCalendar\Core\Domain\Service\ConflictDetector;
 use WebCalendar\Core\Infrastructure\Persistence\PdoCategoryRepository;
 use WebCalendar\Core\Infrastructure\Persistence\PdoResourceRepository;
 use WebCalendar\Core\Application\Service\EventService;
+use WebCalendar\Core\Application\Service\EventDuplicationService;
 use WebCalendar\Core\Application\Service\PermissionService;
 use WebCalendar\Core\Application\Service\CategoryService;
 use WebCalendar\Core\Application\Service\RecurrenceService;
@@ -49,6 +50,7 @@ use WebCalendar\Core\Infrastructure\ICal\EventMapper;
  * @method \WebCalendar\Core\Domain\Repository\UserRepositoryInterface get_user_repository()
  * @method \WebCalendar\WP\Bridge\WpParticipantRepository get_participant_repository()
  * @method \WebCalendar\WP\Bridge\WpReminderRepository get_reminder_repository()
+ * @method \WebCalendar\Core\Domain\Repository\ReminderRepositoryInterface get_core_reminder_repository()
  * @method \WebCalendar\Core\Domain\Repository\ResourceRepositoryInterface get_resource_repository()
  * @method \WebCalendar\WP\Bridge\WpEmailTemplate get_email_template()
  * @method \WebCalendar\WP\Bridge\WpAuthService get_auth_service()
@@ -57,7 +59,13 @@ use WebCalendar\Core\Infrastructure\ICal\EventMapper;
  * @method \WebCalendar\WP\License\License get_license()
  * @method \WebCalendar\Core\Domain\Repository\EventRepositoryInterface get_event_repository()
  * @method \WebCalendar\Core\Domain\Repository\CategoryRepositoryInterface get_category_repository()
+ * @method \WebCalendar\Core\Domain\Repository\VenueRepositoryInterface get_venue_repository()
+ * @method \WebCalendar\Core\Domain\Repository\OrganizerRepositoryInterface get_organizer_repository()
+ * @method \WebCalendar\Core\Domain\Repository\SiteExtraRepositoryInterface get_site_extra_repository()
+ * @method \WebCalendar\Core\Application\Service\SiteExtraService get_site_extra_service()
+ * @method \WebCalendar\Core\Application\Service\SearchService get_search_service()
  * @method \WebCalendar\Core\Application\Service\EventService get_event_service()
+ * @method \WebCalendar\Core\Application\Service\EventDuplicationService get_event_duplication_service()
  * @method \WebCalendar\Core\Application\Service\PermissionService get_permission_service()
  * @method \WebCalendar\Core\Application\Service\CategoryService get_category_service()
  * @method \WebCalendar\Core\Application\Service\RecurrenceService get_recurrence_service()
@@ -172,6 +180,18 @@ class Container {
 		return $this->get( 'reminder_repository' );
 	}
 
+	/**
+	 * The core repository itself, not the WpReminderRepository bridge.
+	 *
+	 * The bridge exposes only the two methods ReminderProcessor needs and
+	 * does not implement ReminderRepositoryInterface, so core services that
+	 * do take the interface — EventDuplicationService — need this instead.
+	 */
+	public function get_core_reminder_repository(): \WebCalendar\Core\Domain\Repository\ReminderRepositoryInterface {
+		/** @var \WebCalendar\Core\Domain\Repository\ReminderRepositoryInterface */
+		return $this->get( 'core_reminder_repository' );
+	}
+
 	public function get_resource_repository(): \WebCalendar\Core\Domain\Repository\ResourceRepositoryInterface {
 		/** @var \WebCalendar\Core\Domain\Repository\ResourceRepositoryInterface */
 		return $this->get( 'resource_repository' );
@@ -215,6 +235,11 @@ class Container {
 	public function get_event_service(): \WebCalendar\Core\Application\Service\EventService {
 		/** @var \WebCalendar\Core\Application\Service\EventService */
 		return $this->get( 'event_service' );
+	}
+
+	public function get_event_duplication_service(): \WebCalendar\Core\Application\Service\EventDuplicationService {
+		/** @var \WebCalendar\Core\Application\Service\EventDuplicationService */
+		return $this->get( 'event_duplication_service' );
 	}
 
 	public function get_permission_service(): \WebCalendar\Core\Application\Service\PermissionService {
@@ -345,12 +370,13 @@ class Container {
 			case 'participant_repository':
 				return new WpParticipantRepository( $this->get_event_repository() );
 
-			case 'reminder_repository':
+			case 'core_reminder_repository':
 				/** @var \PDO $pdo */
 				$pdo = $this->get_pdo();
-				return new WpReminderRepository(
-					new PdoReminderRepository( $pdo, $wpdb->prefix )
-				);
+				return new PdoReminderRepository( $pdo, $wpdb->prefix );
+
+			case 'reminder_repository':
+				return new WpReminderRepository( $this->get_core_reminder_repository() );
 
 			case 'resource_repository':
 				/** @var \PDO $pdo */
@@ -382,8 +408,45 @@ class Container {
 				$pdo = $this->get_pdo();
 				return new PdoCategoryRepository( $pdo, $wpdb->prefix );
 
+			case 'venue_repository':
+				$pdo = $this->get_pdo();
+				return new \WebCalendar\Core\Infrastructure\Persistence\PdoVenueRepository( $pdo, $wpdb->prefix );
+
+			case 'organizer_repository':
+				$pdo = $this->get_pdo();
+				return new \WebCalendar\Core\Infrastructure\Persistence\PdoOrganizerRepository( $pdo, $wpdb->prefix );
+
+			case 'site_extra_repository':
+				$pdo = $this->get_pdo();
+				return new \WebCalendar\Core\Infrastructure\Persistence\PdoSiteExtraRepository( $pdo, $wpdb->prefix );
+
+			case 'site_extra_service':
+				return new \WebCalendar\Core\Application\Service\SiteExtraService( $this->get_site_extra_repository() );
+
+			case 'search_service':
+				return new \WebCalendar\Core\Application\Service\SearchService(
+					$this->get_event_repository(),
+					$this->get_logger()
+				);
+
 			case 'event_service':
 				return new EventService( $this->get_event_repository(), $this->get_user_repository(), $this->get_logger() );
+
+			case 'event_duplication_service':
+				// The site-extra repository was null here for a release,
+				// justified by a comment saying the plugin had no
+				// custom-fields surface. Once it grew one, the null quietly
+				// meant every "Duplicate" produced a copy missing its
+				// custom-field values — the service is built to copy them
+				// and was never handed the means.
+				return new EventDuplicationService(
+					$this->get_event_repository(),
+					$this->get_category_repository(),
+					$this->get_core_reminder_repository(),
+					$this->get_site_extra_repository(),
+					$this->get_activity_log_service(),
+					$this->get_logger()
+				);
 
 			case 'permission_service':
 				return new PermissionService( $this->get_permission_repository() );

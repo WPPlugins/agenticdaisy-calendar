@@ -31,6 +31,7 @@ class EventTransformer {
 				'color' => null,
 			];
 			$featured_image_id = $preloaded['featured_image_id'] ?? 0;
+			$tags              = $preloaded['tags'] ?? [];
 		} else {
 			$container         = Container::get_instance();
 			$participant_repo  = $container->get_participant_repository();
@@ -39,6 +40,7 @@ class EventTransformer {
 			$category          = $this->get_category_for_event( $event );
 			$fi_raw            = get_option( 'webcal_featured_image_' . $event->id()->value(), 0 );
 			$featured_image_id = is_numeric( $fi_raw ) ? (int) $fi_raw : 0;
+			$tags              = $this->get_tags_for_event( $event );
 		}
 
 		// Resolve featured image ID to URL
@@ -100,9 +102,15 @@ class EventTransformer {
 			'attachments'        => $resolved_attachments,
 			'category_id'        => $safe_category['id'],
 			'category_color'     => $safe_category['color'],
+			'tags'               => $this->normalize_tag_names( $tags ),
+			'conference_url'     => $event->conferenceUrl(),
+			'conference_label'   => $event->conferenceLabel(),
 			'status'             => $event->status(),
 			'featured_image_id'  => $featured_image_id > 0 ? $featured_image_id : null,
 			'featured_image_url' => $featured_image_url !== '' ? $featured_image_url : null,
+			'venue'              => $this->venue_payload( $event ),
+			'organizer'          => $this->organizer_payload( $event ),
+			'extras'             => $this->extras_payload( $event ),
 		];
 	}
 
@@ -151,10 +159,16 @@ class EventTransformer {
 			// per assigning user), so read them as the creator, not the viewer —
 			// otherwise the event shows uncategorised to other users.
 			$categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
-			if ( ! empty( $categories ) ) {
+			foreach ( $categories as $category ) {
+				// getForEvent() returns tags too — they share the junction
+				// table. Taking [0] blindly would report a tag (and its null
+				// colour) as the event's category.
+				if ( $category->isTag() ) {
+					continue;
+				}
 				return [
-					'id'    => $categories[0]->id(),
-					'color' => $categories[0]->color(),
+					'id'    => $category->id(),
+					'color' => $category->color(),
 				];
 			}
 			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- category lookup is non-critical
@@ -267,5 +281,215 @@ class EventTransformer {
 			array_map( fn( int $id ) => new \WebCalendar\Core\Domain\ValueObject\EventId( $id ), $event_ids ),
 			$user_login
 		);
+	}
+
+	/**
+	 * Batch-load tag names per event.
+	 *
+	 * Events with no tags are absent from the map, matching
+	 * getForEventsBatch(); callers use `?? []`.
+	 *
+	 * @param int[] $event_ids Event IDs.
+	 * @param string $user_login Assignment owner to read as.
+	 * @return array<int, list<array{id: int, name: string}>>
+	 */
+	public function get_tags_batch( array $event_ids, string $user_login ): array {
+		if ( empty( $event_ids ) ) {
+			return [];
+		}
+
+		$category_repo = Container::get_instance()->get_category_repository();
+		return $category_repo->getTagsForEventsBatch(
+			array_map( fn( int $id ) => new \WebCalendar\Core\Domain\ValueObject\EventId( $id ), $event_ids ),
+			$user_login
+		);
+	}
+
+	/**
+	 * Flatten either wire shape — the `{id, name}` rows the repository and
+	 * batch loader produce, or bare name strings — to a list of names.
+	 *
+	 * @param mixed $tags Raw tags from a preload or a repository read.
+	 * @return list<string>
+	 */
+	private function normalize_tag_names( $tags ): array {
+		if ( ! is_array( $tags ) ) {
+			return [];
+		}
+
+		$names = [];
+		foreach ( $tags as $tag ) {
+			if ( is_array( $tag ) && isset( $tag['name'] ) && is_scalar( $tag['name'] ) ) {
+				$names[] = (string) $tag['name'];
+			} elseif ( is_scalar( $tag ) ) {
+				$names[] = (string) $tag;
+			}
+		}
+
+		return $names;
+	}
+
+	/**
+	 * Tag names assigned to a single event, read as its creator for the same
+	 * reason categories are.
+	 *
+	 * @return list<array{id: int, name: string}>
+	 */
+	public function get_tags_for_event( Event $event ): array {
+		try {
+			$category_repo = Container::get_instance()->get_category_repository();
+			$tags          = $category_repo->getTagsForEvent( $event->id(), $event->createdBy() );
+			return array_values(
+				array_map(
+					static fn( $tag ): array => [
+						'id'   => $tag->id(),
+						'name' => $tag->name(),
+					],
+					$tags
+				)
+			);
+			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- tags are non-critical
+		} catch ( \Exception $e ) {
+			// Tags unavailable; show the event without them.
+		}
+		return [];
+	}
+	/**
+	 * Venue and organizer lookups, resolved once per request.
+	 *
+	 * A month view transforms hundreds of events, so a findById() per event
+	 * would be a textbook N+1 against two tables that hold tens of rows. Both
+	 * are read whole and indexed by id on first use; the transformer lives
+	 * for one request, so the cache expires with it.
+	 *
+	 * @var array<int, \WebCalendar\Core\Domain\Entity\Venue>|null
+	 */
+	private ?array $venues = null;
+
+	/** @var array<int, \WebCalendar\Core\Domain\Entity\Organizer>|null */
+	private ?array $organizers = null;
+
+	/**
+	 * The event's venue, or null when it has none or the row is gone.
+	 *
+	 * A deleted venue leaves cal_venue_id pointing at nothing. That must
+	 * render as "no venue", not as a failed request.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private function venue_payload( Event $event ): ?array {
+		$id = $event->venueId()?->value();
+		if ( null === $id ) {
+			return null;
+		}
+
+		if ( null === $this->venues ) {
+			$this->venues = [];
+			try {
+				foreach ( Container::get_instance()->get_venue_repository()->findAll() as $venue ) {
+					$this->venues[ $venue->id()->value() ] = $venue;
+				}
+				// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- a place lookup is not worth failing the event over
+			} catch ( \Exception $e ) {
+				// Venue unavailable; the event still renders without it.
+			}
+		}
+
+		$venue = $this->venues[ $id ] ?? null;
+		if ( null === $venue ) {
+			return null;
+		}
+
+		return [
+			'id'        => $venue->id()->value(),
+			'name'      => $venue->name(),
+			'address'   => $venue->address(),
+			'city'      => $venue->city(),
+			'state'     => $venue->state(),
+			'zip'       => $venue->zip(),
+			'country'   => $venue->country(),
+			'latitude'  => $venue->latitude(),
+			'longitude' => $venue->longitude(),
+			'url'       => $venue->url(),
+			'phone'     => $venue->phone(),
+		];
+	}
+
+	/**
+	 * The event's organizer, or null when it has none or the row is gone.
+	 *
+	 * Contact details are included. They describe an organisation, the site
+	 * owner typed them in for publication, and the event page shows them —
+	 * withholding them here while printing them there would be theatre. The
+	 * /organizers list endpoint stays id-and-name, because it only feeds a
+	 * picker and has no reason to hand out addresses in bulk.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private function organizer_payload( Event $event ): ?array {
+		$id = $event->organizerId()?->value();
+		if ( null === $id ) {
+			return null;
+		}
+
+		if ( null === $this->organizers ) {
+			$this->organizers = [];
+			try {
+				foreach ( Container::get_instance()->get_organizer_repository()->findAll() as $organizer ) {
+					$this->organizers[ $organizer->id()->value() ] = $organizer;
+				}
+				// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- a place lookup is not worth failing the event over
+			} catch ( \Exception $e ) {
+				// Organizer unavailable; the event still renders without it.
+			}
+		}
+
+		$organizer = $this->organizers[ $id ] ?? null;
+		if ( null === $organizer ) {
+			return null;
+		}
+
+		return [
+			'id'    => $organizer->id()->value(),
+			'name'  => $organizer->name(),
+			'email' => $organizer->email(),
+			'phone' => $organizer->phone(),
+			'url'   => $organizer->url(),
+		];
+	}
+	/**
+	 * The event's custom field values, keyed by field name.
+	 *
+	 * Read per event rather than batched: unlike venues and organizers, which
+	 * are a handful of rows shared by everything, extras are per-event and a
+	 * batched read would be a second query returning the same total number of
+	 * rows. Sites with no fields defined pay nothing — the lookup is skipped
+	 * entirely rather than querying for values that cannot be rendered.
+	 *
+	 * @return array<string, string>
+	 */
+	private function extras_payload( Event $event ): array {
+		if ( array() === \WebCalendar\WP\SiteExtraFields::names() ) {
+			return array();
+		}
+
+		try {
+			$values = Container::get_instance()->get_site_extra_service()
+				->getExtrasForEvent( $event->id()->value() );
+			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- custom fields are not worth failing the event over
+		} catch ( \Exception $e ) {
+			return array();
+		}
+
+		$payload = array();
+		foreach ( \WebCalendar\WP\SiteExtraFields::all() as $field ) {
+			$value = $values[ $field['name'] ] ?? null;
+			if ( null === $value || '' === $value ) {
+				continue;
+			}
+			$payload[ $field['name'] ] = is_scalar( $value ) ? (string) $value : '';
+		}
+
+		return $payload;
 	}
 }

@@ -108,16 +108,24 @@ final class WebCalCommand {
 
 		$events = $event_service->getEventsInDateRange( $range );
 
+		// Categories and tags come back together; the export keeps them apart
+		// so X-WEBCAL-TAGS can record which of the names were tags.
 		$category_map = [];
+		$tag_map      = [];
 		foreach ( $events as $event ) {
-			$eid  = $event->id()->value();
-			$cats = $category_repo->getForEvent( $event->id(), $event->createdBy() );
-			if ( ! empty( $cats ) ) {
-				$category_map[ $eid ] = array_map( fn( $c ) => $c->name(), $cats );
+			$eid   = $event->id()->value();
+			$split = \WebCalendar\WP\EventLabels::partition(
+				$category_repo->getForEvent( $event->id(), $event->createdBy() )
+			);
+			if ( array() !== $split['categories'] ) {
+				$category_map[ $eid ] = $split['categories'];
+			}
+			if ( array() !== $split['tags'] ) {
+				$tag_map[ $eid ] = $split['tags'];
 			}
 		}
 
-		$ics   = $export_svc->exportIcal( $events, $category_map );
+		$ics   = $export_svc->exportIcal( $events, $category_map, $tag_map );
 		$count = iterator_count( $events );
 
 		if ( isset( $args[0] ) && $args[0] !== '' ) {
@@ -334,51 +342,299 @@ final class WebCalCommand {
 	}
 
 	/**
-	 * Migrate a WebCalendar 1.9 database export into this site.
-	 *
-	 * Reads a SQL dump of the legacy webcal_* tables straight from disk, so it
-	 * is NOT limited by upload_max_filesize / post_max_size — the way to import
-	 * a large legacy calendar that the admin wizard cannot accept.
+	 * Migrate another calendar system's data into this site.
 	 *
 	 * ## OPTIONS
 	 *
-	 * <file>
-	 * : Path to the .sql export (WebCalendar 1.9 "Export for WordPress", or a
-	 *   plain mysqldump of the webcal_* tables).
+	 * <source>
+	 * : What to migrate from: 'legacy' (a WebCalendar 1.9 .sql export; pass the
+	 *   file as the second argument) or 'tec' (The Events Calendar data already
+	 *   in this site's database). A bare .sql path is accepted as an alias for
+	 *   'legacy <file>' for backwards compatibility.
+	 *
+	 * [<file>]
+	 * : For 'legacy': path to the .sql export (WebCalendar 1.9 "Export for
+	 *   WordPress", or a plain mysqldump of the webcal_* tables). Read straight
+	 *   from disk, so it is NOT limited by upload_max_filesize.
 	 *
 	 * [--map=<json>]
-	 * : JSON object mapping legacy logins to WordPress logins, e.g.
-	 *   '{"jsmith":"john"}'. Unlisted legacy users auto-map to a WordPress
+	 * : legacy only. JSON object mapping legacy logins to WordPress logins,
+	 *   e.g. '{"jsmith":"john"}'. Unlisted legacy users auto-map to a WordPress
 	 *   account with the same login when one exists.
 	 *
 	 * [--create-missing]
-	 * : Create WordPress accounts for legacy users with no matching login
-	 *   (each gets a password-setup email). Otherwise their events are skipped.
+	 * : legacy only. Create WordPress accounts for legacy users with no
+	 *   matching login (each gets a password-setup email). Otherwise their
+	 *   events are skipped.
 	 *
 	 * [--include=<list>]
-	 * : Comma-separated extras to import. Accepts: categories, reminders,
-	 *   layers, remote_cals, site_extras. Default: all.
+	 * : legacy only. Comma-separated extras to import. Accepts: categories,
+	 *   reminders, layers, remote_cals, site_extras. Default: all.
+	 *
+	 * [--organizer=<mode>]
+	 * : tec only. What to do with organizer contact details: 'description'
+	 *   (append to the event description; default) or 'drop'.
+	 *
+	 * [--calendar=<login>]
+	 * : tec only. Assign every imported event to this shared calendar instead
+	 *   of each event's original author. Must be an existing shared calendar
+	 *   login; validated before anything is written.
 	 *
 	 * [--dry-run]
-	 * : Parse and report what would be imported, without writing anything.
+	 * : Analyze and report what would be imported, without writing anything.
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp webcal migrate webcal-export.sql
-	 *     wp webcal migrate dump.sql --create-missing
-	 *     wp webcal migrate dump.sql --map='{"jsmith":"john"}' --include=categories,reminders
-	 *     wp webcal migrate dump.sql --dry-run
+	 *     wp webcal migrate legacy webcal-export.sql
+	 *     wp webcal migrate legacy dump.sql --create-missing --include=categories,reminders
+	 *     wp webcal migrate tec --user=admin
+	 *     wp webcal migrate tec --organizer=drop --dry-run
+	 *     wp webcal migrate tec --user=admin --calendar=community-events
+	 *     wp webcal migrate dump.sql   # legacy back-compat form
 	 *
 	 * @subcommand migrate
 	 *
 	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
+	 *
+	 * @param array<int, string> $args Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function migrate( array $args, array $assoc_args ): void {
+		$source = $args[0] ?? '';
+		if ( 'tec' === $source ) {
+			$this->migrate_tec( $assoc_args );
+			return;
+		}
+		if ( 'legacy' === $source ) {
+			$this->migrate_legacy( array_slice( $args, 1 ), $assoc_args );
+			return;
+		}
+		// Back-compat: `wp webcal migrate <file.sql>` predates the source
+		// argument and always meant the 1.9 migration.
+		$this->migrate_legacy( $args, $assoc_args );
+	}
+
+	/**
+	 * Import The Events Calendar data through the same engine as the wizard.
+	 *
+	 * @psalm-suppress RedundantCastGivenDocblockType -- WP-CLI passes bools for
+	 * flags despite the array<string, string> shape; defensive coercion stays.
+	 *
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	private function migrate_tec( array $assoc_args ): void {
+		$organizer = isset( $assoc_args['organizer'] ) ? (string) $assoc_args['organizer'] : 'description';
+		if ( ! in_array( $organizer, array( 'description', 'drop' ), true ) ) {
+			\WP_CLI::error( "--organizer must be 'description' or 'drop'." );
+			return;
+		}
+
+		$calendar = isset( $assoc_args['calendar'] ) && '' !== $assoc_args['calendar'] ? (string) $assoc_args['calendar'] : null;
+
+		$tab      = $this->tec_tab();
+		$analysis = $tab->analyze();
+		if ( ! $analysis['available'] ) {
+			\WP_CLI::error( 'No data from The Events Calendar was found in this site\'s database.' );
+			return;
+		}
+
+		$publish = $analysis['status_counts']['publish'] ?? 0;
+		if ( isset( $assoc_args['dry-run'] ) ) {
+			if ( null !== $calendar && ! isset( $tab->shared_calendars()[ $calendar ] ) ) {
+				\WP_CLI::error( sprintf( 'Unknown shared calendar "%s".', $calendar ) );
+				return;
+			}
+			\WP_CLI::log(
+				sprintf(
+					'Dry run: %d published events (%d recurring, %d with a venue, %d with an organizer), %d categories. Unpublished events are not imported.',
+					$publish,
+					(int) $analysis['recurring'],
+					(int) $analysis['with_venue'],
+					(int) $analysis['with_organizer'],
+					(int) $analysis['categories']
+				)
+			);
+			if ( null !== $calendar ) {
+				\WP_CLI::log( sprintf( 'Events would be assigned to the shared calendar "%s".', $calendar ) );
+			}
+			return;
+		}
+
+		try {
+			$report = $tab->run_import( 'description' === $organizer, $calendar );
+		} catch ( \InvalidArgumentException $e ) {
+			// Target validation happens before anything is written.
+			\WP_CLI::error( $e->getMessage() );
+			return;
+		} catch ( \Throwable $e ) {
+			\WP_CLI::error( 'Import failed; no events were imported: ' . $e->getMessage() . ' (events whose TEC author no longer exists need --user to assign an owner)' );
+			return;
+		}
+
+		foreach ( $report['warnings'] as $warning ) {
+			\WP_CLI::warning( $warning );
+		}
+		if ( $report['instances'] > 0 ) {
+			\WP_CLI::log( sprintf( '%d occurrences of non-convertible recurring events were imported as individual events.', (int) $report['instances'] ) );
+		}
+		\WP_CLI::success(
+			sprintf(
+				'Imported %d events (%d duplicates skipped), %d categories and %d tags created. Undo is available on the Import screen.',
+				(int) $report['imported'],
+				(int) $report['duplicates'],
+				(int) $report['categories'],
+				(int) $report['tags']
+			)
+		);
+	}
+
+	/**
+	 * Keep WebCalendar in sync with The Events Calendar — the side-by-side
+	 * trial (STATUS.md § TEC Import, Epic 8). One-way: TEC wins, TEC data
+	 * is never modified.
+	 *
+	 * ## OPTIONS
+	 *
+	 * <source>
+	 * : Only 'tec' is supported.
+	 *
+	 * [--enable]
+	 * : Turn scheduled sync on. Combine with --interval, --organizer and
+	 *   --calendar; a later run with different values reconfigures it.
+	 *
+	 * [--disable]
+	 * : Turn scheduled sync off. Mirrored events stay as they are.
+	 *
+	 * [--interval=<interval>]
+	 * : With --enable: 'hourly' (default), 'twicedaily' or 'daily'.
+	 *
+	 * [--organizer=<mode>]
+	 * : With --enable: 'description' (append organizer details; default)
+	 *   or 'drop' — match the choice made at import time.
+	 *
+	 * [--calendar=<login>]
+	 * : With --enable: assign synced events to this shared calendar.
+	 *   Validated before anything is saved.
+	 *
+	 * [--dry-run]
+	 * : Without --enable/--disable: report what a cycle would look at,
+	 *   without writing anything.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp webcal sync tec                          # one cycle now
+	 *     wp webcal sync tec --dry-run
+	 *     wp webcal sync tec --enable --interval=hourly
+	 *     wp webcal sync tec --enable --organizer=drop --calendar=community-events
+	 *     wp webcal sync tec --disable
+	 *
+	 * @subcommand sync
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
+	 *
+	 * @param array<int, string>    $args       Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function sync( array $args, array $assoc_args ): void {
+		if ( 'tec' !== ( $args[0] ?? '' ) ) {
+			\WP_CLI::error( "Only 'tec' is supported: wp webcal sync tec" );
+			return;
+		}
+
+		$tab       = $this->tec_tab();
+		$scheduler = $tab->scheduler();
+
+		if ( isset( $assoc_args['disable'] ) ) {
+			$settings = $scheduler->settings();
+			$scheduler->configure( false, $settings['interval'], $settings['append_organizer'], $settings['target_login'] );
+			\WP_CLI::success( 'Scheduled TEC sync is off. Mirrored events stay as they are.' );
+			return;
+		}
+
+		if ( isset( $assoc_args['enable'] ) ) {
+			$organizer = $assoc_args['organizer'] ?? 'description';
+			if ( ! in_array( $organizer, array( 'description', 'drop' ), true ) ) {
+				\WP_CLI::error( "--organizer must be 'description' or 'drop'." );
+				return;
+			}
+			$interval = $assoc_args['interval'] ?? 'hourly';
+			$calendar = isset( $assoc_args['calendar'] ) && '' !== $assoc_args['calendar'] ? $assoc_args['calendar'] : null;
+			if ( null !== $calendar && ! isset( $tab->shared_calendars()[ $calendar ] ) ) {
+				\WP_CLI::error( sprintf( 'Unknown shared calendar "%s".', $calendar ) );
+				return;
+			}
+
+			try {
+				$scheduler->configure( true, $interval, 'description' === $organizer, $calendar );
+			} catch ( \InvalidArgumentException $e ) {
+				\WP_CLI::error( $e->getMessage() );
+				return;
+			}
+			\WP_CLI::success(
+				sprintf(
+					'Scheduled TEC sync is on (%s). Keep both plugins active while you compare; edits made in WebCalendar to mirrored events are overwritten each cycle.',
+					$interval
+				)
+			);
+			return;
+		}
+
+		if ( isset( $assoc_args['dry-run'] ) ) {
+			$analysis = $tab->analyze();
+			if ( ! $analysis['available'] ) {
+				\WP_CLI::error( 'No data from The Events Calendar was found in this site\'s database.' );
+				return;
+			}
+			\WP_CLI::log(
+				sprintf(
+					'Dry run: a cycle would examine %d published events, mirror changes onto the imported ones, and sweep mirrored events whose TEC post is gone. Nothing was written.',
+					$analysis['status_counts']['publish'] ?? 0
+				)
+			);
+			return;
+		}
+
+		try {
+			$report = $scheduler->run_now();
+		} catch ( \RuntimeException $e ) {
+			\WP_CLI::error( $e->getMessage() );
+			return;
+		} catch ( \Throwable $e ) {
+			\WP_CLI::error( 'Sync failed; nothing was written: ' . $e->getMessage() );
+			return;
+		}
+
+		foreach ( $report['warnings'] as $warning ) {
+			\WP_CLI::warning( $warning );
+		}
+		\WP_CLI::success(
+			sprintf(
+				'Sync complete: %d added, %d updated, %d removed, %d unchanged (%d skipped).',
+				$report['added'],
+				$report['updated'],
+				$report['removed'],
+				$report['unchanged'],
+				$report['skipped']
+			)
+		);
+	}
+
+	/**
+	 * The wizard tab doubling as the CLI engine. Seam for tests.
+	 */
+	protected function tec_tab(): \WebCalendar\WP\Admin\TecMigrationTab {
+		return \WebCalendar\WP\Admin\TecMigrationTab::create();
+	}
+
+	/**
+	 * The WebCalendar 1.9 migration flow (see the migrate docblock).
 	 *
 	 * @psalm-suppress RedundantCastGivenDocblockType -- defensive coercion PHPStan Level 9 needs.
 	 *
 	 * @param array<int, string> $args Positional arguments.
 	 * @param array<string, string> $assoc_args Associative arguments.
 	 */
-	public function migrate( array $args, array $assoc_args ): void {
+	private function migrate_legacy( array $args, array $assoc_args ): void {
 		$file = $args[0] ?? '';
 		$fs   = $this->filesystem();
 		if ( '' === $file || ! $fs->exists( $file ) ) {

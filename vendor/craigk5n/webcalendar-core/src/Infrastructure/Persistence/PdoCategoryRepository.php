@@ -68,10 +68,10 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
     public function findByName(string $name, ?string $owner = null): ?Category
     {
         if ($owner !== null) {
-            $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE LOWER(cat_name) = LOWER(:name) AND cat_owner = :owner LIMIT 1");
+            $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE LOWER(cat_name) = LOWER(:name) AND cat_owner = :owner AND {$this->notATag()} LIMIT 1");
             $stmt->execute(['name' => $name, 'owner' => $owner]);
         } else {
-            $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE LOWER(cat_name) = LOWER(:name) LIMIT 1");
+            $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE LOWER(cat_name) = LOWER(:name) AND {$this->notATag()} LIMIT 1");
             $stmt->execute(['name' => $name]);
         }
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -81,6 +81,61 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
         }
 
         return $this->mapRowToCategory($row);
+    }
+
+    public function findTagByName(string $name): ?Category
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT * FROM {$this->tablePrefix}webcal_categories
+              WHERE LOWER(cat_name) = LOWER(:name) AND cat_is_tag = 'Y' LIMIT 1"
+        );
+        $stmt->execute(['name' => $name]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return is_array($row) ? $this->mapRowToCategory($row) : null;
+    }
+
+    /**
+     * @return Category[] Tags ordered by name.
+     */
+    public function findAllTags(): array
+    {
+        $stmt = $this->pdo->query(
+            "SELECT * FROM {$this->tablePrefix}webcal_categories WHERE cat_is_tag = 'Y' ORDER BY cat_name"
+        );
+        $tags = [];
+        if ($stmt) {
+            while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                if (is_array($row)) {
+                    $tags[] = $this->mapRowToCategory($row);
+                }
+            }
+        }
+        return $tags;
+    }
+
+    /**
+     * Tag-exclusion predicate. NULL-tolerant so rows predating the
+     * `cat_is_tag` column (added Epic 23) keep counting as categories.
+     *
+     * @param string $alias Table alias to qualify the column with, for the
+     *                      per-event reads that join the junction table.
+     */
+    private function notATag(string $alias = ''): string
+    {
+        $column = ('' === $alias ? '' : $alias . '.') . 'cat_is_tag';
+        return "($column IS NULL OR $column <> 'Y')";
+    }
+
+    /**
+     * Tag-only predicate — the complement of {@see notATag()}.
+     *
+     * @param string $alias Table alias to qualify the column with.
+     */
+    private function isATag(string $alias = ''): string
+    {
+        $column = ('' === $alias ? '' : $alias . '.') . 'cat_is_tag';
+        return "$column = 'Y'";
     }
 
     public function nextId(): int
@@ -95,7 +150,7 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
      */
     public function findByOwner(?string $owner): array
     {
-        $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE cat_owner = :owner");
+        $stmt = $this->pdo->prepare("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE cat_owner = :owner AND {$this->notATag()}");
         $stmt->execute(['owner' => $owner ?? '']);
         $categories = [];
 
@@ -113,7 +168,7 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
      */
     public function findAllGlobal(): array
     {
-        $stmt = $this->pdo->query("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE cat_owner = '' OR cat_owner IS NULL");
+        $stmt = $this->pdo->query("SELECT * FROM {$this->tablePrefix}webcal_categories WHERE (cat_owner = '' OR cat_owner IS NULL) AND {$this->notATag()}");
         $categories = [];
 
         if ($stmt) {
@@ -134,21 +189,23 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
             'owner' => $category->owner() ?? '',
             'name' => $category->name(),
             'color' => $category->color(),
-            'status' => $category->isEnabled() ? 'A' : 'D'
+            'status' => $category->isEnabled() ? 'A' : 'D',
+            'is_tag' => $category->isTag() ? 'Y' : 'N',
         ];
 
         $stmt = $this->pdo->prepare("SELECT 1 FROM {$this->tablePrefix}webcal_categories WHERE cat_id = :id AND cat_owner = :owner");
         $stmt->execute(['id' => $category->id(), 'owner' => $data['owner']]);
-        
+
         if ($stmt->fetch()) {
-            $sql = "UPDATE {$this->tablePrefix}webcal_categories SET 
-                    cat_name = :name, 
-                    cat_color = :color, 
-                    cat_status = :status 
+            $sql = "UPDATE {$this->tablePrefix}webcal_categories SET
+                    cat_name = :name,
+                    cat_color = :color,
+                    cat_status = :status,
+                    cat_is_tag = :is_tag
                     WHERE cat_id = :id AND cat_owner = :owner";
         } else {
-            $sql = "INSERT INTO {$this->tablePrefix}webcal_categories (cat_id, cat_owner, cat_name, cat_color, cat_status)
-                    VALUES (:id, :owner, :name, :color, :status)";
+            $sql = "INSERT INTO {$this->tablePrefix}webcal_categories (cat_id, cat_owner, cat_name, cat_color, cat_status, cat_is_tag)
+                    VALUES (:id, :owner, :name, :color, :status, :is_tag)";
         }
 
         $this->pdo->prepare($sql)->execute($data);
@@ -251,6 +308,97 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
         return $categories;
     }
 
+    /**
+     * Tags assigned to a single event, in assignment order.
+     *
+     * Same global/personal resolution as {@see getForEvent()}; tags are
+     * always global, but the junction row still carries the assigning
+     * user's login, which is what scopes the read.
+     *
+     * @return Category[]
+     */
+    public function getTagsForEvent(EventId $eventId, string $userLogin): array
+    {
+        $sql = "SELECT c.*
+                FROM {$this->tablePrefix}webcal_categories c
+                JOIN {$this->tablePrefix}webcal_entry_categories ec
+                  ON c.cat_id = ec.cat_id
+                 AND c.cat_owner IN (ec.cat_owner, '')
+                WHERE ec.cal_id = :cal_id AND ec.cat_owner = :owner
+                  AND {$this->isATag('c')}
+                ORDER BY ec.cat_order ASC";
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(['cal_id' => $eventId->value(), 'owner' => $userLogin]);
+
+        $tags = [];
+        $seen = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $catId = (int) $row['cat_id'];
+            if (isset($seen[$catId])) {
+                continue;
+            }
+            $seen[$catId] = true;
+            $tags[] = $this->mapRowToCategory($row);
+        }
+
+        return $tags;
+    }
+
+    /**
+     * @param EventId[] $eventIds
+     * @return array<int, list<array{id: int, name: string}>>
+     */
+    public function getTagsForEventsBatch(array $eventIds, string $userLogin): array
+    {
+        if (empty($eventIds)) {
+            return [];
+        }
+
+        $ids = array_map(fn (EventId $id) => $id->value(), $eventIds);
+        $map = [];
+        // Guards against the global/personal join returning a cat_id twice.
+        $seen = [];
+
+        // Chunked for the same placeholder-ceiling reason as
+        // getForEventsBatch(); each event id lands in exactly one chunk, so
+        // the per-event dedup below is unaffected.
+        foreach ($this->chunkForInClause($ids) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $params = array_merge($chunk, [$userLogin]);
+
+            $stmt = $this->pdo->prepare(
+                "SELECT ec.cal_id, c.cat_id, c.cat_name
+                 FROM {$this->tablePrefix}webcal_entry_categories ec
+                 JOIN {$this->tablePrefix}webcal_categories c
+                   ON c.cat_id = ec.cat_id
+                  AND c.cat_owner IN (ec.cat_owner, '')
+                 WHERE ec.cal_id IN ($placeholders) AND ec.cat_owner = ?
+                   AND {$this->isATag('c')}
+                 ORDER BY ec.cal_id, ec.cat_order ASC"
+            );
+            $stmt->execute($params);
+
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $eid = (int) $row['cal_id'];
+                $catId = (int) $row['cat_id'];
+                if (isset($seen[$eid][$catId])) {
+                    continue;
+                }
+                $seen[$eid][$catId] = true;
+                $map[$eid][] = [
+                    'id' => $catId,
+                    'name' => (string) $row['cat_name'],
+                ];
+            }
+        }
+
+        return $map;
+    }
+
     public function getForEventsBatch(array $eventIds, string $userLogin): array
     {
         if (empty($eventIds)) {
@@ -280,6 +428,7 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
                    ON c.cat_id = ec.cat_id
                   AND c.cat_owner IN (ec.cat_owner, '')
                  WHERE ec.cal_id IN ($placeholders) AND ec.cat_owner = ?
+                   AND {$this->notATag('c')}
                  ORDER BY ec.cal_id, ec.cat_order ASC,
                           CASE WHEN c.cat_owner = ec.cat_owner THEN 0 ELSE 1 END"
             );
@@ -431,7 +580,8 @@ final class PdoCategoryRepository implements CategoryRepositoryInterface
             owner: $owner === '' ? null : $owner,
             name: $name,
             color: $color,
-            enabled: ($row['cat_status'] ?? 'A') === 'A'
+            enabled: ($row['cat_status'] ?? 'A') === 'A',
+            isTag: ($row['cat_is_tag'] ?? 'N') === 'Y',
         );
     }
 

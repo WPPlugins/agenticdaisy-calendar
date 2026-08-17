@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.1.6
+ * Version:           1.2.0
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Agentic Daisy
@@ -24,7 +24,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.1.6' );
+define( 'WEBCALENDAR_WP_VERSION', '1.2.0' );
 
 /**
  * Path to the plugin root directory.
@@ -113,6 +113,16 @@ if ( function_exists( 'webcal_fs' ) ) {
 			'webcal_import',
 			'webcal_import_data',
 			'webcal_nonuser_cals',
+			// Everything below was created by a release that did not extend
+			// this list, so "delete all data" left it behind. DeactivatorTest
+			// now reads the CREATE TABLE statements out of Schema.php and
+			// fails if the two ever diverge again.
+			'webcal_user_layers',
+			'webcal_venue',
+			'webcal_organizer',
+			'webcal_attendee',
+			'webcal_ticket_type',
+			'webcal_ticket_order',
 		];
 
 		foreach ( $tables as $table ) {

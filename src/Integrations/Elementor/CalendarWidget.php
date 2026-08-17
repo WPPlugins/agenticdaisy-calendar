@@ -116,6 +116,18 @@ final class CalendarWidget extends Widget_Base {
 			]
 		);
 
+		$this->add_control(
+			'show_filters',
+			[
+				'label'        => __( 'Show Filter Bar', 'agenticdaisy-calendar' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'label_on'     => __( 'Yes', 'agenticdaisy-calendar' ),
+				'label_off'    => __( 'No', 'agenticdaisy-calendar' ),
+				'return_value' => 'yes',
+				'default'      => 'yes',
+			]
+		);
+
 		$this->end_controls_section();
 	}
 
@@ -131,14 +143,16 @@ final class CalendarWidget extends Widget_Base {
 		$initial_month   = is_string( $raw_month ) && $raw_month !== '' ? sanitize_text_field( $raw_month ) : '';
 		$users           = is_string( $raw_users ) && $raw_users !== '' ? sanitize_text_field( $raw_users ) : '';
 		$show_categories = ( $settings['show_categories'] ?? 'yes' ) === 'yes' ? 'true' : 'false';
+		$show_filters    = ( $settings['show_filters'] ?? 'yes' ) === 'yes' ? 'true' : 'false';
 
 		printf(
-			'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s"></div>',
+			'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s"></div>',
 			esc_attr( $view ),
 			esc_attr( $category ),
 			esc_attr( $initial_month ),
 			esc_attr( $users ),
-			esc_attr( $show_categories )
+			esc_attr( $show_categories ),
+			esc_attr( $show_filters )
 		);
 	}
 }

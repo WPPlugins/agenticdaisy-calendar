@@ -99,7 +99,10 @@ class Plugin {
             new \WebCalendar\WP\REST\HolidaysController(),
             new \WebCalendar\WP\REST\FeedController(),
             new \WebCalendar\WP\REST\SharedCalendarsController(),
-            new \WebCalendar\WP\REST\LayersController()
+            new \WebCalendar\WP\REST\LayersController(),
+            new \WebCalendar\WP\REST\VenuesController(),
+            new \WebCalendar\WP\REST\OrganizersController(),
+            new \WebCalendar\WP\REST\ExtraFieldsController()
         ];
         // Pro-only controllers — registered only when their class files ship.
         if ( class_exists( \WebCalendar\WP\REST\RemoteCalendarsController::class ) ) {
@@ -160,6 +163,18 @@ class Plugin {
         } elseif ( wp_next_scheduled( 'webcal_sync_remote_calendars' ) !== false ) {
             wp_clear_scheduled_hook( 'webcal_sync_remote_calendars' );
         }
+        // TEC side-by-side sync cron (Epic 8, free feature). register()
+        // only reads one non-autoloaded option; the reader/importer are
+        // constructed lazily inside a firing cycle.
+        $tec_sync = new \WebCalendar\WP\Migration\Tec\TecSyncScheduler();
+        /** @psalm-suppress HookNotFound -- Plugin-owned cron hook, scheduled by TecSyncScheduler::reschedule(). */
+        add_action(
+            \WebCalendar\WP\Migration\Tec\TecSyncScheduler::HOOK,
+            [$tec_sync, 'run_cycle'],
+            10,
+            0
+        );
+        $tec_sync->register();
         add_action( 'wp_enqueue_scripts', [$this, 'register_assets'] );
         add_action(
             'init',
@@ -394,6 +409,20 @@ class Plugin {
         foreach ( $handles as $handle ) {
             wp_localize_script( $handle, 'webcalApiSettings', $api_settings );
         }
+        // Without this the __() calls in the bundles are never translated,
+        // however complete the catalogue is: WordPress only loads the JSON
+        // translations for a handle that has been told which domain and which
+        // directory to look in. The strings were in the .pot either way, so a
+        // translator's work on them simply had no effect.
+        //
+        // The block editor scripts are listed as well as the view scripts:
+        // the inspector controls are translatable too, and they live in the
+        // editor bundle. Setting translations on a handle that is not
+        // registered in the current request is a no-op.
+        $translated = array_merge( $handles, ['webcalendar-main-editor-script', 'webcalendar-upcoming-events-editor-script', 'webcalendar-submit-event-editor-script'] );
+        foreach ( $translated as $handle ) {
+            wp_set_script_translations( $handle, 'agenticdaisy-calendar', WEBCALENDAR_WP_PATH . 'languages' );
+        }
         wp_register_style(
             'webcal-frontend',
             WEBCALENDAR_WP_URL . 'build/frontend.css',
@@ -423,6 +452,7 @@ class Plugin {
                 true
             );
             wp_localize_script( 'webcal-premium-submit-event', 'webcalApiSettings', $api_settings );
+            wp_set_script_translations( 'webcal-premium-submit-event', 'agenticdaisy-calendar', WEBCALENDAR_WP_PATH . 'languages' );
             if ( file_exists( WEBCALENDAR_WP_PATH . 'build/premium-submit-event.css' ) ) {
                 wp_register_style(
                     'webcal-premium-submit-event',

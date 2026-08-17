@@ -8,7 +8,9 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\Container;
+use WebCalendar\WP\Security\EventVisibility;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
+use WebCalendar\Core\Domain\ValueObject\EventCollection;
 use DateTimeImmutable;
 /**
  * Controller for event-related REST API endpoints.
@@ -124,13 +126,6 @@ class EventsController extends Controller {
             },
             'validate_callback' => static fn( $value ): bool => is_array( $value ),
         ];
-        $array_plain = [
-            'required'          => false,
-            'type'              => 'array',
-            'default'           => [],
-            'sanitize_callback' => static fn( $value ): array => ( is_array( $value ) ? $value : [] ),
-            'validate_callback' => static fn( $value ): bool => is_array( $value ) || $value === null,
-        ];
         $duration = [
             'required'          => false,
             'type'              => 'integer',
@@ -148,9 +143,30 @@ class EventsController extends Controller {
             'access'            => $this->rest_arg_access_level(),
             'rrule'             => $this->rest_arg_rrule(),
             'category_id'       => $this->rest_arg_positive_int( false ),
+            'tags'              => $this->rest_arg_tag_names(),
+            'venue_id'          => $this->rest_arg_positive_int( false ),
+            'organizer_id'      => $this->rest_arg_positive_int( false ),
+            'extras'            => [
+                'required'          => false,
+                'type'              => 'object',
+                'sanitize_callback' => static function ( $value ) : array {
+                    if ( !is_array( $value ) ) {
+                        return [];
+                    }
+                    $clean = [];
+                    foreach ( $value as $name => $raw ) {
+                        if ( is_string( $name ) && is_scalar( $raw ) ) {
+                            $clean[$name] = (string) $raw;
+                        }
+                    }
+                    return $clean;
+                },
+            ],
+            'conference_url'    => $this->rest_arg_url( false, true ),
+            'conference_label'  => $this->rest_arg_string( 60, false ),
             'participants'      => $array_of_logins,
             'force'             => $this->rest_arg_bool( false ),
-            'attachments'       => $array_plain,
+            'attachments'       => $this->rest_arg_attachments(),
             'featured_image_id' => $this->rest_arg_positive_int( false ),
             'isInstanceEdit'    => $this->rest_arg_bool( false ),
             'originalEventId'   => $this->rest_arg_positive_int( false ),
@@ -212,6 +228,22 @@ class EventsController extends Controller {
                     'required'          => false,
                     'sanitize_callback' => 'absint',
                 ],
+                'search'     => [
+                    'required'          => false,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ],
+                'tags'       => [
+                    'required'          => false,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ],
+                'venue'      => [
+                    'required'          => false,
+                    'sanitize_callback' => 'absint',
+                ],
+                'organizer'  => [
+                    'required'          => false,
+                    'sanitize_callback' => 'absint',
+                ],
                 '_fields'    => [
                     'required'          => false,
                     'sanitize_callback' => 'sanitize_text_field',
@@ -226,12 +258,12 @@ class EventsController extends Controller {
         register_rest_route( $this->namespace, '/events/export', [[
             'methods'             => 'GET',
             'callback'            => [$this, 'export_events'],
-            'permission_callback' => [$this, 'get_events_permissions_check'],
+            'permission_callback' => [$this, 'export_permissions_check'],
         ]] );
         register_rest_route( $this->namespace, '/events/export/csv', [[
             'methods'             => 'GET',
             'callback'            => [$this, 'export_events_csv'],
-            'permission_callback' => [$this, 'export_csv_permissions_check'],
+            'permission_callback' => [$this, 'export_permissions_check'],
         ]] );
         register_rest_route( $this->namespace, '/events/(?P<id>\\d+)', [[
             'methods'             => 'GET',
@@ -248,6 +280,17 @@ class EventsController extends Controller {
             'permission_callback' => [$this, 'delete_event_permissions_check'],
             'args'                => $this->event_id_arg(),
         ]] );
+        register_rest_route( $this->namespace, '/events/(?P<id>\\d+)/duplicate', [[
+            'methods'             => 'POST',
+            'callback'            => [$this, 'duplicate_event'],
+            'permission_callback' => [$this, 'duplicate_event_permissions_check'],
+            'args'                => array_merge( $this->event_id_arg(), [
+                'title' => [
+                    'required'          => false,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ],
+            ] ),
+        ]] );
         register_rest_route( $this->namespace, '/events/(?P<id>\\d+)/export', [[
             'methods'             => 'GET',
             'callback'            => [$this, 'export_single_event'],
@@ -263,10 +306,22 @@ class EventsController extends Controller {
         if ( is_wp_error( $rate_limit ) ) {
             return $rate_limit;
         }
+        return $this->can_read_event( $this->int( $request->get_param( 'id' ) ) );
+    }
+
+    /**
+     * Read authorization for one event, without the rate-limit check.
+     *
+     * Split out of get_event_permissions_check() so the duplicate callback
+     * can reuse it: RateLimiter::is_exceeded() counts as well as checks, so
+     * calling both public callbacks would spend two slots on one request.
+     *
+     * @param int $id Event ID.
+     */
+    private function can_read_event( int $id ) : bool|\WP_Error {
         if ( current_user_can( 'webcal_can_view_all_events' ) ) {
             return true;
         }
-        $id = $this->int( $request->get_param( 'id' ) );
         $event_service = $this->container->get_event_service();
         $event = $event_service->getEventById( new \WebCalendar\Core\Domain\ValueObject\EventId($id) );
         if ( !$event ) {
@@ -371,25 +426,44 @@ class EventsController extends Controller {
                 $recurrence = ( empty( $rrule_str ) ? new \WebCalendar\Core\Domain\ValueObject\Recurrence() : new \WebCalendar\Core\Domain\ValueObject\Recurrence(new \WebCalendar\Core\Domain\ValueObject\RecurrenceRule($rrule_str)) );
             }
             $is_all_day = ( isset( $params['allDay'] ) ? !empty( $params['allDay'] ) : $existing->isAllDay() );
-            $event = new \WebCalendar\Core\Domain\Entity\Event(
+            // Only the editable fields are named; with() carries the rest.
+            // That matters because save() is a full-row UPDATE, so a field
+            // left out of a rebuilt entity is not "left alone" — it is
+            // written back as NULL. Listing fields by hand once dropped an
+            // event's venue, organizer and conference details on every edit
+            // (a TEC-imported event lost its venue the first time anyone
+            // renamed it) and cleared the TENTATIVE status that holds a
+            // frontend submission back, publishing it without an approval.
+            //
+            // Params arriving here have already been run through the PUT
+            // route's args schema (see event_write_args(), WPORG-7.3) when
+            // the request comes through rest_do_request(). The outer
+            // sanitize_text_field()/wp_kses_post() wrappers are now gone
+            // because the schema does that work; $this->str()/$this->int()
+            // stay as the PHPStan-Level-9 mixed→narrow coercion.
+            $venue_id = $this->resolve_venue_id( $params['venue_id'] ?? null, $existing->venueId() );
+            if ( is_wp_error( $venue_id ) ) {
+                return $venue_id;
+            }
+            $organizer_id = $this->resolve_organizer_id( $params['organizer_id'] ?? null, $existing->organizerId() );
+            if ( is_wp_error( $organizer_id ) ) {
+                return $organizer_id;
+            }
+            $event = $existing->with(
                 id: new \WebCalendar\Core\Domain\ValueObject\EventId($id),
-                uid: $existing->uid(),
-                // Params arriving here have already been run through the PUT
-                // route's args schema (see event_write_args(), WPORG-7.3) when
-                // the request comes through rest_do_request(). The outer
-                // sanitize_text_field()/wp_kses_post() wrappers are now gone
-                // because the schema does that work; $this->str()/$this->int()
-                // stay as the PHPStan-Level-9 mixed→narrow coercion.
                 name: $this->str( $params['title'] ?? $existing->name() ),
                 description: $this->str( $params['description'] ?? $existing->description() ),
                 location: $this->str( $params['location'] ?? $existing->location() ),
                 start: new \DateTimeImmutable($this->str( $params['start'] ?? $existing->start()->format( 'c' ) )),
                 duration: ( $is_all_day ? 1440 : $this->int( $params['duration'] ?? $existing->duration() ) ),
-                createdBy: $existing->createdBy(),
-                type: $existing->type(),
                 access: ( isset( $params['access'] ) ? $this->action_service()->parse_access_level( $this->str( $params['access'] ) ) : $existing->access() ),
                 recurrence: $recurrence,
-                allDay: $is_all_day
+                allDay: $is_all_day,
+                // An empty string clears the link, an absent key leaves it.
+                conferenceUrl: $this->nullable_str( $params['conference_url'] ?? null, $existing->conferenceUrl() ),
+                conferenceLabel: $this->nullable_str( $params['conference_label'] ?? null, $existing->conferenceLabel() ),
+                venueId: $venue_id,
+                organizerId: $organizer_id
             );
             // Conflict detection (Starter+ only). The whole premium block —
             // including the tier check — lives inside can_use_premium_code so it
@@ -417,6 +491,20 @@ class EventsController extends Controller {
                 } else {
                     $this->action_service()->delete_category( $id );
                 }
+            }
+            // Tags. Absent means "leave them alone" (this route accepts
+            // partial updates); an empty array means "clear them". Both
+            // save_* calls preserve the other kind, so order does not matter.
+            if ( isset( $params['tags'] ) ) {
+                $this->action_service()->save_tags( $id, $this->resolve_tag_ids( $params['tags'] ) );
+            }
+            // Custom fields, same rule as tags: absent leaves them alone, an
+            // empty object clears them. saveForEvent() replaces the whole set
+            // for the event, which is what "clear" needs.
+            if ( isset( $params['extras'] ) && is_array( $params['extras'] ) ) {
+                /** @var array<string, mixed> $submitted_extras */
+                $submitted_extras = $params['extras'];
+                $this->container->get_site_extra_service()->saveExtrasForEvent( $id, \WebCalendar\WP\SiteExtraFields::filter_values( $submitted_extras ) );
             }
             // Handle participants
             if ( isset( $params['participants'] ) ) {
@@ -477,24 +565,34 @@ class EventsController extends Controller {
             $export_svc = $this->container->get_export_service();
             $category_repo = $this->container->get_category_repository();
             if ( !empty( $start_date ) && !empty( $end_date ) ) {
-                $range = new DateRange(new DateTimeImmutable($start_date), new DateTimeImmutable($end_date));
-                $events = $event_service->getEventsInDateRange( $range );
+                // Inclusive end day — see range_end().
+                $range = new DateRange(new DateTimeImmutable($start_date), $this->range_end( $end_date ));
             } else {
                 $now = new \DateTimeImmutable();
                 $range = new DateRange($now->modify( '-1 year' ), $now->modify( '+1 year' ));
-                $events = $event_service->getEventsInDateRange( $range );
             }
+            // Scope to what this viewer may see. Without this the export is a
+            // full-calendar dump: getEventsInDateRange() with no user and no
+            // access level is the administrative path.
+            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, null, EventVisibility::access_level_for_viewer() ) );
             // Build category name map for export. Categories belong to the event's
             // creator (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
+            $tag_map = [];
             foreach ( $events as $event ) {
                 $event_id = $event->id()->value();
-                $categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
-                if ( !empty( $categories ) ) {
-                    $category_map[$event_id] = array_map( fn( $cat ) => $cat->name(), $categories );
+                // getForEvent() returns categories and tags together; the
+                // export keeps them apart so X-WEBCAL-TAGS can say which
+                // of the exported names were tags.
+                $split = \WebCalendar\WP\EventLabels::partition( $category_repo->getForEvent( $event->id(), $event->createdBy() ) );
+                if ( array() !== $split['categories'] ) {
+                    $category_map[$event_id] = $split['categories'];
+                }
+                if ( array() !== $split['tags'] ) {
+                    $tag_map[$event_id] = $split['tags'];
                 }
             }
-            $ics = $export_svc->exportIcal( $events, $category_map );
+            $ics = $export_svc->exportIcal( new EventCollection($events), $category_map, $tag_map );
             $response = new WP_REST_Response($ics, 200);
             $response->header( 'Content-Type', 'text/calendar; charset=utf-8' );
             $response->header( 'Content-Disposition', 'attachment; filename="webcalendar-export.ics"' );
@@ -525,12 +623,16 @@ class EventsController extends Controller {
             $event_service = $this->container->get_event_service();
             $category_repo = $this->container->get_category_repository();
             if ( !empty( $start_date ) && !empty( $end_date ) ) {
-                $range = new DateRange(new DateTimeImmutable($start_date), new DateTimeImmutable($end_date));
+                // Inclusive end day — see range_end().
+                $range = new DateRange(new DateTimeImmutable($start_date), $this->range_end( $end_date ));
             } else {
                 $now = new \DateTimeImmutable();
                 $range = new DateRange($now->modify( '-1 year' ), $now->modify( '+1 year' ));
             }
-            $events = $event_service->getEventsInDateRange( $range );
+            // Scope to what this viewer may see. webcal_can_view reaches as far
+            // as Subscriber, so authentication alone does not entitle the
+            // caller to other people's Private and Confidential events.
+            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, null, EventVisibility::access_level_for_viewer() ) );
             // Build category name map. Categories belong to the event's creator
             // (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
@@ -542,7 +644,7 @@ class EventsController extends Controller {
                 }
             }
             // Build participant map
-            $event_ids = array_map( fn( $e ) => $e->id()->value(), iterator_to_array( $events ) );
+            $event_ids = array_map( fn( $e ) => $e->id()->value(), $events );
             $participant_repo = $this->container->get_participant_repository();
             $participants_map = $participant_repo->get_participants_batch( $event_ids );
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- in-memory stream for CSV generation, not a real file
@@ -635,14 +737,20 @@ class EventsController extends Controller {
                 ]);
             }
             $collection = new \WebCalendar\Core\Domain\ValueObject\EventCollection([$event]);
-            // Build category map for this event. Categories belong to the event's
-            // creator (see get_events()), so read them as the creator, not the viewer.
+            // Build the label maps for this event. Labels belong to the event's
+            // creator (see get_events()), so read them as the creator, not the
+            // viewer; categories and tags are exported apart so the tags can be
+            // identified as such on the way back in.
             $category_map = [];
-            $categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
-            if ( !empty( $categories ) ) {
-                $category_map[$id] = array_map( fn( $cat ) => $cat->name(), $categories );
+            $tag_map = [];
+            $split = \WebCalendar\WP\EventLabels::partition( $category_repo->getForEvent( $event->id(), $event->createdBy() ) );
+            if ( array() !== $split['categories'] ) {
+                $category_map[$id] = $split['categories'];
             }
-            $ics = $export_svc->exportIcal( $collection, $category_map );
+            if ( array() !== $split['tags'] ) {
+                $tag_map[$id] = $split['tags'];
+            }
+            $ics = $export_svc->exportIcal( $collection, $category_map, $tag_map );
             // Sanitize event name for filename
             $safe_name = sanitize_file_name( $event->name() );
             $filename = ( $safe_name ? $safe_name . '.ics' : 'event-' . $id . '.ics' );
@@ -687,6 +795,178 @@ class EventsController extends Controller {
     /**
      * Delete an event.
      */
+    /**
+     * Resolve an optional nullable string parameter for a partial update.
+     *
+     * Distinguishes three cases the REST routes rely on: the key is absent
+     * (keep `$current`), it is present and blank (clear the field), or it
+     * carries a value (use it).
+     *
+     * @param mixed   $raw     Raw parameter value, or null when absent.
+     * @param ?string $current Value to keep when the parameter is absent.
+     */
+    private function nullable_str( $raw, ?string $current ) : ?string {
+        if ( null === $raw ) {
+            return $current;
+        }
+        $value = ( is_scalar( $raw ) ? trim( (string) $raw ) : '' );
+        return ( '' === $value ? null : $value );
+    }
+
+    /**
+     * Resolve the venue_id parameter to a VenueId, or null for "no venue".
+     *
+     * Three cases, and they have to stay distinct: the key is absent (leave
+     * $current alone — a partial update must not detach a venue it never
+     * mentioned), the key is 0 or empty (detach), or the key names a venue
+     * (use it, once it is known to exist).
+     *
+     * @param mixed $raw Raw request parameter.
+     * @return \WebCalendar\Core\Domain\ValueObject\VenueId|null|WP_Error
+     *
+     * @psalm-suppress UnusedMethod -- Called from create_event and update_event.
+     */
+    private function resolve_venue_id( $raw, ?\WebCalendar\Core\Domain\ValueObject\VenueId $current ) {
+        if ( null === $raw ) {
+            return $current;
+        }
+        $id = $this->int( $raw );
+        if ( $id <= 0 ) {
+            return null;
+        }
+        $venue_id = new \WebCalendar\Core\Domain\ValueObject\VenueId($id);
+        if ( null === $this->container->get_venue_repository()->findById( $venue_id ) ) {
+            return new WP_Error('rest_invalid_param', __( 'No venue with that id exists.', 'agenticdaisy-calendar' ), [
+                'status' => 400,
+            ]);
+        }
+        return $venue_id;
+    }
+
+    /**
+     * Resolve the organizer_id parameter. Same three cases as the venue.
+     *
+     * @param mixed $raw Raw request parameter.
+     * @return \WebCalendar\Core\Domain\ValueObject\OrganizerId|null|WP_Error
+     *
+     * @psalm-suppress UnusedMethod -- Called from create_event and update_event.
+     */
+    private function resolve_organizer_id( $raw, ?\WebCalendar\Core\Domain\ValueObject\OrganizerId $current ) {
+        if ( null === $raw ) {
+            return $current;
+        }
+        $id = $this->int( $raw );
+        if ( $id <= 0 ) {
+            return null;
+        }
+        $organizer_id = new \WebCalendar\Core\Domain\ValueObject\OrganizerId($id);
+        if ( null === $this->container->get_organizer_repository()->findById( $organizer_id ) ) {
+            return new WP_Error('rest_invalid_param', __( 'No organizer with that id exists.', 'agenticdaisy-calendar' ), [
+                'status' => 400,
+            ]);
+        }
+        return $organizer_id;
+    }
+
+    /**
+     * Turn submitted tag names into tag ids, creating any that are new.
+     *
+     * Tags are global and flat, so users type them rather than pick them.
+     * Matching is case-insensitive in core, so re-submitting "Outdoors"
+     * against an existing "outdoors" reuses the row instead of creating a
+     * near-duplicate.
+     *
+     * @param mixed $raw Raw `tags` parameter (already sanitized to a name list).
+     * @return int[] Tag category ids, in submission order.
+     */
+    private function resolve_tag_ids( $raw ) : array {
+        if ( !is_array( $raw ) || [] === $raw ) {
+            return [];
+        }
+        $category_service = $this->container->get_category_service();
+        $actor = $this->get_current_actor();
+        $ids = [];
+        foreach ( $raw as $name ) {
+            if ( !is_string( $name ) || '' === $name ) {
+                continue;
+            }
+            $ids[] = $category_service->matchOrCreateTag( $name, $actor )->id();
+        }
+        return array_values( array_unique( $ids ) );
+    }
+
+    /**
+     * Duplication is a create, so the create capability is the floor.
+     *
+     * can_read_event() alone is not enough — it deliberately lets anonymous
+     * visitors read public events, and copying one is not a read.
+     */
+    public function duplicate_event_permissions_check( WP_REST_Request $request ) : bool|\WP_Error {
+        $rate_limit = $this->check_rate_limit();
+        if ( is_wp_error( $rate_limit ) ) {
+            return $rate_limit;
+        }
+        $can_create = $this->check_permission( 'webcal_can_edit' );
+        if ( is_wp_error( $can_create ) ) {
+            return $can_create;
+        }
+        return $this->can_read_event( $this->int( $request->get_param( 'id' ) ) );
+    }
+
+    /**
+     * Duplicate an event, or a whole recurring series, in one call.
+     *
+     * The deep copy — recurrence, participants with their statuses,
+     * categories, the reminder with its sent-state reset, and the venue and
+     * organizer references — is core's EventDuplicationService. What stays
+     * here is the app-side data core has no view of: attachments and the
+     * featured image, both WordPress options keyed by event id.
+     *
+     * Participants are deliberately NOT notified. Duplicating is an
+     * authoring step, usually followed by editing the copy; mailing every
+     * participant of the original at that point would be surprising.
+     */
+    public function duplicate_event( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
+        $id = $this->int( $request->get_param( 'id' ) );
+        $raw_title = $request->get_param( 'title' );
+        $title = ( is_string( $raw_title ) ? trim( $raw_title ) : '' );
+        try {
+            $copy = $this->container->get_event_duplication_service()->duplicate(
+                new \WebCalendar\Core\Domain\ValueObject\EventId($id),
+                wp_generate_uuid4(),
+                $this->get_current_actor(),
+                ( '' !== $title ? $title : null )
+            );
+            $new_id = $copy->id()->value();
+            $attachments = get_option( 'webcal_attachments_' . $id );
+            if ( !empty( $attachments ) ) {
+                update_option( 'webcal_attachments_' . $new_id, $attachments );
+            }
+            $featured = get_option( 'webcal_featured_image_' . $id );
+            if ( !empty( $featured ) && is_numeric( $featured ) ) {
+                update_option( 'webcal_featured_image_' . $new_id, (int) $featured, false );
+            }
+            do_action(
+                'webcal_event_created',
+                $new_id,
+                $copy,
+                wp_get_current_user()->user_login
+            );
+            return new WP_REST_Response([
+                'id' => $new_id,
+            ], 201);
+        } catch ( \DomainException $e ) {
+            return new WP_Error('webcal_not_found', $e->getMessage(), [
+                'status' => 404,
+            ]);
+        } catch ( \Exception $e ) {
+            $this->get_logger()->error( 'REST Error in EventsController (duplicate_event): ' . esc_html( $e->getMessage() ) );
+            return new WP_Error('webcal_error', $e->getMessage(), [
+                'status' => 500,
+            ]);
+        }
+    }
+
     public function delete_event( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
         $id = $this->int( $request->get_param( 'id' ) );
         try {
@@ -697,6 +977,11 @@ class EventsController extends Controller {
             // Clean up attachment and featured image data
             delete_option( 'webcal_attachments_' . $id );
             delete_option( 'webcal_featured_image_' . $id );
+            // Custom field values belong to the event, and nothing else will
+            // ever come looking for them: deleteExtrasForEvent() existed and
+            // was called from nowhere, so every deleted event left its rows
+            // behind, keyed to an id that will be handed to a later event.
+            $this->container->get_site_extra_service()->deleteExtrasForEvent( $id );
             return new WP_REST_Response(null, 204);
         } catch ( \Exception $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (delete_event): ' . $e->getMessage() );
@@ -732,23 +1017,30 @@ class EventsController extends Controller {
     }
 
     /**
-     * Permission callback for CSV bulk export.
+     * Permission callback for both bulk export routes (ICS and CSV).
      *
-     * CSV export is an admin-grade operation; unlike the ICS subscription
-     * feed (which is a legitimate public-read endpoint), CSV export dumps
-     * a spreadsheet of the calendar and has no public-consumption use
-     * case. The WP.org review team flagged re-using
-     * `get_events_permissions_check` here because that callback allows
-     * anonymous access and the nonce verification inside the body is a
-     * CSRF guard, not an authorization check. This callback gates the
-     * endpoint on authentication + view capability so the permission
-     * model is declared at route registration and does not depend on
-     * defensive filtering inside the callback body.
+     * Bulk export is an admin-grade operation; unlike the ICS subscription
+     * feed (which is a legitimate public-read endpoint, token-scoped in
+     * FeedController), an export dumps the whole calendar in one request and
+     * has no public-consumption use case. The WP.org review team flagged
+     * re-using `get_events_permissions_check` for CSV because that callback
+     * allows anonymous access and the nonce verification inside the body is a
+     * CSRF guard, not an authorization check.
+     *
+     * The ICS route kept that callback and shipped with the same hole, which
+     * was worse than it looked: the `wp_rest` nonce the handler verifies is
+     * the *anonymous* nonce when there is no session, and it is printed into
+     * public page HTML by the shortcode and the mini-calendar widget. Any
+     * visitor could read it off a calendar page and download every Private
+     * and Confidential event. Both routes now declare the permission model at
+     * registration, and both handlers additionally scope their results
+     * through EventVisibility so authentication alone is not the whole
+     * defence — webcal_can_view reaches as far as Subscriber.
      *
      * @psalm-suppress PossiblyUnusedParam -- REST framework passes $request.
      * @psalm-suppress PossiblyUnusedMethod -- Called by WP REST API callback.
      */
-    public function export_csv_permissions_check( WP_REST_Request $request ) : bool|\WP_Error {
+    public function export_permissions_check( WP_REST_Request $request ) : bool|\WP_Error {
         $rate_limit = $this->check_rate_limit();
         if ( is_wp_error( $rate_limit ) ) {
             return $rate_limit;
@@ -776,13 +1068,183 @@ class EventsController extends Controller {
     }
 
     /**
+     * Narrow an already permission-scoped event list by the Filter Bar facets.
+     *
+     * The filtering runs through core's SearchCriteria rather than SQL here,
+     * but it deliberately does *not* hand core the calendar's date range:
+     * `findByDateRange()` includes recurring events whose own start precedes
+     * the window, while the criteria's range filter is a plain date
+     * comparison, so passing the range would drop every recurring event as
+     * soon as any filter was applied. Instead the resolved event ids go in as
+     * `eventIds`, which can only ever remove rows — the result cannot contain
+     * an event this viewer was not already allowed to see.
+     *
+     * Facets AND together; values within a facet OR. Categories and tags
+     * share one criteria field with any-of semantics, so a request using both
+     * needs a second pass to keep them ANDed.
+     *
+     * @param list<\WebCalendar\Core\Domain\Entity\Event> $events Access-filtered events.
+     * @return list<\WebCalendar\Core\Domain\Entity\Event>
+     *
+     * @psalm-suppress UnusedMethod -- Called from get_events; Psalm misses some self-calls.
+     */
+    private function apply_filter_bar( WP_REST_Request $request, array $events ) : array {
+        $keyword = trim( $this->str( $request->get_param( 'search' ) ) );
+        $tag_ids = $this->id_list( $request->get_param( 'tags' ) );
+        $category_ids = [];
+        $category = $request->get_param( 'category' );
+        if ( !empty( $category ) && is_scalar( $category ) ) {
+            $category_ids[] = $this->int( $category );
+        }
+        // Venue and organizer filtering is a Starter+ feature. On the free
+        // tier the controls are not rendered and the parameters are ignored,
+        // which can only widen the result — never leak a gated event.
+        $venue_ids = [];
+        $organizer_ids = [];
+        if ( \webcal_feature_available( 'filter_by_place' ) ) {
+            $venue = $request->get_param( 'venue' );
+            $organizer = $request->get_param( 'organizer' );
+            if ( !empty( $venue ) && is_scalar( $venue ) ) {
+                $venue_ids[] = $this->int( $venue );
+            }
+            if ( !empty( $organizer ) && is_scalar( $organizer ) ) {
+                $organizer_ids[] = $this->int( $organizer );
+            }
+        }
+        $has_filter = '' !== $keyword || [] !== $category_ids || [] !== $tag_ids || [] !== $venue_ids || [] !== $organizer_ids;
+        if ( !$has_filter ) {
+            return $events;
+        }
+        // An empty id set must never reach core: SearchCriteria reads an empty
+        // eventIds as "no restriction", so a query here would return the whole
+        // table to a viewer entitled to none of it. Chunking below happens to
+        // make that unreachable today (no ids, no chunks, no query), but that
+        // is a side effect of how the loop is written rather than a decision,
+        // and the cost of it silently changing is a data leak.
+        if ( [] === $events ) {
+            return [];
+        }
+        $allowed = array_map( static fn( \WebCalendar\Core\Domain\Entity\Event $e ): int => $e->id()->value(), $events );
+        // Everything except tags ANDs naturally inside one criteria. Tags
+        // need a pass of their own, because they would otherwise join the
+        // categories any-of list and turn an intersection into a union.
+        if ( '' !== $keyword || [] !== $category_ids || [] !== $venue_ids || [] !== $organizer_ids ) {
+            $allowed = $this->matching_ids(
+                $allowed,
+                $keyword,
+                $category_ids,
+                $venue_ids,
+                $organizer_ids
+            );
+        }
+        if ( [] !== $tag_ids && [] !== $allowed ) {
+            $allowed = $this->matching_ids(
+                $allowed,
+                '',
+                $tag_ids,
+                [],
+                []
+            );
+        }
+        $keep = array_flip( $allowed );
+        return array_values( array_filter( $events, static fn( \WebCalendar\Core\Domain\Entity\Event $e ): bool => isset( $keep[$e->id()->value()] ) ) );
+    }
+
+    /**
+     * Which of these event ids match the given facets.
+     *
+     * Chunked to the criteria's page size so a large calendar window cannot
+     * silently drop matches past the limit.
+     *
+     * @param list<int> $ids           Candidate ids; never empty.
+     * @param list<int> $category_ids  Category or tag ids, any-of.
+     * @param list<int> $venue_ids     Venue ids, any-of.
+     * @param list<int> $organizer_ids Organizer ids, any-of.
+     * @return list<int>
+     *
+     * @psalm-suppress UnusedMethod -- Called from apply_filter_bar; Psalm misses some self-calls.
+     */
+    private function matching_ids(
+        array $ids,
+        string $keyword,
+        array $category_ids,
+        array $venue_ids,
+        array $organizer_ids
+    ) : array {
+        $search = $this->container->get_search_service();
+        $matched = [];
+        $chunk_size = \WebCalendar\Core\Domain\ValueObject\SearchCriteria::MAX_LIMIT;
+        foreach ( array_chunk( $ids, $chunk_size ) as $chunk ) {
+            $criteria = new \WebCalendar\Core\Domain\ValueObject\SearchCriteria(
+                keyword: ( '' === $keyword ? null : $keyword ),
+                categoryIds: $category_ids,
+                venueIds: $venue_ids,
+                organizerIds: $organizer_ids,
+                limit: $chunk_size,
+                eventIds: $chunk
+            );
+            foreach ( $search->searchByCriteria( $criteria ) as $event ) {
+                $matched[] = $event->id()->value();
+            }
+        }
+        return $matched;
+    }
+
+    /**
+     * A comma-separated list of positive integer ids from a request param.
+     *
+     * @return list<int>
+     *
+     * @psalm-suppress UnusedMethod -- Called from apply_filter_bar; Psalm misses some self-calls.
+     */
+    private function id_list( mixed $raw ) : array {
+        if ( is_array( $raw ) ) {
+            $parts = $raw;
+        } elseif ( is_scalar( $raw ) ) {
+            $parts = explode( ',', (string) $raw );
+        } else {
+            return [];
+        }
+        $ids = [];
+        foreach ( $parts as $part ) {
+            if ( !is_scalar( $part ) ) {
+                continue;
+            }
+            $id = (int) trim( (string) $part );
+            if ( $id > 0 && !in_array( $id, $ids, true ) ) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
+    /**
+     * The inclusive end instant for an end_date request parameter.
+     *
+     * end_date has always been an inclusive calendar day for non-repeating
+     * events (integer-date SQL BETWEEN), but a bare date parses to midnight,
+     * which clipped recurring occurrences later on the final requested day
+     * (found by the TEC-import E2E: an 18:00 occurrence on a one-day window
+     * came back empty). Bare Ymd / Y-m-d dates therefore mean the whole day;
+     * explicit datetimes are honored unchanged.
+     *
+     * @psalm-suppress UnusedMethod -- Called from get_events and the export endpoints; Psalm misses some self-calls.
+     */
+    private function range_end( string $end_date ) : DateTimeImmutable {
+        if ( preg_match( '/^\\d{8}$/', $end_date ) || preg_match( '/^\\d{4}-\\d{2}-\\d{2}$/', $end_date ) ) {
+            return new DateTimeImmutable($end_date . ' 23:59:59');
+        }
+        return new DateTimeImmutable($end_date);
+    }
+
+    /**
      * Get events in a date range.
      */
     public function get_events( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
         $start_date = $this->str( $request->get_param( 'start_date' ) );
         $end_date = $this->str( $request->get_param( 'end_date' ) );
         try {
-            $range = new DateRange(new DateTimeImmutable($start_date), new DateTimeImmutable($end_date));
+            $range = new DateRange(new DateTimeImmutable($start_date), $this->range_end( $end_date ));
             $event_service = $this->container->get_event_service();
             $recurrence_svc = $this->container->get_recurrence_service();
             $user_repo = $this->container->get_user_repository();
@@ -845,59 +1307,30 @@ class EventsController extends Controller {
                 $users_filter
             );
             $events = iterator_to_array( $events_collection );
-            // Post-filter: remove non-Public events from other users' calendars.
-            // Shared calendar (Resource) events are always visible when the
-            // shortcode/block explicitly requests that calendar.
-            if ( is_user_logged_in() && !current_user_can( 'webcal_can_view_all_events' ) ) {
-                $current_login = wp_get_current_user()->user_login;
-                // Build set of shared calendar logins from the users filter
-                $shared_logins = [];
-                if ( $users_filter !== null ) {
-                    $resource_repo = $this->container->get_resource_repository();
-                    foreach ( $users_filter as $login ) {
-                        $resource = $resource_repo->findByLogin( $login );
-                        if ( $resource !== null && $resource->url() === null ) {
-                            $shared_logins[$login] = true;
-                        }
+            // Shared calendar (Resource) events stay visible when the
+            // shortcode/block explicitly requests that calendar, so resolve
+            // which of the requested logins are shared calendars. Only worth
+            // the lookups for a viewer the filter can actually narrow.
+            $shared_logins = [];
+            if ( $users_filter !== null && is_user_logged_in() && !current_user_can( 'webcal_can_view_all_events' ) ) {
+                $resource_repo = $this->container->get_resource_repository();
+                foreach ( $users_filter as $login ) {
+                    $resource = $resource_repo->findByLogin( $login );
+                    if ( $resource !== null && $resource->url() === null ) {
+                        $shared_logins[$login] = true;
                     }
                 }
-                $events = array_values( array_filter( $events, function ( $event ) use($current_login, $shared_logins) {
-                    // Keep all own events regardless of access level
-                    if ( $event->createdBy() === $current_login ) {
-                        return true;
-                    }
-                    // Keep all events from explicitly-requested shared calendars
-                    if ( isset( $shared_logins[$event->createdBy()] ) ) {
-                        return true;
-                    }
-                    // Only show public events from other users' calendars
-                    return $event->access() === \WebCalendar\Core\Domain\ValueObject\AccessLevel::PUBLIC;
-                } ) );
             }
-            // Post-filter: hide TENTATIVE events from public calendar.
-            // Submitters can see their own pending events; admins see all.
-            $events = array_values( array_filter( $events, function ( $event ) {
-                if ( $event->status() !== 'TENTATIVE' ) {
-                    return true;
-                }
-                if ( is_user_logged_in() && $event->createdBy() === wp_get_current_user()->user_login ) {
-                    return true;
-                }
-                return current_user_can( 'webcal_can_approve' );
-            } ) );
-            // Server-side category filter: keep only events in the requested category.
-            $category_param = $request->get_param( 'category' );
-            if ( !empty( $category_param ) && is_scalar( $category_param ) ) {
-                $cat_id = $this->int( $category_param );
-                global $wpdb;
-                // Match any event assigned to this category regardless of the
-                // assignment's owner. cat_id uniquely identifies a category, so
-                // joining on cat_owner would wrongly exclude personal assignments
-                // (cat_owner = a user) of a global category (cat_owner = '').
-                $cat_event_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ec.cal_id\n\t\t\t\t\t\t FROM {$wpdb->prefix}webcal_entry_categories ec\n\t\t\t\t\t\t WHERE ec.cat_id = %d", $cat_id ) );
-                $cat_event_set = array_flip( $cat_event_ids );
-                $events = array_values( array_filter( $events, fn( $event ) => isset( $cat_event_set[$event->id()->value()] ) ) );
-            }
+            // Drop non-Public events from other people's calendars, and
+            // pending submissions from everyone but their submitter and the
+            // moderators. This rule used to be written out here, which is
+            // exactly why four other endpoints went without it; it now lives
+            // in EventVisibility and every serialising path shares it.
+            $events = EventVisibility::filter( $events, $shared_logins );
+            // Filter Bar (Epic 25): narrow the events this viewer may see by
+            // the requested facets. Runs before recurrence expansion so a
+            // filtered series keeps all of its occurrences.
+            $events = $this->apply_filter_bar( $request, $events );
             // Batch-load participants and categories for all events (avoids N+1 queries)
             $event_ids = array_map( fn( $e ) => $e->id()->value(), $events );
             $participant_repo = $this->container->get_participant_repository();
@@ -914,8 +1347,12 @@ class EventsController extends Controller {
                 $ids_by_creator[$creator_event->createdBy()][] = $creator_event->id()->value();
             }
             $categories_map = array();
+            $tags_map = array();
             foreach ( $ids_by_creator as $creator => $creator_ids ) {
                 $categories_map += $this->transformer()->get_categories_batch( $creator_ids, (string) $creator );
+                // Tags live in the same junction table and are owner-scoped
+                // the same way, so they need the same per-creator grouping.
+                $tags_map += $this->transformer()->get_tags_batch( $creator_ids, (string) $creator );
             }
             $attachments_map = $this->transformer()->get_attachments_batch( $event_ids );
             $featured_images_map = $this->transformer()->get_featured_images_batch( $event_ids );
@@ -966,6 +1403,7 @@ class EventsController extends Controller {
                     ],
                     'attachments'       => $attachments_map[$eid] ?? [],
                     'featured_image_id' => $featured_images_map[$eid] ?? 0,
+                    'tags'              => $tags_map[$eid] ?? [],
                 ];
                 if ( $item['occurrence'] instanceof \WebCalendarDeps\Icalendar\Recurrence\Occurrence ) {
                     $data[] = $this->transformer()->transform_occurrence( $item['occurrence'], $item['event'], $preloaded );
@@ -1013,19 +1451,13 @@ class EventsController extends Controller {
                     $new_ex_dates = $ex_date->dates();
                     $new_ex_dates[] = new \DateTimeImmutable($this->str( $params['instanceDate'] ));
                     $new_recurrence = new \WebCalendar\Core\Domain\ValueObject\Recurrence($original->recurrence()->rule(), new \WebCalendar\Core\Domain\ValueObject\ExDate($new_ex_dates), $original->recurrence()->rDate());
-                    $updated_original = new \WebCalendar\Core\Domain\Entity\Event(
-                        id: $original->id(),
-                        uid: $original->uid(),
-                        name: $original->name(),
-                        description: $original->description(),
-                        location: $original->location(),
-                        start: $original->start(),
-                        duration: $original->duration(),
-                        createdBy: $original->createdBy(),
-                        type: $original->type(),
-                        access: $original->access(),
-                        recurrence: $new_recurrence
-                    );
+                    // Only the recurrence changes here — this write exists
+                    // solely to add an EXDATE. with() carries everything
+                    // else; save() is a full-row UPDATE, so a field left out
+                    // of a rebuild is written back as NULL, which once turned
+                    // an all-day series into a timed one and wiped the
+                    // series' venue, organizer and conference details.
+                    $updated_original = $original->with( recurrence: $new_recurrence );
                     $event_service->updateEvent( $updated_original, $this->get_current_actor() );
                 }
             }
@@ -1050,6 +1482,14 @@ class EventsController extends Controller {
                     $access_str = 'P';
                 }
             }
+            $venue_id = $this->resolve_venue_id( $params['venue_id'] ?? null, null );
+            if ( is_wp_error( $venue_id ) ) {
+                return $venue_id;
+            }
+            $organizer_id = $this->resolve_organizer_id( $params['organizer_id'] ?? null, null );
+            if ( is_wp_error( $organizer_id ) ) {
+                return $organizer_id;
+            }
             $event = new \WebCalendar\Core\Domain\Entity\Event(
                 id: new \WebCalendar\Core\Domain\ValueObject\EventId(0),
                 uid: wp_generate_uuid4(),
@@ -1069,7 +1509,11 @@ class EventsController extends Controller {
                 type: \WebCalendar\Core\Domain\ValueObject\EventType::EVENT,
                 access: $this->action_service()->parse_access_level( $access_str ),
                 recurrence: $recurrence,
-                allDay: $is_all_day
+                allDay: $is_all_day,
+                conferenceUrl: $this->nullable_str( $params['conference_url'] ?? null, null ),
+                conferenceLabel: $this->nullable_str( $params['conference_label'] ?? null, null ),
+                venueId: $venue_id,
+                organizerId: $organizer_id
             );
             // Conflict detection (Starter+ only). The whole premium block —
             // including the tier check — lives inside can_use_premium_code so it
@@ -1099,6 +1543,14 @@ class EventsController extends Controller {
             // Handle category association
             if ( $event_id && !empty( $params['category_id'] ) ) {
                 $this->action_service()->save_category( $event_id, $this->int( $params['category_id'] ) );
+            }
+            if ( $event_id && !empty( $params['tags'] ) ) {
+                $this->action_service()->save_tags( $event_id, $this->resolve_tag_ids( $params['tags'] ) );
+            }
+            if ( $event_id && isset( $params['extras'] ) && is_array( $params['extras'] ) ) {
+                /** @var array<string, mixed> $submitted_extras */
+                $submitted_extras = $params['extras'];
+                $this->container->get_site_extra_service()->saveExtrasForEvent( $event_id, \WebCalendar\WP\SiteExtraFields::filter_values( $submitted_extras ) );
             }
             // Handle participants — always include the creator
             if ( $event_id ) {

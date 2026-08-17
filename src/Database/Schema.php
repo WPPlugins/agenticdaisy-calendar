@@ -60,6 +60,9 @@ class Schema {
 				cal_created INT DEFAULT NULL,
 				cal_created_time INT DEFAULT NULL,
 				cal_image VARCHAR(2048) DEFAULT NULL,
+				cal_conference_label VARCHAR(60) DEFAULT NULL,
+				cal_venue_id INT DEFAULT NULL,
+				cal_organizer_id INT DEFAULT NULL,
 				PRIMARY KEY (cal_id),
 				KEY cal_date (cal_date),
 				KEY cal_create_by (cal_create_by),
@@ -111,6 +114,7 @@ class Schema {
 				cat_name VARCHAR(80) NOT NULL,
 				cat_color VARCHAR(16) NULL,
 				cat_status CHAR(1) DEFAULT 'A',
+				cat_is_tag CHAR(1) DEFAULT 'N',
 				cat_icon_mime VARCHAR(32) DEFAULT NULL,
 				cat_icon_blob LONGBLOB DEFAULT NULL,
 				PRIMARY KEY (cat_id, cat_owner)
@@ -170,9 +174,14 @@ class Schema {
 				PRIMARY KEY (cal_id)
 			) $charset_collate;",
 
+			// cal_name is 60 in core's three schemas and in the PRD; this said
+			// 25, so a WordPress install got a column less than half the
+			// specified width. Harmless while nothing writes extras, and
+			// exactly wrong once field labels — which routinely run past 25
+			// characters — start being mapped into it.
 			"CREATE TABLE {$prefix}webcal_site_extras (
 				cal_id INT NOT NULL,
-				cal_name VARCHAR(25) NOT NULL,
+				cal_name VARCHAR(60) NOT NULL,
 				cal_type INT NOT NULL,
 				cal_date INT DEFAULT 0,
 				cal_remind INT DEFAULT 0,
@@ -220,6 +229,78 @@ class Schema {
 				cal_dups CHAR(1) DEFAULT 'N',
 				PRIMARY KEY (cal_login, cal_layeruser),
 				KEY cal_layerid (cal_layerid)
+			) $charset_collate;",
+
+			// Saved venues and organizers (core 4.4+, TEC parity Epic 22).
+			"CREATE TABLE {$prefix}webcal_venue (
+				venue_id INT NOT NULL,
+				venue_name VARCHAR(100) NOT NULL,
+				venue_address VARCHAR(100) DEFAULT NULL,
+				venue_city VARCHAR(60) DEFAULT NULL,
+				venue_state VARCHAR(60) DEFAULT NULL,
+				venue_zip VARCHAR(20) DEFAULT NULL,
+				venue_country VARCHAR(60) DEFAULT NULL,
+				venue_lat DECIMAL(10,7) DEFAULT NULL,
+				venue_lon DECIMAL(10,7) DEFAULT NULL,
+				venue_url VARCHAR(255) DEFAULT NULL,
+				venue_phone VARCHAR(40) DEFAULT NULL,
+				PRIMARY KEY (venue_id),
+				KEY venue_name (venue_name)
+			) $charset_collate;",
+
+			"CREATE TABLE {$prefix}webcal_organizer (
+				organizer_id INT NOT NULL,
+				organizer_name VARCHAR(100) NOT NULL,
+				organizer_email VARCHAR(100) DEFAULT NULL,
+				organizer_phone VARCHAR(40) DEFAULT NULL,
+				organizer_url VARCHAR(255) DEFAULT NULL,
+				PRIMARY KEY (organizer_id),
+				KEY organizer_name (organizer_name)
+			) $charset_collate;",
+
+			// Ticketing (core 4.5+, TEC parity Epic 28).
+			"CREATE TABLE {$prefix}webcal_ticket_type (
+				ticket_type_id INT NOT NULL,
+				cal_id INT NOT NULL,
+				ticket_name VARCHAR(80) NOT NULL,
+				ticket_price INT NOT NULL DEFAULT 0,
+				ticket_currency CHAR(3) NOT NULL DEFAULT 'USD',
+				ticket_capacity INT DEFAULT NULL,
+				ticket_sale_start INT DEFAULT NULL,
+				ticket_sale_end INT DEFAULT NULL,
+				ticket_status CHAR(1) NOT NULL DEFAULT 'A',
+				PRIMARY KEY (ticket_type_id),
+				KEY cal_id (cal_id)
+			) $charset_collate;",
+
+			"CREATE TABLE {$prefix}webcal_ticket_order (
+				order_id INT NOT NULL,
+				ticket_type_id INT NOT NULL,
+				cal_id INT NOT NULL,
+				order_email VARCHAR(75) NOT NULL,
+				order_name VARCHAR(80) NOT NULL,
+				order_qty INT NOT NULL,
+				order_amount INT NOT NULL,
+				order_currency CHAR(3) NOT NULL,
+				order_status CHAR(1) NOT NULL DEFAULT 'P',
+				order_external_ref VARCHAR(120) DEFAULT NULL,
+				order_created INT NOT NULL DEFAULT 0,
+				PRIMARY KEY (order_id),
+				KEY ticket_type_id (ticket_type_id),
+				KEY cal_id (cal_id)
+			) $charset_collate;",
+
+			"CREATE TABLE {$prefix}webcal_attendee (
+				attendee_id INT NOT NULL,
+				order_id INT NOT NULL,
+				cal_id INT NOT NULL,
+				attendee_name VARCHAR(80) NOT NULL,
+				attendee_email VARCHAR(75) DEFAULT NULL,
+				attendee_token VARCHAR(64) NOT NULL,
+				attendee_checked_in INT DEFAULT NULL,
+				PRIMARY KEY (attendee_id),
+				UNIQUE KEY attendee_token (attendee_token),
+				KEY cal_id (cal_id)
 			) $charset_collate;",
 		];
 	}

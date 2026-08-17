@@ -55,7 +55,9 @@ class Settings {
             'webcalendar_page_webcalendar-holidays',
             'webcalendar_page_webcalendar-shared',
             'webcalendar_page_webcalendar-layers',
-            'webcalendar_page_webcalendar-submissions'
+            'webcalendar_page_webcalendar-submissions',
+            'webcalendar_page_webcalendar-places',
+            'webcalendar_page_webcalendar-extra-fields'
         ];
         if ( !in_array( $hook, $allowed_hooks, true ) ) {
             return;
@@ -73,6 +75,10 @@ class Settings {
             $assets['version'],
             true
         );
+        // The admin bundle carries the bulk of the plugin's translatable JS.
+        // Without this, WordPress never loads the JSON catalogue for it and
+        // every __() in the React admin stays in English.
+        wp_set_script_translations( 'webcalendar-admin', 'agenticdaisy-calendar', WEBCALENDAR_WP_PATH . 'languages' );
         // Build layer data for admin color matching (mirrors Plugin.php frontend logic)
         $layers_data = [];
         if ( is_user_logged_in() ) {
@@ -102,6 +108,7 @@ class Settings {
             'root'             => esc_url_raw( rest_url() ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
             'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
+            'startOfWeek'      => $this->start_of_week(),
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
             'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
             'currentUser'      => wp_get_current_user()->user_login,
@@ -190,6 +197,22 @@ class Settings {
             'webcalendar-categories',
             [$this, 'render_categories_page']
         );
+        add_submenu_page(
+            'webcalendar',
+            __( 'Custom Fields', 'agenticdaisy-calendar' ),
+            __( 'Custom Fields', 'agenticdaisy-calendar' ),
+            'webcal_can_manage_categories',
+            'webcalendar-extra-fields',
+            [$this, 'render_extra_fields_page']
+        );
+        add_submenu_page(
+            'webcalendar',
+            __( 'Venues & Organizers', 'agenticdaisy-calendar' ),
+            __( 'Venues & Organizers', 'agenticdaisy-calendar' ),
+            'webcal_can_manage_categories',
+            'webcalendar-places',
+            [$this, 'render_places_page']
+        );
         // Submissions submenu with pending count badge
         if ( webcal_feature_available( 'frontend_submission' ) && function_exists( 'webcal_fs' ) ) {
         }
@@ -247,6 +270,56 @@ class Settings {
         esc_html_e( 'Categories', 'agenticdaisy-calendar' );
         ?></h1>
 			<div id="webcalendar-categories-root"></div>
+		</div>
+		<?php 
+    }
+
+    /**
+     * Render the custom event fields page.
+     */
+    public function render_extra_fields_page() : void {
+        ?>
+		<div class="wrap">
+			<h1><?php 
+        esc_html_e( 'Custom Fields', 'agenticdaisy-calendar' );
+        ?></h1>
+			<p class="description">
+				<?php 
+        esc_html_e( 'Extra fields that appear on every event, in addition to the built-in ones. Removing a field here hides it; the values already entered are kept, and come back if the field is added again.', 'agenticdaisy-calendar' );
+        ?>
+			</p>
+			<div id="webcalendar-extra-fields-root"></div>
+		</div>
+		<?php 
+    }
+
+    /**
+     * Render the venue and organizer management page.
+     *
+     * Both on one screen: they are the same kind of record, a site has a
+     * handful of each, and two menu entries for that is two too many.
+     */
+    public function render_places_page() : void {
+        ?>
+		<div class="wrap">
+			<h1><?php 
+        esc_html_e( 'Venues & Organizers', 'agenticdaisy-calendar' );
+        ?></h1>
+			<p class="description">
+				<?php 
+        esc_html_e( 'Places your events happen and the people or groups running them. Events imported from The Events Calendar bring theirs with them.', 'agenticdaisy-calendar' );
+        ?>
+			</p>
+
+			<h2><?php 
+        esc_html_e( 'Venues', 'agenticdaisy-calendar' );
+        ?></h2>
+			<div id="webcalendar-venues-root"></div>
+
+			<h2><?php 
+        esc_html_e( 'Organizers', 'agenticdaisy-calendar' );
+        ?></h2>
+			<div id="webcalendar-organizers-root"></div>
 		</div>
 		<?php 
     }
@@ -992,6 +1065,17 @@ class Settings {
         esc_html_e( 'Simulated tier for development testing. Requires Dev Override enabled above.', 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
+    }
+
+    /**
+     * WordPress' "week starts on" setting, 0 (Sunday) to 6.
+     *
+     * Mirrors Plugin.php's handling for the frontend: the option can be an
+     * empty string on a fresh install, so it is validated rather than cast.
+     */
+    private function start_of_week() : int {
+        $raw = filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT );
+        return ( false === $raw ? 0 : $raw );
     }
 
     /**

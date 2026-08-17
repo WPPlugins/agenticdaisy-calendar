@@ -145,20 +145,28 @@ class FeedController extends Controller {
 				$events = new \WebCalendar\Core\Domain\ValueObject\EventCollection( $filtered );
 			}
 
-			// Build category name map for export
+			// Build the label maps for export. Categories and tags come back
+			// together and are split so X-WEBCAL-TAGS can record which of the
+			// exported names were tags.
 			$category_map = [];
+			$tag_map      = [];
 			foreach ( $events as $event ) {
-				$event_id   = $event->id()->value();
-				$categories = $category_repo->getForEvent(
-					$event->id(),
-					$user !== null ? (string) $user->login() : $event->createdBy()
+				$event_id = $event->id()->value();
+				$split    = \WebCalendar\WP\EventLabels::partition(
+					$category_repo->getForEvent(
+						$event->id(),
+						$user !== null ? (string) $user->login() : $event->createdBy()
+					)
 				);
-				if ( ! empty( $categories ) ) {
-					$category_map[ $event_id ] = array_map( fn( $cat ) => $cat->name(), $categories );
+				if ( array() !== $split['categories'] ) {
+					$category_map[ $event_id ] = $split['categories'];
+				}
+				if ( array() !== $split['tags'] ) {
+					$tag_map[ $event_id ] = $split['tags'];
 				}
 			}
 
-			$ics = $export_svc->exportIcal( $events, $category_map );
+			$ics = $export_svc->exportIcal( $events, $category_map, $tag_map );
 
 			$this->send_headers( 'Content-Type: text/calendar; charset=utf-8' );
 			$this->send_headers( 'Cache-Control: no-cache, must-revalidate, max-age=0' );

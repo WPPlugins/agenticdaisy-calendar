@@ -95,6 +95,16 @@ final class CalendarModule extends \ET_Builder_Module {
 				],
 				'toggle_slug' => 'main_content',
 			],
+			'show_filters'    => [
+				'label'       => __( 'Show Filter Bar', 'agenticdaisy-calendar' ),
+				'type'        => 'yes_no_button',
+				'default'     => 'on',
+				'options'     => [
+					'on'  => __( 'Yes', 'agenticdaisy-calendar' ),
+					'off' => __( 'No', 'agenticdaisy-calendar' ),
+				],
+				'toggle_slug' => 'main_content',
+			],
 		];
 	}
 
@@ -115,14 +125,16 @@ final class CalendarModule extends \ET_Builder_Module {
 		$initial_month = is_string( $raw_month ) && $raw_month !== '' ? sanitize_text_field( $raw_month ) : '';
 		$users         = is_string( $raw_users ) && $raw_users !== '' ? sanitize_text_field( $raw_users ) : '';
 		$show_cats     = ( $this->props['show_categories'] ?? 'on' ) === 'on' ? 'true' : 'false';
+		$show_filters  = ( $this->props['show_filters'] ?? 'on' ) === 'on' ? 'true' : 'false';
 
 		return sprintf(
-			'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s"></div>',
+			'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s"></div>',
 			esc_attr( $view ),
 			esc_attr( $category ),
 			esc_attr( $initial_month ),
 			esc_attr( $users ),
-			esc_attr( $show_cats )
+			esc_attr( $show_cats ),
+			esc_attr( $show_filters )
 		);
 	}
 }

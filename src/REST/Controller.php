@@ -176,4 +176,47 @@ abstract class Controller extends WP_REST_Controller {
 		}
 		return 0;
 	}
+	/**
+	 * A trimmed string, or null when it is empty.
+	 *
+	 * Optional record fields — a venue's postcode, an organizer's phone —
+	 * are nullable columns, and a submitted blank means "not set" rather
+	 * than an empty string sitting in the database.
+	 *
+	 * @param mixed $value Value to cast.
+	 */
+	protected function nullable( mixed $value ): ?string {
+		$text = trim( $this->str( $value ) );
+		return '' === $text ? null : $text;
+	}
+
+	/**
+	 * A float, or null when the value is absent or blank.
+	 *
+	 * Distinct from a plain cast: (float) '' is 0.0, and 0.0 is a real
+	 * latitude on the equator, so an empty field must not silently place a
+	 * venue in the Gulf of Guinea.
+	 *
+	 * @param mixed $value Value to cast.
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called from the venue and organizer controllers.
+	 */
+	protected function nullable_float( mixed $value ): ?float {
+		if ( null === $value || '' === $value || ! is_scalar( $value ) ) {
+			return null;
+		}
+		return (float) $value;
+	}
+
+	/**
+	 * A field's submitted value, or what the record already had.
+	 *
+	 * An absent key means "leave this alone" and a submitted blank means
+	 * "clear it" — the distinction a partial update lives or dies by.
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called from the venue and organizer controllers.
+	 */
+	protected function kept( \WP_REST_Request $request, string $field, ?string $current ): ?string {
+		return null === $request->get_param( $field ) ? $current : $this->nullable( $request->get_param( $field ) );
+	}
 }

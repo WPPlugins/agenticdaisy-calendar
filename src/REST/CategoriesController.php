@@ -19,7 +19,9 @@ class CategoriesController extends Controller {
      * Delete the category list transient for the current user.
      */
     private function invalidate_cache() : void {
-        $user_login = wp_get_current_user()->user_login;
+        // Same guard as the read path: the key has to be built the same way,
+        // and user_login is false rather than '' without a logged-in user.
+        $user_login = ( is_user_logged_in() ? (string) wp_get_current_user()->user_login : '' );
         delete_transient( 'webcal_cats_' . md5( $user_login ) );
     }
 
@@ -39,6 +41,11 @@ class CategoriesController extends Controller {
                 'name'  => $this->rest_arg_string( 100, true ),
                 'color' => $this->rest_arg_hex_color(),
             ],
+        ]] );
+        register_rest_route( $this->namespace, '/tags', [[
+            'methods'             => 'GET',
+            'callback'            => [$this, 'get_tags'],
+            'permission_callback' => [$this, 'get_categories_permissions_check'],
         ]] );
         $category_id_arg = [
             'id' => [
@@ -79,14 +86,50 @@ class CategoriesController extends Controller {
     }
 
     /**
-     * Check permissions for getting categories.
+     * Check permissions for reading categories and tags.
+     *
+     * Public read, matching GET /events: a shortcode or block on a public
+     * page renders the category legend and the Filter Bar for logged-out
+     * visitors, and both need these lists. Requiring a capability here meant
+     * they 403'd for anonymous visitors, so the Filter Bar — whose controls
+     * hide themselves when every list is empty — never appeared at all on a
+     * public calendar, the case it exists for.
+     *
+     * Only names, colours and ids are exposed, all of which already travel
+     * with the public events themselves. Writes remain capability-gated via
+     * manage_categories_permissions_check().
      */
     public function get_categories_permissions_check( WP_REST_Request $request ) : bool|\WP_Error {
         $rate_limit = $this->check_rate_limit();
         if ( is_wp_error( $rate_limit ) ) {
             return $rate_limit;
         }
+        if ( !is_user_logged_in() ) {
+            return true;
+        }
         return $this->check_permission( 'webcal_can_view' );
+    }
+
+    /**
+     * List every tag, for the event editor's suggestions.
+     *
+     * Tags are global and flat — no owner scoping, no colours, no event
+     * counts — so this is a much smaller payload than get_categories() and
+     * needs no per-user cache.
+     */
+    public function get_tags( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
+        try {
+            $tags = $this->container->get_category_service()->getAllTags();
+            return new WP_REST_Response(array_values( array_map( static fn( $tag ): array => [
+                'id'   => $tag->id(),
+                'name' => $tag->name(),
+            ], $tags ) ), 200);
+        } catch ( \Exception $e ) {
+            $this->get_logger()->error( 'REST Error in CategoriesController (get_tags): ' . esc_html( $e->getMessage() ) );
+            return new WP_Error('webcal_error', $e->getMessage(), [
+                'status' => 500,
+            ]);
+        }
     }
 
     /**
@@ -94,7 +137,11 @@ class CategoriesController extends Controller {
      */
     public function get_categories( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
         try {
-            $user_login = wp_get_current_user()->user_login;
+            // A logged-out request carries an empty WP_User, whose user_login
+            // reads back as false rather than '' — WP_User::__get() falls
+            // through to get_user_meta( 0, ... ). This endpoint is public, so
+            // that false reached md5() and fatalled the whole request.
+            $user_login = ( is_user_logged_in() ? (string) wp_get_current_user()->user_login : '' );
             $transient_key = 'webcal_cats_' . md5( $user_login );
             $cached = get_transient( $transient_key );
             if ( false !== $cached ) {
@@ -102,7 +149,10 @@ class CategoriesController extends Controller {
             }
             $category_service = $this->container->get_category_service();
             $category_repo = $this->container->get_category_repository();
-            $cats = $category_service->getCategoriesForUser( $user_login );
+            // A logged-out visitor has no personal categories, and asking for
+            // the ones owned by '' would return the global set a second time,
+            // since global rows are exactly the ones with an empty owner.
+            $cats = ( is_user_logged_in() ? $category_service->getCategoriesForUser( $user_login ) : $category_repo->findAllGlobal() );
             $categories = [];
             foreach ( $cats as $cat ) {
                 $categories[] = [

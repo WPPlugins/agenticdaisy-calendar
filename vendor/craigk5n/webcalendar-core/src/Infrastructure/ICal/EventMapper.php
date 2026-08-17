@@ -127,19 +127,54 @@ final class EventMapper
             status: $this->extractStringProperty($vevent, 'STATUS'),
             allDay: $allDay,
             image: $vevent->getImage(),
+            conferenceUrl: $vevent->getConference(),
+            conferenceLabel: $vevent->getProperty('CONFERENCE')?->getParameter('LABEL'),
         );
     }
 
     /**
      * Maps a Domain Event entity to a VEvent component.
      */
-    public function toVEvent(Event $event): VEvent
-    {
+    public function toVEvent(
+        Event $event,
+        ?\WebCalendar\Core\Domain\Entity\Venue $venue = null,
+        ?\WebCalendar\Core\Domain\Entity\Organizer $organizer = null,
+    ): VEvent {
         $vevent = new VEvent();
         $vevent->setUid($event->uid());
         $vevent->setSummary($event->name());
         $this->setDescription($vevent, $event->description());
-        $vevent->setLocation($event->location());
+
+        // Epic 22.3: a resolved venue wins over the legacy location string,
+        // and its coordinates become GEO.
+        $vevent->setLocation($venue !== null ? $venue->name() : $event->location());
+        if ($venue !== null && $venue->hasCoordinates()) {
+            /** @psalm-suppress PossiblyNullArgument -- hasCoordinates() guarantees both */
+            $vevent->setGeo((float) $venue->latitude(), (float) $venue->longitude());
+        }
+
+        // RFC 7986 CONFERENCE — the virtual-meeting link (Epic 26).
+        $conferenceUrl = $event->conferenceUrl();
+        if ($conferenceUrl !== null) {
+            $vevent->setConference($conferenceUrl);
+            $conference     = $vevent->getProperty('CONFERENCE');
+            $conference?->setParameter('VALUE', 'URI');
+            $conferenceLabel = $event->conferenceLabel();
+            if ($conferenceLabel !== null) {
+                $conference?->setParameter('LABEL', $conferenceLabel);
+            }
+        }
+
+        // RFC 5545 ORGANIZER values must be cal-addresses (mailto:); an
+        // organizer without an email cannot be expressed and is omitted.
+        if ($organizer !== null && $organizer->email() !== null) {
+            $property = \Icalendar\Property\GenericProperty::create(
+                'ORGANIZER',
+                'mailto:' . $organizer->email()
+            );
+            $property->setParameter('CN', $organizer->name());
+            $vevent->addProperty($property);
+        }
 
         if ($event->isAllDay()) {
             // RFC 5545: all-day events use VALUE=DATE format
@@ -181,6 +216,38 @@ final class EventMapper
     }
 
     /**
+     * The ORGANIZER property's name and email, for match-or-create on
+     * import (Epic 22.3). CN falls back to the mail address so an
+     * organizer without a display name still gets a usable entity name.
+     *
+     * @return array{name: string, email: string}|null Null when absent or
+     *         not a mailto: cal-address.
+     */
+    public function extractOrganizer(VEvent $vevent): ?array
+    {
+        $property = $vevent->getProperty('ORGANIZER');
+        if ($property === null) {
+            return null;
+        }
+
+        $value = $property->getValue()->getRawValue();
+        if (stripos($value, 'mailto:') !== 0) {
+            return null;
+        }
+        $email = substr($value, strlen('mailto:'));
+        if ($email === '') {
+            return null;
+        }
+
+        $cn = $property->getParameter('CN');
+
+        return [
+            'name' => $cn !== null && $cn !== '' ? $cn : $email,
+            'email' => $email,
+        ];
+    }
+
+    /**
      * Extracts category names from a VEvent's CATEGORIES property.
      *
      * @return string[]
@@ -200,6 +267,90 @@ final class EventMapper
         if (!empty($names)) {
             $vevent->setCategories(...$names);
         }
+    }
+
+    /**
+     * The property naming which of an event's CATEGORIES are tags.
+     *
+     * RFC 5545 has no tag concept — CATEGORIES is the only labelling
+     * property, and RFC 7986 did not add one — so tags go out in CATEGORIES
+     * like everything else (other calendars then show them all) and are
+     * named a second time here. Import intersects the two to restore the
+     * distinction, and anything that does not understand this property
+     * simply sees one flat label list.
+     */
+    private const TAGS_PROPERTY = 'X-WEBCAL-TAGS';
+
+    /**
+     * Records which of the event's category names are tags.
+     *
+     * @param string[] $names
+     */
+    public function addTagNames(VEvent $vevent, array $names): void
+    {
+        if ([] === $names) {
+            return;
+        }
+
+        $vevent->addProperty(
+            \Icalendar\Property\GenericProperty::create(
+                self::TAGS_PROPERTY,
+                implode(',', array_map(
+                    // The writer round-trips this value verbatim rather than
+                    // treating it as a TEXT list, so the separator escaping
+                    // is ours to do — and to undo on the way back in.
+                    static fn (string $name): string => str_replace(['\\', ','], ['\\\\', '\\,'], $name),
+                    $names
+                ))
+            )
+        );
+    }
+
+    /**
+     * Tag names recorded on a VEvent, or [] when the property is absent.
+     *
+     * @return list<string>
+     */
+    public function extractTagNames(VEvent $vevent): array
+    {
+        $property = $vevent->getProperty(self::TAGS_PROPERTY);
+        if ($property === null) {
+            return [];
+        }
+
+        $raw = $property->getValue()->getRawValue();
+
+        // Split on commas that are not escaped, then unescape.
+        $names = [];
+        $current = '';
+        $escaped = false;
+        foreach (str_split($raw) as $char) {
+            if ($escaped) {
+                $current .= $char;
+                $escaped = false;
+                continue;
+            }
+            if ('\\' === $char) {
+                $escaped = true;
+                continue;
+            }
+            if (',' === $char) {
+                $names[] = $current;
+                $current = '';
+                continue;
+            }
+            $current .= $char;
+        }
+        $names[] = $current;
+
+        $result = [];
+        foreach ($names as $name) {
+            $name = trim($name);
+            if ('' !== $name) {
+                $result[] = $name;
+            }
+        }
+        return $result;
     }
 
     /**

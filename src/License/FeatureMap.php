@@ -87,6 +87,17 @@ final class FeatureMap {
 			'enforced' => true,
 			'stripped' => true,
 		],
+		'filter_by_place'       => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Filter by venue and organizer',
+			'desc'     => 'Adds venue and organizer filters to the calendar Filter Bar. Keyword, category and tag filtering are free on every tier.',
+			'readme'   => 'Filter the calendar by venue and organizer',
+			'enforced' => true,
+			// Not stripped: the filtering runs inside EventsController
+			// alongside the free facets, so there is no separable file to
+			// remove. The gate is the call to webcal_feature_available().
+			'stripped' => false,
+		],
 		// --- Business+ ---
 		'category_merge'        => [
 			'min_tier' => License::BUSINESS,

@@ -11,6 +11,7 @@ use WebCalendar\Core\Domain\ValueObject\Recurrence;
 use WebCalendar\Core\Domain\ValueObject\RecurrenceRule;
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\Entity\User;
+use WebCalendar\WP\Security\EventVisibility;
 use DateTimeImmutable;
 
 defined( 'ABSPATH' ) || exit;
@@ -174,7 +175,19 @@ final class Abilities {
 				$users_filter = [ sanitize_text_field( $input['user'] ) ];
 			}
 
-			$events = iterator_to_array( $event_service->getEventsInDateRange( $range, null, null, $users_filter ) );
+			// Scope to what the calling user may see. The ability is gated on
+			// webcal_can_view, which reaches Subscriber, so the capability
+			// check alone does not decide *which* events — and unlike the MCP
+			// endpoint this surface is registered with WordPress directly, so
+			// it is not covered by the webcal_mcp_audience setting either.
+			$events = EventVisibility::filter(
+				$event_service->getEventsInDateRange(
+					$range,
+					null,
+					EventVisibility::access_level_for_viewer(),
+					$users_filter
+				)
+			);
 
 			// Optional category filter (post-query)
 			$raw_cat_id = $input['category_id'] ?? null;
@@ -312,6 +325,15 @@ final class Abilities {
 			$event  = $event_service->getEventById( new EventId( $id ) );
 
 			if ( ! $event ) {
+				return [ 'error' => __( 'Event not found.', 'agenticdaisy-calendar' ) ];
+			}
+
+			// An id is not an entitlement. Without this the ability reads back
+			// any event on the site — including other people's Private and
+			// Confidential ones — for anyone holding webcal_can_view. The
+			// message deliberately matches the not-found case so the ability
+			// cannot be used to probe which ids exist.
+			if ( ! EventVisibility::can_view( $event ) ) {
 				return [ 'error' => __( 'Event not found.', 'agenticdaisy-calendar' ) ];
 			}
 
@@ -620,15 +642,18 @@ final class Abilities {
 					: new Recurrence( new RecurrenceRule( $input['rrule'] ) );
 			}
 
-			$event = new Event(
-				id: $existing->id(),
-				uid: $existing->uid(),
+			// Only the editable fields are named; with() carries the rest.
+			// save() is a full-row UPDATE, so anything omitted from a
+			// hand-rolled rebuild is written back as NULL — which let an
+			// agent-driven edit erase an event's venue, organizer and
+			// conference details, and clear the TENTATIVE status that holds
+			// a frontend submission back from the calendar.
+			$event = $existing->with(
 				name: sanitize_text_field( isset( $input['title'] ) && is_string( $input['title'] ) ? $input['title'] : $existing->name() ),
 				description: wp_kses_post( isset( $input['description'] ) && is_string( $input['description'] ) ? $input['description'] : $existing->description() ),
 				location: sanitize_text_field( isset( $input['location'] ) && is_string( $input['location'] ) ? $input['location'] : $existing->location() ),
 				start: isset( $input['start'] ) && is_string( $input['start'] ) ? new DateTimeImmutable( $input['start'] ) : $existing->start(),
 				duration: $is_all_day ? 1440 : ( is_numeric( $input['duration'] ?? null ) && (int) $input['duration'] > 0 ? (int) $input['duration'] : $existing->duration() ),
-				createdBy: $existing->createdBy(),
 				type: $recurrence->isRepeating() ? EventType::REPEATING_EVENT : EventType::EVENT,
 				access: $access,
 				recurrence: $recurrence,

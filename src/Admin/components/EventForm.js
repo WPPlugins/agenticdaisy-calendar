@@ -15,6 +15,9 @@ import RRuleBuilder from './RRuleBuilder';
 import ParticipantSelector from './ParticipantSelector';
 import AttachmentSelector from './AttachmentSelector';
 import CategorySelector from './CategorySelector';
+import PlaceSelector from './PlaceSelector';
+import apiFetch from '@wordpress/api-fetch';
+import TagSelector from './TagSelector';
 import DescriptionEditor from './DescriptionEditor';
 
 /**
@@ -52,11 +55,27 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
     const [attachments, setAttachments] = useState([]);
     const [access, setAccess] = useState(window.webcalApiSettings?.defaultAccess || 'P');
     const [categoryId, setCategoryId] = useState('');
+    const [tags, setTags] = useState([]);
+    const [conferenceUrl, setConferenceUrl] = useState('');
+    const [conferenceLabel, setConferenceLabel] = useState('');
     const [featuredImageId, setFeaturedImageId] = useState(0);
     const [featuredImageUrl, setFeaturedImageUrl] = useState('');
+    const [venueId, setVenueId] = useState(0);
+    // Custom fields: the definitions come from the site, the values from the
+    // event. Kept apart because a value for a field nobody has defined has
+    // nowhere to render, and a defined field with no value still needs a box.
+    const [extraFields, setExtraFields] = useState([]);
+    const [extras, setExtras] = useState({});
+    const [organizerId, setOrganizerId] = useState(0);
     const [errors, setErrors] = useState({});
 
     const currentUser = window.webcalApiSettings?.currentUser || '';
+
+    useEffect(() => {
+        apiFetch({ path: '/webcal/v1/extra-fields' })
+            .then((data) => setExtraFields(data.fields || []))
+            .catch(() => setExtraFields([]));
+    }, []);
 
     useEffect(() => {
         if (event) {
@@ -73,8 +92,15 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
             setAttachments(event.attachments || []);
             setAccess(event.access || 'P');
             setCategoryId(event.category_id || '');
+            setTags(event.tags || []);
+            setConferenceUrl(event.conference_url || '');
+            setConferenceLabel(event.conference_label || '');
             setFeaturedImageId(event.featured_image_id || 0);
             setFeaturedImageUrl(event.featured_image_url || '');
+            // The payload carries the whole record; the form only needs the id.
+            setVenueId(event.venue?.id || 0);
+            setOrganizerId(event.organizer?.id || 0);
+            setExtras(event.extras || {});
             setErrors({});
         } else {
             setTitle('');
@@ -89,8 +115,16 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
             setAttachments([]);
             setAccess(window.webcalApiSettings?.defaultAccess || 'P');
             setCategoryId('');
+            setTags([]);
+            setConferenceUrl('');
+            setConferenceLabel('');
             setFeaturedImageId(0);
             setFeaturedImageUrl('');
+            // Without these, opening "new event" straight after editing one
+            // carries that event's venue and organizer into the new form.
+            setVenueId(0);
+            setOrganizerId(0);
+            setExtras({});
             setErrors({});
         }
     }, [event]);
@@ -120,7 +154,13 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
         participants,
         attachments,
         category_id: categoryId,
+        tags,
+        conference_url: conferenceUrl,
+        conference_label: conferenceLabel,
         featured_image_id: featuredImageId || 0,
+        venue_id: venueId || 0,
+        organizer_id: organizerId || 0,
+        extras,
         ...extra,
     });
 
@@ -223,6 +263,30 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
                     value={location}
                     onChange={setLocation}
                 />
+                {/*
+                  * Virtual and hybrid events. Deliberately plain fields
+                  * rather than a provider integration: a link and a name
+                  * cover Zoom, Meet, Teams and everything else, and export
+                  * as RFC 7986 CONFERENCE. Location stays usable alongside
+                  * them, which is what makes an event hybrid.
+                  */}
+                <TextControl
+                    type="url"
+                    label={__('Online Meeting URL', 'agenticdaisy-calendar')}
+                    value={conferenceUrl}
+                    onChange={setConferenceUrl}
+                    placeholder="https://"
+                    help={__('Leave blank for an in-person event. Fill in both this and Location for a hybrid event.', 'agenticdaisy-calendar')}
+                />
+                {conferenceUrl !== '' && (
+                    <TextControl
+                        label={__('Meeting Provider', 'agenticdaisy-calendar')}
+                        value={conferenceLabel}
+                        onChange={setConferenceLabel}
+                        placeholder={__('Zoom, Google Meet, Teams…', 'agenticdaisy-calendar')}
+                        maxLength={60}
+                    />
+                )}
                 <ToggleControl
                     label={__('All Day Event', 'agenticdaisy-calendar')}
                     checked={allDay}
@@ -280,6 +344,86 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
                     value={categoryId}
                     onChange={setCategoryId}
                 />
+                <PlaceSelector
+                    kind="venues"
+                    label={__('Venue', 'agenticdaisy-calendar')}
+                    addLabel={__('Add a venue', 'agenticdaisy-calendar')}
+                    fields={[
+                        { name: 'address', label: __('Address', 'agenticdaisy-calendar') },
+                        { name: 'city', label: __('City', 'agenticdaisy-calendar') },
+                        { name: 'state', label: __('State or region', 'agenticdaisy-calendar') },
+                        { name: 'zip', label: __('Postal code', 'agenticdaisy-calendar') },
+                        { name: 'country', label: __('Country', 'agenticdaisy-calendar') },
+                        { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
+                        { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
+                    ]}
+                    value={venueId}
+                    onChange={setVenueId}
+                />
+                {extraFields.length > 0 && (
+                    <div className="webcal-extra-field-inputs" style={{ marginTop: '15px' }}>
+                        {extraFields.map((field) => (
+                            <p key={field.name}>
+                                <label>
+                                    {field.label}
+                                    <br />
+                                    {field.type === 'select' ? (
+                                        <select
+                                            className="widefat"
+                                            aria-label={field.label}
+                                            value={extras[field.name] || ''}
+                                            onChange={(e) => setExtras({ ...extras, [field.name]: e.target.value })}
+                                        >
+                                            <option value="">{__('—', 'agenticdaisy-calendar')}</option>
+                                            {(field.options || []).map((option) => (
+                                                <option key={option} value={option}>{option}</option>
+                                            ))}
+                                        </select>
+                                    ) : field.type === 'checkbox' ? (
+                                        <input
+                                            type="checkbox"
+                                            aria-label={field.label}
+                                            checked={extras[field.name] === '1'}
+                                            onChange={(e) => setExtras({ ...extras, [field.name]: e.target.checked ? '1' : '' })}
+                                        />
+                                    ) : field.type === 'textarea' ? (
+                                        <textarea
+                                            className="widefat"
+                                            rows={3}
+                                            aria-label={field.label}
+                                            value={extras[field.name] || ''}
+                                            onChange={(e) => setExtras({ ...extras, [field.name]: e.target.value })}
+                                        />
+                                    ) : (
+                                        <input
+                                            type={field.type === 'number' ? 'number' : (field.type === 'date' ? 'date' : 'text')}
+                                            className="widefat"
+                                            aria-label={field.label}
+                                            value={extras[field.name] || ''}
+                                            onChange={(e) => setExtras({ ...extras, [field.name]: e.target.value })}
+                                        />
+                                    )}
+                                </label>
+                            </p>
+                        ))}
+                    </div>
+                )}
+                <PlaceSelector
+                    kind="organizers"
+                    label={__('Organizer', 'agenticdaisy-calendar')}
+                    addLabel={__('Add an organizer', 'agenticdaisy-calendar')}
+                    fields={[
+                        { name: 'email', label: __('Email', 'agenticdaisy-calendar') },
+                        { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
+                        { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
+                    ]}
+                    value={organizerId}
+                    onChange={setOrganizerId}
+                />
+                <TagSelector
+                    value={tags}
+                    onChange={setTags}
+                />
                 <ParticipantSelector
                     value={participants}
                     onChange={setParticipants}
@@ -307,7 +451,10 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
                         {event && event.id > 0 && onDuplicate && (
                             <Button
                                 isSecondary
-                                onClick={() => onDuplicate(buildEventData({ id: 0, title: title + ' (' + __('Copy', 'agenticdaisy-calendar') + ')' }))}
+                                onClick={() => onDuplicate(
+                                    event.id,
+                                    title + ' (' + __('Copy', 'agenticdaisy-calendar') + ')'
+                                )}
                             >
                                 <span className="dashicons dashicons-admin-page" style={{ marginRight: '4px' }} />
                                 {__('Duplicate', 'agenticdaisy-calendar')}

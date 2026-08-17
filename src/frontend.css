@@ -514,6 +514,50 @@ div.webcal-upcoming-event__description {
 /* ========================================
    Category Legend (Layer Toggle)
    ======================================== */
+/* Filter Bar — server-side facets, above the category legend. */
+.webcal-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 10px 0;
+}
+
+.webcal-filter-bar__field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.webcal-filter-bar__label {
+    color: #50575e;
+}
+
+.webcal-filter-bar__select {
+    font-size: 13px;
+    padding: 3px 6px;
+    max-width: 220px;
+}
+
+.webcal-filter-bar__clear {
+    background: none;
+    border: none;
+    padding: 0;
+    font-size: 13px;
+    color: #2271b1;
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+/* The bar is a control surface, not content: printing it wastes space and
+   the selections are already reflected in which events appear. */
+@media print {
+    .webcal-filter-bar {
+        display: none;
+    }
+}
+
 .webcal-category-legend {
     display: flex;
     flex-wrap: wrap;

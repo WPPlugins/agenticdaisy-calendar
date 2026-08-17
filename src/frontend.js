@@ -247,7 +247,63 @@ const FilterDropdown = ({ label, options, hidden, onToggle, onSelectAll, onSelec
     );
 };
 
-/** Filter bar: a Categories dropdown and (when present) a Layers dropdown.
+/**
+ * Server-side facet filters above the calendar.
+ *
+ * Deliberately offers neither category nor keyword: the legend below already
+ * filters by category (with colours and multi-select) and the toolbar's
+ * search box already filters by keyword instantly. Duplicating either as a
+ * second, differently-behaved control would be worse than not having it.
+ * What is left is what the browser cannot do on its own — tags, and the
+ * venue/organizer entities that the event payload does not carry.
+ *
+ * Each select renders only when the site has something to pick, so a
+ * calendar with no tags and no imported venues shows no bar at all.
+ */
+const FilterBar = ({ tags, venues, organizers, value, onChange, canFilterByPlace }) => {
+    const showTags = tags.length > 0;
+    const showVenues = canFilterByPlace && venues.length > 0;
+    const showOrganizers = canFilterByPlace && organizers.length > 0;
+
+    if (!showTags && !showVenues && !showOrganizers) return null;
+
+    const active = value.tag !== '' || value.venue !== '' || value.organizer !== '';
+
+    const select = (key, label, options) => (
+        <label className="webcal-filter-bar__field">
+            <span className="webcal-filter-bar__label">{label}</span>
+            <select
+                className="webcal-filter-bar__select"
+                value={value[key]}
+                onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            >
+                <option value="">{__('All', 'agenticdaisy-calendar')}</option>
+                {options.map(o => (
+                    <option key={o.id} value={String(o.id)}>{o.name}</option>
+                ))}
+            </select>
+        </label>
+    );
+
+    return (
+        <div className="webcal-filter-bar" role="group" aria-label={__('Filter events', 'agenticdaisy-calendar')}>
+            {showTags && select('tag', __('Tag', 'agenticdaisy-calendar'), tags)}
+            {showVenues && select('venue', __('Venue', 'agenticdaisy-calendar'), venues)}
+            {showOrganizers && select('organizer', __('Organizer', 'agenticdaisy-calendar'), organizers)}
+            {active && (
+                <button
+                    type="button"
+                    className="webcal-filter-bar__clear"
+                    onClick={() => onChange({ tag: '', venue: '', organizer: '' })}
+                >
+                    {__('Clear filters', 'agenticdaisy-calendar')}
+                </button>
+            )}
+        </div>
+    );
+};
+
+/** Category legend: a Categories dropdown and (when present) a Layers dropdown.
  *  Category and layer visibility are independent axes — an event shows only
  *  when both its category and its calendar (layer) are selected. */
 const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hiddenLayers,
@@ -386,10 +442,16 @@ const AgendaView = ({ events, loading }) => {
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories }) => {
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters }) => {
     const calendarRef = useRef(null);
     const containerRef = useRef(null);
     const allEventsRef = useRef([]);
+    // Which fetch is current. Responses arrive in whatever order the network
+    // gives them, and the last one to land used to win outright: apply a
+    // filter while an earlier, slower request is still open and that older
+    // response overwrites the filtered results when it finally returns. The
+    // filter appears to work and then silently undoes itself.
+    const fetchSeqRef = useRef(0);
     const currentRangeRef = useRef({ start: null, end: null });
     const [title, setTitle] = useState('');
     const [currentView, setCurrentView] = useState(initialView || 'month');
@@ -403,6 +465,20 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const [hasUncategorized, setHasUncategorized] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const searchTermRef = useRef('');
+    // Filter Bar facets. These go to the server (unlike the search box and
+    // the legend, which refine what is already loaded), so changing one
+    // refetches the visible range.
+    const [filterOptions, setFilterOptions] = useState({ tags: [], venues: [], organizers: [] });
+    // The list view renders from state, not from allEventsRef. A ref does not
+    // trigger a render, so the list only refreshed when some *other* state
+    // happened to change — in practice setLoading(false). Two overlapping
+    // fetches break that: the first flips loading to false, and the second's
+    // setLoading(false) is not a change, so no render follows and the list
+    // keeps showing the earlier results. Applying a filter then appeared to
+    // do nothing, permanently, and only when a request was already in flight.
+    const [listEvents, setListEvents] = useState([]);
+    const [filters, setFilters] = useState({ tag: '', venue: '', organizer: '' });
+    const filtersRef = useRef(filters);
     // Shared navigation date — synced across views so switching views preserves position
     const navigatedDateRef = useRef(
         initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)
@@ -425,6 +501,23 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             .then(data => setCategories(data))
             .catch(() => {});
     }, [showCategories]);
+
+    // Filter Bar options. Venue and organizer are Starter+, so they are only
+    // requested where they would be shown. A failed request leaves that facet
+    // empty, which hides its control rather than breaking the calendar.
+    useEffect(() => {
+        if (!showFilters) return;
+        const canFilterByPlace = window.webcalData?.canFilterByPlace !== false;
+        const load = (path) => apiFetch({ path }).then(d => Array.isArray(d) ? d : []).catch(() => []);
+
+        Promise.all([
+            load('/webcal/v1/tags'),
+            canFilterByPlace ? load('/webcal/v1/venues') : Promise.resolve([]),
+            canFilterByPlace ? load('/webcal/v1/organizers') : Promise.resolve([]),
+        ]).then(([tags, venues, organizers]) => {
+            setFilterOptions({ tags, venues, organizers });
+        });
+    }, [showFilters]);
 
     /** Map a REST event to a Toast UI event object. */
     const mapEventForCalendar = useCallback((event) => {
@@ -499,6 +592,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     };
 
     const fetchEvents = useCallback((startISO, endISO) => {
+        const seq = ++fetchSeqRef.current;
         currentRangeRef.current = { start: startISO, end: endISO };
         let basePath = `/webcal/v1/events?start_date=${startISO}&end_date=${endISO}`;
         if (users) {
@@ -506,6 +600,16 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         }
         if (category) {
             basePath += `&category=${encodeURIComponent(category)}`;
+        }
+        const active = filtersRef.current;
+        if (active.tag) {
+            basePath += `&tags=${encodeURIComponent(active.tag)}`;
+        }
+        if (active.venue) {
+            basePath += `&venue=${encodeURIComponent(active.venue)}`;
+        }
+        if (active.organizer) {
+            basePath += `&organizer=${encodeURIComponent(active.organizer)}`;
         }
 
         setLoading(true);
@@ -529,14 +633,24 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             const pages = await Promise.all(remaining);
             return firstPage.concat(...pages);
         }).then((data) => {
+            // A response from a superseded fetch describes a filter, range or
+            // view the user has already moved on from.
+            if (seq !== fetchSeqRef.current) {
+                return;
+            }
             allEventsRef.current = data;
+            setListEvents(data);
             setHasUncategorized(data.some(e => e.category_id == null));
             if (calendarRef.current && currentView !== 'list') {
                 renderFilteredEvents(data, hiddenCategoriesRef.current, searchTermRef.current);
             }
             setLoading(false);
         }).catch(() => {
+            if (seq !== fetchSeqRef.current) {
+                return;
+            }
             allEventsRef.current = [];
+            setListEvents([]);
             setLoading(false);
         });
     }, [users, category, currentView, renderFilteredEvents]);
@@ -565,6 +679,22 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         fetchEvents(start.toISOString(), end.toISOString());
     }, [fetchEvents]);
 
+    /**
+     * Apply Filter Bar facets and reload the visible range.
+     *
+     * The ref is written before the refetch because fetchEvents reads the
+     * facets from it — going through state alone would send the previous
+     * selection, so each change would lag one step behind the control.
+     */
+    const applyFilters = useCallback((next) => {
+        filtersRef.current = next;
+        setFilters(next);
+        const { start, end } = currentRangeRef.current;
+        if (start && end) {
+            fetchEvents(start, end);
+        }
+    }, [fetchEvents]);
+
     // Initialize Toast UI calendar for non-list views
     useEffect(() => {
         if (currentView === 'list') {
@@ -578,7 +708,14 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
         if (!containerRef.current) return;
 
-        const startDayOfWeek = window.webcalApiSettings?.startOfWeek || 0;
+        // Number(), not just `|| 0`: wp_localize_script() casts every scalar
+        // it passes to a string, so this arrives as "1" rather than 1. Toast
+        // UI does arithmetic with it when laying out the day-name header, and
+        // a string silently rotates that row out of step with the grid below
+        // — on a Monday-start site, 1 August 2026 (a Saturday) rendered under
+        // a column headed "Mon". The dates themselves were always right,
+        // which is what made it look like a styling problem.
+        const startDayOfWeek = Number( window.webcalApiSettings?.startOfWeek ) || 0;
         const calendar = new Calendar(containerRef.current, {
             defaultView: currentView,
             useDetailPopup: true,
@@ -979,7 +1116,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [handlePrev, handleNext, handleToday]);
 
-    const filteredListEvents = filterEventsForList(allEventsRef.current, hiddenCategories, searchTerm);
+    const filteredListEvents = filterEventsForList(listEvents, hiddenCategories, searchTerm);
 
     const handleExport = (endpoint) => {
         const base = window.webcalApiSettings?.root || '/wp-json/';
@@ -1051,6 +1188,16 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     <option value="list">{__('List', 'agenticdaisy-calendar')}</option>
                 </select>
             </div>
+            {showFilters && (
+                <FilterBar
+                    tags={filterOptions.tags}
+                    venues={filterOptions.venues}
+                    organizers={filterOptions.organizers}
+                    value={filters}
+                    onChange={applyFilters}
+                    canFilterByPlace={window.webcalData?.canFilterByPlace !== false}
+                />
+            )}
             {showCategories && !category && (
                 <CategoryLegend
                     categories={categories}
@@ -1250,6 +1397,9 @@ const initCalendarElement = (el) => {
     const showCategories = el.dataset.showCategories !== 'false'
         && data.showCategories !== 'false'
         && data.showCategories !== false;
+    const showFilters = el.dataset.showFilters !== 'false'
+        && data.showFilters !== 'false'
+        && data.showFilters !== false;
 
     render(
         <FrontendApp
@@ -1259,6 +1409,7 @@ const initCalendarElement = (el) => {
             initialMonth={initialMonth}
             users={users}
             showCategories={showCategories}
+            showFilters={showFilters}
         />,
         el
     );

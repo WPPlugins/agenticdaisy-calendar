@@ -44,9 +44,16 @@ class Import {
 			wp_die( esc_html__( 'You do not have sufficient permissions to access this page.', 'agenticdaisy-calendar' ) );
 		}
 
+		// The TEC tab only exists when The Events Calendar data is present.
+		$tec_available = ( new \WebCalendar\WP\Migration\Tec\WpdbTecReader() )->is_available();
+
+		$allowed_tabs = [ 'ical', 'csv', 'legacy' ];
+		if ( $tec_available ) {
+			$allowed_tabs[] = 'tec';
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display tab, no state change
 		$raw_tab    = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_text_field( wp_unslash( $_GET['tab'] ) ) : 'ical';
-		$active_tab = in_array( $raw_tab, [ 'ical', 'csv', 'legacy' ], true ) ? $raw_tab : 'ical';
+		$active_tab = in_array( $raw_tab, $allowed_tabs, true ) ? $raw_tab : 'ical';
 		$page_url   = \admin_url( 'admin.php?page=webcalendar-import' );
 
 		?>
@@ -66,6 +73,12 @@ class Import {
 					href="<?php echo esc_url( $page_url . '&tab=legacy' ); ?>">
 					<?php esc_html_e( 'WebCalendar 1.9', 'agenticdaisy-calendar' ); ?>
 				</a>
+				<?php if ( $tec_available ) : ?>
+					<a class="nav-tab <?php echo $active_tab === 'tec' ? 'nav-tab-active' : ''; ?>"
+						href="<?php echo esc_url( $page_url . '&tab=tec' ); ?>">
+						<?php esc_html_e( 'The Events Calendar', 'agenticdaisy-calendar' ); ?>
+					</a>
+				<?php endif; ?>
 			</nav>
 
 			<?php
@@ -79,12 +92,21 @@ class Import {
 				/** @var \wpdb $wpdb */
 				$wpdb = $GLOBALS['wpdb'];
 				( new LegacyMigrationTab( \WebCalendar\WP\Container::get_instance()->get_pdo(), $wpdb->prefix ) )->render();
+			} elseif ( $active_tab === 'tec' ) {
+				$this->render_tec_tab();
 			} else {
 				$this->render_ical_tab();
 			}
 			?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render the TEC import tab with its collaborators wired.
+	 */
+	private function render_tec_tab(): void {
+		TecMigrationTab::create()->render();
 	}
 
 	/**

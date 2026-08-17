@@ -189,7 +189,13 @@ class SingleEventPage {
 
 		// Enqueue Leaflet for OpenStreetMap embed when event has a physical location
 		$location_type = self::classify_location( $event->location() );
-		if ( $event->location() !== '' && 'physical' === $location_type ) {
+		// A venue that carries coordinates is mappable on its own. Requiring
+		// free text as well meant an event with a proper venue and no
+		// location string — which is what the TEC import produces when the
+		// venue has no address lines — showed no map at all.
+		$mappable = ( $event->location() !== '' && 'physical' === $location_type )
+			|| null !== self::venue_for( $event )?->latitude();
+		if ( $mappable ) {
 			$map_prov_raw = get_option( 'webcal_map_provider', 'osm' );
 			$map_prov     = is_scalar( $map_prov_raw ) ? (string) $map_prov_raw : 'osm';
 
@@ -197,6 +203,15 @@ class SingleEventPage {
 				$plugin_url = plugin_dir_url( __DIR__ );
 				wp_enqueue_style( 'webcal-leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.css', [], '1.9.4' );
 				wp_enqueue_script( 'webcal-leaflet', $plugin_url . 'vendor-assets/leaflet/leaflet.js', [], '1.9.4', true );
+
+				// Prefer the venue's stored coordinates. The Events Calendar
+				// import brings them along and nothing has ever read them, so
+				// every map view geocoded a text address through Nominatim —
+				// a third-party round trip, rate-limited, and wrong whenever
+				// the free-text location is ambiguous. With a pin we skip it.
+				$venue_for_map = self::venue_for( $event );
+				$fixed_lat     = $venue_for_map?->latitude();
+				$fixed_lon     = $venue_for_map?->longitude();
 
 				$loc_json_raw     = wp_json_encode( $event->location() );
 				$loc_json         = $loc_json_raw === false ? '""' : $loc_json_raw;
@@ -207,25 +222,48 @@ class SingleEventPage {
 				);
 				$fallback_msg     = $fallback_msg_raw === false ? '""' : $fallback_msg_raw;
 
-				$map_init = "(function() {\n"
-				. "var el = document.getElementById('webcal-osm-map');\n"
-				. "if (!el) return;\n"
-				. "var loc = {$loc_json};\n"
-				. "var fb = {$fallback_msg};\n"
-				. "fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(loc) + '&format=json&limit=1')\n"
-				. ".then(function(r) { return r.json(); })\n"
-				. ".then(function(d) {\n"
-				. "if (!d || !d.length) { el.innerHTML = fb; return; }\n"
-				. "var lat = parseFloat(d[0].lat), lon = parseFloat(d[0].lon);\n"
+				$draw = "function draw(lat, lon) {\n"
 				. "var m = L.map(el).setView([lat, lon], 15);\n"
 				. "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {\n"
 				. "attribution: '© <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors'\n"
 				. "}).addTo(m);\n"
 				. "L.marker([lat, lon]).addTo(m);\n"
-				. "})\n"
-				. ".catch(function() { el.innerHTML = fb; });\n"
+				. "}\n";
+
+				if ( null !== $fixed_lat && null !== $fixed_lon ) {
+					// Encode rather than concatenate: a float dropped into a
+					// string is formatted by PHP's number-to-string rules,
+					// which can yield scientific notation and is not
+					// guaranteed to be valid JS. Everything else in this
+					// snippet is JSON-encoded for the same reason.
+					$coords_raw = wp_json_encode( [ $fixed_lat, $fixed_lon ] );
+					$coords     = false === $coords_raw ? '[0,0]' : $coords_raw;
+					$plot       = "draw.apply(null, {$coords});\n";
+				} else {
+					$plot = "fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(loc) + '&format=json&limit=1')\n"
+					. ".then(function(r) { return r.json(); })\n"
+					. ".then(function(d) {\n"
+					. "if (!d || !d.length) { el.innerHTML = fb; return; }\n"
+					. "draw(parseFloat(d[0].lat), parseFloat(d[0].lon));\n"
+					. "})\n"
+					. ".catch(function() { el.innerHTML = fb; });\n";
+				}
+
+				$map_init = "(function() {\n"
+				. "var el = document.getElementById('webcal-osm-map');\n"
+				. "if (!el) return;\n"
+				. "var loc = {$loc_json};\n"
+				. "var fb = {$fallback_msg};\n"
+				. $draw
+				. $plot
 				. '})();';
-				wp_add_inline_script( 'leaflet', $map_init );
+
+				// The handle here was 'leaflet', which is not the handle the
+				// script is registered under. wp_add_inline_script() returns
+				// false for an unknown handle without saying anything, so the
+				// initialiser was never printed and the OpenStreetMap embed
+				// has been an empty grey box the whole time.
+				wp_add_inline_script( 'webcal-leaflet', $map_init );
 			}
 		}
 
@@ -383,6 +421,14 @@ class SingleEventPage {
 		$fi_raw            = get_option( 'webcal_featured_image_' . $event->id()->value(), 0 );
 		$featured_image_id = is_numeric( $fi_raw ) ? (int) $fi_raw : 0;
 
+		// Venue and organizer. Both were imported and stored from the day the
+		// TEC migration landed and shown nowhere, which is why the importer
+		// grew a checkbox to paste the organizer's details into the
+		// description instead — the only way they ever reached a reader.
+		$venue     = self::venue_for( $event );
+		$organizer = self::organizer_for( $event );
+		$extras    = self::extras_for( $event );
+
 		wp_enqueue_style(
 			'webcal-single-event',
 			WEBCALENDAR_WP_URL . 'includes/css/single-event.css',
@@ -440,9 +486,103 @@ class SingleEventPage {
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
+
+		<?php
+		// Virtual / hybrid events. Shown alongside the physical location
+		// rather than instead of it — an event with both is hybrid, and
+		// attendees need to see both ways in.
+		$conference_url = $event->conferenceUrl();
+		?>
+		<?php if ( is_string( $conference_url ) && '' !== $conference_url ) : ?>
+		<div class="webcal-single-event__conference" style="margin-top:4px">
+			<a href="<?php echo esc_url( $conference_url ); ?>" target="_blank" rel="noopener noreferrer">
+				<?php
+				$conference_label = $event->conferenceLabel();
+				echo esc_html(
+					is_string( $conference_label ) && '' !== $conference_label
+						/* translators: %s: meeting provider name, e.g. Zoom. */
+						? sprintf( __( 'Join online (%s)', 'agenticdaisy-calendar' ), $conference_label )
+						: __( 'Join online', 'agenticdaisy-calendar' )
+				);
+				?>
+				&#x2197;
+			</a>
+		</div>
+	<?php endif; ?>
 	</div>
 
-		<?php if ( $event->location() !== '' && 'physical' === $loc_type ) : ?>
+		<?php if ( null !== $venue ) : ?>
+	<div class="webcal-single-event__venue" style="margin-top:12px">
+		<strong><?php echo esc_html( $venue->name() ); ?></strong>
+			<?php if ( null !== $venue->url() ) : ?>
+		<a href="<?php echo esc_url( $venue->url() ); ?>" target="_blank" rel="noopener noreferrer">&#x2197;</a>
+			<?php endif; ?>
+			<?php if ( null !== $venue->phone() ) : ?>
+		<div><?php echo esc_html( $venue->phone() ); ?></div>
+			<?php endif; ?>
+	</div>
+	<?php endif; ?>
+
+		<?php if ( array() !== $extras ) : ?>
+	<dl class="webcal-single-event__extras" style="margin-top:12px">
+			<?php foreach ( $extras as $extra ) : ?>
+		<dt style="font-weight:600"><?php echo esc_html( $extra['label'] ); ?></dt>
+		<dd style="margin:0 0 6px">
+				<?php if ( 'url' === $extra['type'] ) : ?>
+			<a href="<?php echo esc_url( $extra['value'] ); ?>" target="_blank" rel="noopener noreferrer">
+					<?php echo esc_html( $extra['value'] ); ?> &#x2197;
+			</a>
+				<?php elseif ( 'checkbox' === $extra['type'] ) : ?>
+					<?php esc_html_e( 'Yes', 'agenticdaisy-calendar' ); ?>
+				<?php elseif ( 'email' === $extra['type'] ) : ?>
+					<?php $safe_extra_email = antispambot( $extra['value'] ); ?>
+			<a href="mailto:<?php echo esc_attr( $safe_extra_email ); ?>"><?php echo esc_html( $safe_extra_email ); ?></a>
+				<?php else : ?>
+					<?php echo esc_html( $extra['value'] ); ?>
+				<?php endif; ?>
+		</dd>
+			<?php endforeach; ?>
+	</dl>
+	<?php endif; ?>
+
+		<?php if ( null !== $organizer ) : ?>
+	<div class="webcal-single-event__organizer" style="margin-top:12px">
+		<div>
+			<?php
+			/* translators: %s: organizer name. */
+			echo esc_html( sprintf( __( 'Organized by %s', 'agenticdaisy-calendar' ), $organizer->name() ) );
+			?>
+		</div>
+			<?php if ( null !== $organizer->phone() ) : ?>
+		<div><?php echo esc_html( $organizer->phone() ); ?></div>
+			<?php endif; ?>
+			<?php if ( null !== $organizer->email() ) : ?>
+				<?php
+				// antispambot() entity-encodes the address so it still works for a
+				// reader and reads as gibberish to a naive harvester. The address is
+				// published either way — the site owner typed it in to be published
+				// — this only declines to serve it as plain text.
+				$safe_email = antispambot( $organizer->email() );
+				?>
+		<div><a href="mailto:<?php echo esc_attr( $safe_email ); ?>"><?php echo esc_html( $safe_email ); ?></a></div>
+			<?php endif; ?>
+			<?php if ( null !== $organizer->url() ) : ?>
+		<div>
+			<a href="<?php echo esc_url( $organizer->url() ); ?>" target="_blank" rel="noopener noreferrer">
+				<?php echo esc_html( $organizer->url() ); ?> &#x2197;
+			</a>
+		</div>
+			<?php endif; ?>
+	</div>
+	<?php endif; ?>
+
+		<?php
+		// Mirrors the enqueue-side condition: a venue with coordinates is
+		// mappable whether or not the event carries a location string.
+		$show_map = ( $event->location() !== '' && 'physical' === $loc_type )
+			|| ( null !== $venue && null !== $venue->latitude() );
+		?>
+		<?php if ( $show_map ) : ?>
 			<?php if ( $map_provider === 'google' && is_scalar( $maps_api_key ) && (string) $maps_api_key !== '' ) : ?>
 		<div class="webcal-single-event__map" style="margin-bottom:24px">
 		<iframe
@@ -611,11 +751,61 @@ class SingleEventPage {
 			$schema['eventAttendanceMode'] = 'https://schema.org/OnlineEventAttendanceMode';
 		}
 
-		$schema['organizer'] = [
-			'@type' => 'Organization',
-			'name'  => get_bloginfo( 'name' ),
-			'url'   => home_url(),
-		];
+		// The event's own organizer when it has one. This said "the site" for
+		// every event regardless, which is wrong in the ordinary case where a
+		// calendar carries other people's events — and search engines read it.
+		$schema_organizer = self::organizer_for( $event );
+		if ( null !== $schema_organizer ) {
+			// No email here on purpose. The visible link runs through
+			// antispambot(), and repeating the address in plain text inside
+			// JSON-LD a few elements further up the same page would hand it
+			// straight back to anything scraping for addresses.
+			$schema['organizer'] = array_filter(
+				[
+					'@type'     => 'Organization',
+					'name'      => $schema_organizer->name(),
+					'url'       => $schema_organizer->url(),
+					'telephone' => $schema_organizer->phone(),
+				],
+				static fn( $value ): bool => null !== $value
+			);
+		} else {
+			$schema['organizer'] = [
+				'@type' => 'Organization',
+				'name'  => get_bloginfo( 'name' ),
+				'url'   => home_url(),
+			];
+		}
+
+		$schema_venue = self::venue_for( $event );
+		if ( null !== $schema_venue ) {
+			$place   = [
+				'@type' => 'Place',
+				'name'  => $schema_venue->name(),
+			];
+			$address = array_filter(
+				[
+					'@type'           => 'PostalAddress',
+					'streetAddress'   => $schema_venue->address(),
+					'addressLocality' => $schema_venue->city(),
+					'addressRegion'   => $schema_venue->state(),
+					'postalCode'      => $schema_venue->zip(),
+					'addressCountry'  => $schema_venue->country(),
+				],
+				static fn( $value ): bool => null !== $value
+			);
+				if ( count( $address ) > 1 ) {
+					$place['address'] = $address;
+				}
+				if ( null !== $schema_venue->latitude() && null !== $schema_venue->longitude() ) {
+					$place['geo'] = [
+						'@type'     => 'GeoCoordinates',
+						'latitude'  => $schema_venue->latitude(),
+						'longitude' => $schema_venue->longitude(),
+					];
+				}
+				$schema['location'] = $place;
+		}
 
 		$json = wp_json_encode( $schema );
 		if ( false !== $json ) {
@@ -934,20 +1124,11 @@ class SingleEventPage {
 			(int) $original_start->format( 's' )
 		);
 
-		return new Event(
-			id: $event->id(),
-			uid: $event->uid(),
-			name: $event->name(),
-			description: $event->description(),
-			location: $event->location(),
-			start: $new_start,
-			duration: $event->duration(),
-			createdBy: $event->createdBy(),
-			type: $event->type(),
-			access: $event->access(),
-			recurrence: $event->recurrence(),
-			allDay: $event->isAllDay(),
-		);
+		// Display-only entity, but it still has to look like the event it
+		// stands for: rebuilding it field by field once lost an occurrence
+		// page the image, venue, organizer and conference link that the
+		// series' own page shows.
+		return $event->with( start: $new_start );
 	}
 
 	/**
@@ -984,5 +1165,76 @@ class SingleEventPage {
 		}
 
 		return $url;
+	}
+	/**
+	 * The event's venue, or null when it has none or the row is gone.
+	 *
+	 * A deleted venue leaves cal_venue_id pointing at nothing; the page still
+	 * has to render.
+	 */
+	private static function venue_for( \WebCalendar\Core\Domain\Entity\Event $event ): ?\WebCalendar\Core\Domain\Entity\Venue {
+		$id = $event->venueId();
+		if ( null === $id ) {
+			return null;
+		}
+		try {
+			return \WebCalendar\WP\Container::get_instance()->get_venue_repository()->findById( $id );
+		} catch ( \Exception $e ) {
+			return null;
+		}
+	}
+
+	/**
+	 * The event's organizer, or null when it has none or the row is gone.
+	 */
+	private static function organizer_for( \WebCalendar\Core\Domain\Entity\Event $event ): ?\WebCalendar\Core\Domain\Entity\Organizer {
+		$id = $event->organizerId();
+		if ( null === $id ) {
+			return null;
+		}
+		try {
+			return \WebCalendar\WP\Container::get_instance()->get_organizer_repository()->findById( $id );
+		} catch ( \Exception $e ) {
+			return null;
+		}
+	}
+	/**
+	 * The event's custom field values, paired with their definitions.
+	 *
+	 * Definition order, definition labels: the stored row knows only a name,
+	 * and a page showing "dress_code" where somebody configured "Dress code"
+	 * is showing them our database rather than their site. Values whose field
+	 * has since been removed are skipped — kept in the table, not displayed.
+	 *
+	 * @return list<array{label: string, type: string, value: string}>
+	 */
+	private static function extras_for( \WebCalendar\Core\Domain\Entity\Event $event ): array {
+		$fields = \WebCalendar\WP\SiteExtraFields::all();
+		if ( array() === $fields ) {
+			return array();
+		}
+
+		try {
+			$values = \WebCalendar\WP\Container::get_instance()
+				->get_site_extra_service()
+				->getExtrasForEvent( $event->id()->value() );
+		} catch ( \Exception $e ) {
+			return array();
+		}
+
+		$rows = array();
+		foreach ( $fields as $field ) {
+			$value = $values[ $field['name'] ] ?? '';
+			if ( ! is_scalar( $value ) || '' === (string) $value ) {
+				continue;
+			}
+			$rows[] = array(
+				'label' => $field['label'],
+				'type'  => $field['type'],
+				'value' => (string) $value,
+			);
+		}
+
+		return $rows;
 	}
 }

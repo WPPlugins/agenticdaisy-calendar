@@ -18,7 +18,7 @@ class Database {
 	/**
 	 * Current database version.
 	 */
-	const DB_VERSION = '1.4.0';
+	const DB_VERSION = '1.5.2';
 
 	/**
 	 * Initialize the database.
@@ -62,6 +62,77 @@ class Database {
 
 		if ( version_compare( $from_version, '1.4.0', '<' ) ) {
 			$this->migrate_empty_owner_junction_rows( $wpdb );
+		}
+
+		// Gated at 1.5.1, not 1.5.0: 1.5.0 shipped nowhere, but dev and
+		// staging installs are stamped with it and lack cat_is_tag, which
+		// breaks every category save. The step is idempotent, so letting
+		// them back through costs one SHOW COLUMNS per column.
+		if ( version_compare( $from_version, '1.5.1', '<' ) ) {
+			$this->add_parity_columns( $wpdb );
+		}
+	}
+
+	/**
+	 * Add the core-4.4+/4.6 columns if missing: venue and organizer
+	 * references (Epic 22) and the conference label (Epic 26) on
+	 * webcal_entry, plus cat_is_tag on webcal_categories (core Epic 23 —
+	 * PdoCategoryRepository::save() names it in every INSERT/UPDATE, so
+	 * without it saving a category fails outright).
+	 *
+	 * The five new tables come from dbDelta; columns on an existing table
+	 * use explicit ALTERs per the post-release-schema-change guideline.
+	 *
+	 * @param \wpdb $wpdb WordPress database object.
+	 */
+	private function add_parity_columns( $wpdb ): void {
+		$tables = array(
+			'webcal_entry'      => array(
+				'cal_conference_label' => 'VARCHAR(60) DEFAULT NULL',
+				'cal_venue_id'         => 'INT DEFAULT NULL',
+				'cal_organizer_id'     => 'INT DEFAULT NULL',
+			),
+			'webcal_categories' => array(
+				'cat_is_tag' => "CHAR(1) DEFAULT 'N'",
+			),
+		);
+
+		foreach ( $tables as $suffix => $columns ) {
+			$this->add_columns_if_missing( $wpdb, $wpdb->prefix . $suffix, $columns );
+		}
+	}
+
+	/**
+	 * Add each column to $table if it is not already present.
+	 *
+	 * Idempotent: a SHOW COLUMNS check guards every ALTER, so re-running a
+	 * migration on an already-upgraded install is a no-op.
+	 *
+	 * The column map is typed literal-string so the concatenated ALTER stays
+	 * a literal-string for static analysis — it is never built from input.
+	 *
+	 * @param \wpdb                               $wpdb    WordPress database object.
+	 * @param string                              $table   Fully prefixed table name.
+	 * @param array<literal-string, literal-string> $columns Column name => definition.
+	 */
+	private function add_columns_if_missing( $wpdb, string $table, array $columns ): void {
+		foreach ( $columns as $column => $definition ) {
+			$check = $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column );
+			if ( ! is_string( $check ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $check is from $wpdb->prepare() above
+			$existing = $wpdb->get_var( $check );
+			if ( is_string( $existing ) && '' !== $existing ) {
+				continue;
+			}
+
+			// Column names and definitions come from hardcoded maps, never input.
+			$alter = $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN ' . $column . ' ' . $definition, $table ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			if ( is_string( $alter ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $alter is from $wpdb->prepare() above
+				$wpdb->query( $alter );
+			}
 		}
 	}
 

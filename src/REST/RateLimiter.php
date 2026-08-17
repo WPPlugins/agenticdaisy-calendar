@@ -33,7 +33,7 @@ class RateLimiter {
 			return false;
 		}
 
-		$reset = is_scalar( $data['reset'] ) ? (int) $data['reset'] : 0;
+		$reset = is_scalar( $data['reset'] ?? null ) ? (int) $data['reset'] : 0;
 		if ( $now > $reset ) {
 			$data = [
 				'count' => 1,
@@ -43,7 +43,7 @@ class RateLimiter {
 			return false;
 		}
 
-		$count         = is_scalar( $data['count'] ) ? (int) $data['count'] : 0;
+		$count         = is_scalar( $data['count'] ?? null ) ? (int) $data['count'] : 0;
 		$data['count'] = $count + 1;
 		set_transient( $key, $data, $reset - $now );
 
@@ -62,7 +62,7 @@ class RateLimiter {
 		if ( ! is_array( $data ) ) {
 			return 0;
 		}
-		$reset = is_scalar( $data['reset'] ) ? (int) $data['reset'] : 0;
+		$reset = is_scalar( $data['reset'] ?? null ) ? (int) $data['reset'] : 0;
 		return max( 0, $reset - time() );
 	}
 }

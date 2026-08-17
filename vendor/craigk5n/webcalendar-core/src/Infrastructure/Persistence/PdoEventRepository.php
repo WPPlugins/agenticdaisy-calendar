@@ -116,6 +116,137 @@ final class PdoEventRepository implements EventRepositoryInterface
         return new \WebCalendar\Core\Domain\ValueObject\EventCollection($events);
     }
 
+    public function searchByCriteria(
+        \WebCalendar\Core\Domain\ValueObject\SearchCriteria $criteria,
+    ): \WebCalendar\Core\Domain\ValueObject\EventCollection {
+        $sql = "SELECT e.* FROM {$this->tablePrefix}webcal_entry e";
+        $where = [];
+        $params = [];
+
+        if ($criteria->hasDistanceFilter()) {
+            $sql .= " LEFT JOIN {$this->tablePrefix}webcal_venue v ON v.venue_id = e.cal_venue_id";
+
+            /** @var float $lat */
+            $lat = $criteria->nearLatitude;
+            /** @var float $lon */
+            $lon = $criteria->nearLongitude;
+            /** @var float $radius */
+            $radius = $criteria->radiusKm;
+
+            // Bounding box around the point: ~111.32 km per degree of
+            // latitude; longitude degrees shrink with cos(latitude).
+            $latDelta = $radius / 111.32;
+            $cosLat = cos(deg2rad($lat));
+            $lonDelta = abs($cosLat) < 0.000001 ? 180.0 : $radius / (111.32 * $cosLat);
+
+            // Bounds are inlined as numeric literals: PDO binds floats as
+            // strings, and COALESCE() strips column affinity on SQLite, so
+            // a bound TEXT parameter would never compare equal to a REAL.
+            // The values are pure arithmetic over validated floats.
+            $where[] = sprintf(
+                'COALESCE(e.cal_geo_lat, v.venue_lat) BETWEEN %.7F AND %.7F',
+                $lat - $latDelta,
+                $lat + $latDelta
+            );
+            $where[] = sprintf(
+                'COALESCE(e.cal_geo_lon, v.venue_lon) BETWEEN %.7F AND %.7F',
+                $lon - abs($lonDelta),
+                $lon + abs($lonDelta)
+            );
+        }
+
+        if ($criteria->keyword !== null && $criteria->keyword !== '') {
+            // Distinct placeholders for the same value: native prepares
+            // reject reused named placeholders (same fix as search()).
+            $where[] = '(e.cal_name LIKE :kw_name OR e.cal_description LIKE :kw_desc)';
+            $like = '%' . $criteria->keyword . '%';
+            $params['kw_name'] = $like;
+            $params['kw_desc'] = $like;
+        }
+
+        if ($criteria->eventIds !== []) {
+            $placeholders = [];
+            foreach ($criteria->eventIds as $i => $eventId) {
+                $placeholders[] = ":eid_$i";
+                $params["eid_$i"] = $eventId;
+            }
+            $where[] = 'e.cal_id IN (' . implode(', ', $placeholders) . ')';
+        }
+
+        if ($criteria->range !== null) {
+            $where[] = 'e.cal_date BETWEEN :range_start AND :range_end';
+            $params['range_start'] = (int)$criteria->range->startDate()->format('Ymd');
+            $params['range_end'] = (int)$criteria->range->endDate()->format('Ymd');
+        }
+
+        if ($criteria->categoryIds !== []) {
+            $placeholders = [];
+            foreach ($criteria->categoryIds as $i => $categoryId) {
+                $placeholders[] = ":cat_$i";
+                $params["cat_$i"] = $categoryId;
+            }
+            $where[] = "EXISTS (SELECT 1 FROM {$this->tablePrefix}webcal_entry_categories ec"
+                . ' WHERE ec.cal_id = e.cal_id AND ec.cat_id IN (' . implode(', ', $placeholders) . '))';
+        }
+
+        if ($criteria->venueIds !== []) {
+            $placeholders = [];
+            foreach ($criteria->venueIds as $i => $venueId) {
+                $placeholders[] = ":venue_$i";
+                $params["venue_$i"] = $venueId;
+            }
+            $where[] = 'e.cal_venue_id IN (' . implode(', ', $placeholders) . ')';
+        }
+
+        if ($criteria->organizerIds !== []) {
+            $placeholders = [];
+            foreach ($criteria->organizerIds as $i => $organizerId) {
+                $placeholders[] = ":org_$i";
+                $params["org_$i"] = $organizerId;
+            }
+            $where[] = 'e.cal_organizer_id IN (' . implode(', ', $placeholders) . ')';
+        }
+
+        if ($criteria->types !== []) {
+            $placeholders = [];
+            foreach ($criteria->types as $i => $type) {
+                $placeholders[] = ":type_$i";
+                $params["type_$i"] = $type->value;
+            }
+            $where[] = 'e.cal_type IN (' . implode(', ', $placeholders) . ')';
+        }
+
+        if ($where !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $where);
+        }
+
+        // LIMIT/OFFSET inlined: they are validated ints, and binding them
+        // as named parameters breaks under native prepares on MySQL.
+        $sql .= ' ORDER BY e.cal_date, e.cal_time, e.cal_id'
+            . ' LIMIT ' . $criteria->limit . ' OFFSET ' . $criteria->offset;
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+
+        $rows = [];
+        $ids = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            if (is_array($row)) {
+                $rows[] = $row;
+                $ids[] = is_numeric($row['cal_id'] ?? null) ? (int)$row['cal_id'] : 0;
+            }
+        }
+
+        $recurrences = $this->batchLoadRecurrences($ids);
+        $events = [];
+        foreach ($rows as $row) {
+            $id = is_numeric($row['cal_id'] ?? null) ? (int)$row['cal_id'] : 0;
+            $events[] = $this->mapRowToEvent($row, $recurrences[$id] ?? null);
+        }
+
+        return new \WebCalendar\Core\Domain\ValueObject\EventCollection($events);
+    }
+
     /**
      * @param string[]|null $users
      * @return Event[]
@@ -232,16 +363,22 @@ final class PdoEventRepository implements EventRepositoryInterface
                 'image' => $event->image(),
                 'mod_date' => (int)$now->format('Ymd'),
                 'mod_time' => (int)$now->format('His'),
+                'venue_id' => $event->venueId()?->value(),
+                'organizer_id' => $event->organizerId()?->value(),
+                'conference' => $event->conferenceUrl(),
+                'conference_label' => $event->conferenceLabel(),
             ];
 
             if ($isNew) {
                 $sql = "INSERT INTO {$this->tablePrefix}webcal_entry
                         (cal_id, cal_create_by, cal_date, cal_time, cal_duration, cal_name,
                          cal_description, cal_location, cal_type, cal_access, cal_uid,
-                         cal_sequence, cal_status, cal_image, cal_mod_date, cal_mod_time)
+                         cal_sequence, cal_status, cal_image, cal_mod_date, cal_mod_time,
+                         cal_venue_id, cal_organizer_id, cal_conference, cal_conference_label)
                         VALUES (:id, :create_by, :date, :time, :duration, :name,
                                 :description, :location, :type, :access, :uid,
-                                :sequence, :status, :image, :mod_date, :mod_time)";
+                                :sequence, :status, :image, :mod_date, :mod_time,
+                                :venue_id, :organizer_id, :conference, :conference_label)";
             } else {
                 $sql = "UPDATE {$this->tablePrefix}webcal_entry SET
                         cal_create_by = :create_by,
@@ -258,7 +395,11 @@ final class PdoEventRepository implements EventRepositoryInterface
                         cal_status = :status,
                         cal_image = :image,
                         cal_mod_date = :mod_date,
-                        cal_mod_time = :mod_time
+                        cal_mod_time = :mod_time,
+                        cal_venue_id = :venue_id,
+                        cal_organizer_id = :organizer_id,
+                        cal_conference = :conference,
+                        cal_conference_label = :conference_label
                         WHERE cal_id = :id";
             }
 
@@ -266,6 +407,15 @@ final class PdoEventRepository implements EventRepositoryInterface
 
             // Auto-create participant row for the event creator on new events.
             if ($isNew) {
+                // A freshly claimed id must not inherit participant rows. Ids
+                // come from MAX(cal_id)+1, so a past delete that missed
+                // webcal_entry_user leaves orphans exactly where the next
+                // event lands: the insert below would then die on the
+                // (cal_id, cal_login) primary key, and orphans under other
+                // logins would surface as phantom participants.
+                $this->pdo->prepare(
+                    "DELETE FROM {$this->tablePrefix}webcal_entry_user WHERE cal_id = :id"
+                )->execute(['id' => $idValue]);
                 $this->pdo->prepare(
                     "INSERT INTO {$this->tablePrefix}webcal_entry_user (cal_id, cal_login, cal_status) VALUES (:id, :login, 'A')"
                 )->execute(['id' => $idValue, 'login' => $event->createdBy()]);
@@ -551,6 +701,18 @@ final class PdoEventRepository implements EventRepositoryInterface
             modDate: is_numeric($row['cal_mod_date'] ?? null) ? (int)$row['cal_mod_date'] : null,
             modTime: is_numeric($row['cal_mod_time'] ?? null) ? (int)$row['cal_mod_time'] : null,
             image: $image,
+            venueId: is_numeric($row['cal_venue_id'] ?? null)
+                ? new \WebCalendar\Core\Domain\ValueObject\VenueId((int)$row['cal_venue_id'])
+                : null,
+            organizerId: is_numeric($row['cal_organizer_id'] ?? null)
+                ? new \WebCalendar\Core\Domain\ValueObject\OrganizerId((int)$row['cal_organizer_id'])
+                : null,
+            conferenceUrl: is_string($row['cal_conference'] ?? null) && $row['cal_conference'] !== ''
+                ? $row['cal_conference']
+                : null,
+            conferenceLabel: is_string($row['cal_conference_label'] ?? null) && $row['cal_conference_label'] !== ''
+                ? $row['cal_conference_label']
+                : null,
         );
     }
 

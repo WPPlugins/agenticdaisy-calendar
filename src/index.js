@@ -4,6 +4,8 @@ import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './Admin/admin-calendar.css';
 import EventForm, { toLocalISO, roundedLocalNow } from './Admin/components/EventForm';
 import CategoryManager from './Admin/components/CategoryManager';
+import PlaceManager from './Admin/components/PlaceManager';
+import ExtraFieldsManager from './Admin/components/ExtraFieldsManager';
 import HolidayManager from './Admin/components/HolidayManager';
 import SharedCalendarManager from './Admin/components/SharedCalendarManager';
 import LayerManager from './Admin/components/LayerManager';
@@ -187,6 +189,12 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showCategories}
                         onChange={(val) => setAttributes({ showCategories: val })}
                     />
+                    <ToggleControl
+                        label={__('Show Filter Bar', 'agenticdaisy-calendar')}
+                        help={__('Let visitors filter by tag, and by venue and organizer where available.', 'agenticdaisy-calendar')}
+                        checked={attributes.showFilters !== false}
+                        onChange={(val) => setAttributes({ showFilters: val })}
+                    />
                 </PanelBody>
             </InspectorControls>
             <div style={{
@@ -222,6 +230,13 @@ registerBlockType(metadata.name, {
     edit: CalendarBlockEdit,
     save: ({ attributes }) => {
         const blockProps = useBlockProps.save();
+        // Emitted only when off, so the default keeps producing the exact
+        // markup blocks were saved with before this attribute existed.
+        // Always writing it would change every stored block's serialized
+        // HTML and invalidate every one of them on load.
+        const filterAttr = attributes.showFilters === false
+            ? { 'data-show-filters': 'false' }
+            : {};
         return (
             <div
                 {...blockProps}
@@ -231,6 +246,7 @@ registerBlockType(metadata.name, {
                 data-initial-month={attributes.initialMonth}
                 data-users={attributes.users}
                 data-show-categories={attributes.showCategories !== false ? 'true' : 'false'}
+                {...filterAttr}
             >
             </div>
         );
@@ -502,6 +518,9 @@ const App = () => {
     const [title, setTitle] = useState('');
     const currentRange = useRef({ start: null, end: null });
     const calendarRef = useRef(null);
+    // See the Calendar props below: this is WordPress' start_of_week, coerced
+    // because wp_localize_script() delivers it as a string.
+    const startDayOfWeek = Number(window.webcalApiSettings?.startOfWeek) || 0;
 
     useEffect(() => {
         apiFetch({ path: '/webcal/v1/shared-calendars' })
@@ -844,9 +863,22 @@ const App = () => {
         setIsFormOpen(true);
     };
 
-    const handleDuplicate = (data) => {
-        setSelectedEvent(data);
-        setIsFormOpen(true);
+    // Duplication happens server-side so the copy keeps what the form never
+    // held: participant statuses, the reminder, the venue and organizer
+    // links, and the full recurrence. The old client-side version re-opened
+    // the form with the visible fields and made the user press Save again,
+    // which quietly dropped all of that.
+    const handleDuplicate = (eventId, newTitle) => {
+        apiFetch({
+            path: `/webcal/v1/events/${eventId}/duplicate`,
+            method: 'POST',
+            data: { title: newTitle },
+        }).then(() => {
+            setIsFormOpen(false);
+            refetchEvents();
+        }).catch((error) => {
+            alert(__('Error duplicating event: ', 'agenticdaisy-calendar') + error.message);
+        });
     };
 
     const handleDeleteEvent = (eventId) => {
@@ -965,7 +997,12 @@ const App = () => {
                 useDetailPopup={true}
                 useFormPopup={false}
                 isReadOnly={false}
-                week={{ taskView: false }}
+                // Honour WordPress' "week starts on" setting, as the frontend
+                // does. Number(), not `|| 0`: wp_localize_script() casts every
+                // scalar it passes to a string, and handing Toast UI "1"
+                // rotates the day-name header out of step with the grid.
+                week={{ taskView: false, startDayOfWeek }}
+                month={{ startDayOfWeek }}
                 onSelectDateTime={handleSelectDateTime}
                 onBeforeUpdateEvent={handleBeforeUpdateEvent}
                 onBeforeDeleteEvent={handleBeforeDeleteEvent}
@@ -1104,6 +1141,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const layersContainer = document.getElementById('webcalendar-layers-root');
     if (layersContainer) {
         render(<LayerManager />, layersContainer);
+    }
+
+    const extraFieldsContainer = document.getElementById('webcalendar-extra-fields-root');
+    if (extraFieldsContainer) {
+        render(<ExtraFieldsManager />, extraFieldsContainer);
+    }
+
+    const venuesContainer = document.getElementById('webcalendar-venues-root');
+    if (venuesContainer) {
+        render(
+            <PlaceManager
+                kind="venues"
+                fields={[
+                    { name: 'address', label: __('Address', 'agenticdaisy-calendar') },
+                    { name: 'city', label: __('City', 'agenticdaisy-calendar') },
+                    { name: 'state', label: __('State or region', 'agenticdaisy-calendar') },
+                    { name: 'zip', label: __('Postal code', 'agenticdaisy-calendar') },
+                    { name: 'country', label: __('Country', 'agenticdaisy-calendar') },
+                    { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
+                    { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
+                    { name: 'latitude', label: __('Latitude', 'agenticdaisy-calendar') },
+                    { name: 'longitude', label: __('Longitude', 'agenticdaisy-calendar') },
+                ]}
+            />,
+            venuesContainer
+        );
+    }
+
+    const organizersContainer = document.getElementById('webcalendar-organizers-root');
+    if (organizersContainer) {
+        render(
+            <PlaceManager
+                kind="organizers"
+                fields={[
+                    { name: 'email', label: __('Email', 'agenticdaisy-calendar') },
+                    { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
+                    { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
+                ]}
+            />,
+            organizersContainer
+        );
     }
 
     // SubmissionQueue (#webcalendar-submissions-root) is rendered by the

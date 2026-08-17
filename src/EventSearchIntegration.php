@@ -6,6 +6,7 @@ namespace WebCalendar\WP;
 defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Entity\Event;
+use WebCalendar\WP\Security\EventVisibility;
 
 /**
  * Injects calendar events into WordPress site search results.
@@ -102,13 +103,22 @@ class EventSearchIntegration {
 		$container  = Container::get_instance();
 		$event_repo = $container->get_event_repository();
 
-		$mode        = SingleEventPage::get_mode();
-		$accessLevel = ( $mode === 'all' && is_user_logged_in() ) ? null : 'P';
-
-		$events = $event_repo->search( $search_term, null, null, $accessLevel, $limit );
+		// `all` used to drop the access filter for any logged-in visitor,
+		// which put every Private and Confidential event's title and a
+		// 30-word excerpt into the search listing. The single event page
+		// refuses the click-through, but the listing itself was the leak.
+		// Anonymous visitors are still pinned to Public in SQL; logged-in
+		// ones are narrowed by ownership below, which SQL cannot express.
+		$events = $event_repo->search(
+			$search_term,
+			null,
+			null,
+			EventVisibility::access_level_for_viewer(),
+			$limit
+		);
 
 		$virtual_posts = [];
-		foreach ( $events as $event ) {
+		foreach ( EventVisibility::filter( $events ) as $event ) {
 			$virtual_posts[] = $this->event_to_virtual_post( $event );
 		}
 

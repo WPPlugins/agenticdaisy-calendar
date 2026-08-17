@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.0
 Requires PHP: 8.1
-Stable tag: 1.1.6
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,11 +27,18 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 * Edit a single instance or the entire series
 * File attachments via the WordPress Media Library
 * Public, Private, and Confidential visibility levels
+* Filter the calendar by tag, and jump straight to what visitors are looking for
+* Venues and organizers — reusable places and contacts, managed in one screen, shown on every event page
+* Custom event fields — text, dates, drop-downs and more, defined once and filled in on every event
+* Online and hybrid events with a "Join online" link, separate from the physical location
 * Conflict detection warns you about overlapping events *(Starter+)*
+* Filter the calendar by venue and organizer *(Starter+)*
 
 **Import, Export & Sync**
 
 * Import `.ics` files from Google Calendar, Outlook, Apple Calendar, or any iCal source
+* One-click migration from The Events Calendar — venues, organizers, categories, images and recurring events, with undo
+* Side-by-side trial: run WebCalendar next to The Events Calendar with scheduled one-way sync, then switch — or remove everything in one click
 * Export your calendar in iCalendar format
 * Import public holidays for any country
 * Subscribe to remote iCal feeds with automatic hourly sync *(Starter+)*
@@ -94,7 +101,13 @@ Yes. Export your Google Calendar as an `.ics` file and use **WebCalendar > Impor
 
 = How do I migrate from another calendar plugin? =
 
-Export your existing calendar as an `.ics` file (most calendar plugins support this), then import it via **WebCalendar > Import**. This works with any plugin or service that exports standard iCalendar files.
+Coming from **The Events Calendar**? Use **WebCalendar > Import > The Events Calendar** — the tab appears automatically when TEC data is found (even if the plugin is already deactivated). It imports published events with their venues, organizers, categories, featured images and recurring rules, never modifies The Events Calendar's own data, skips duplicates on re-runs, and can be undone afterwards.
+
+= Can I try WebCalendar next to The Events Calendar before switching? =
+
+Yes — that's the recommended way. Import your events, then turn on **Keep in sync with The Events Calendar** on the same Import tab. WebCalendar mirrors The Events Calendar on a schedule (edits copy over, new events appear, deleted events disappear) while you keep managing events in The Events Calendar as usual. The sync is strictly one-way and The Events Calendar's data is never touched. Decided? Turn off sync and deactivate The Events Calendar — or click **Remove all TEC events** to erase the trial completely.
+
+For any other plugin or service, export your existing calendar as an `.ics` file (most support this), then import it via **WebCalendar > Import**. This works with anything that exports standard iCalendar files.
 
 = Does the plugin support recurring events? =
 
@@ -229,6 +242,35 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.2.0 =
+* **Security: Private and Confidential events could be read by people who should not see them.** Anyone visiting a public calendar page could download every private event — titles, descriptions and locations — through the iCal export link, and any Subscriber-level account could export the whole calendar as a spreadsheet. The AI assistant's "get event" tool returned any event by number with no permission check, and WordPress site search listed private event titles and description excerpts to logged-in visitors when single event pages were set to "all". All are fixed, and the permission check now runs in one shared place that every path returning events goes through. Update if your calendar holds private events and is publicly visible or allows registration.
+* **Security: Event attachments are now validated before being saved.** An attachment could previously carry a hand-crafted web address that was stored as-is and turned into a link on the public event page, which allowed a "javascript:" address from anyone able to edit an event. Addresses are now restricted to ordinary http/https links and anything unrecognised is discarded.
+* New: Move your calendar over from **The Events Calendar** in one confirmed step — events, venues, organizers, categories, tags, featured images and recurring rules. The Events Calendar's own data is never modified, re-runs never duplicate, and every import can be undone. WP-CLI: "wp webcal migrate tec".
+* New: Not ready to switch? Run WebCalendar **side by side** with The Events Calendar on a schedule and compare with live data. Strictly one-way; end the trial by switching over, or remove everything in one click. WP-CLI: "wp webcal sync tec".
+* New: **Filter Bar** on the calendar — visitors can narrow events by tag, and by venue or organizer (Starter+). Each control only appears when your site has something to pick. Hide it with [webcalendar show_filters="false"].
+* New: **Tags on events** — any number of free-text, site-wide labels alongside the single colour-coded category. Suggestions as you type, and matching ignores case so "Outdoors" and "outdoors" stay one tag.
+* New: **Online and hybrid events** — add a meeting URL and platform name ("Zoom", "Google Meet"). Separate from Location, so an event can be in person, online, or both, and its page shows a "Join online" link.
+* Improved: **Duplicate** now copies the whole event immediately — repeat pattern, participants and their responses, category, reminder, location, venue, organizer, attachments, featured image and custom field values. Previously it only pre-filled the form and quietly lost everything not shown on screen.
+* New: **Custom event fields** — define your own fields under Calendar → Custom Fields and fill them in on every event. Text, long text, link, email, number, date, yes/no, or a drop-down of your own choices. Two fields whose labels boil down to the same stored name are kept apart automatically. Migrated from WebCalendar 1.9? "Find fields in existing data" reads your old field definitions back out of the data that came across.
+* New: **Venues and organizers** you can actually use — pick one on any event (or add one without leaving the form), and the event page shows the venue and the organizer's phone, email and website. Events imported from The Events Calendar have carried this information all along; now it is visible and editable.
+* New: The Events Calendar import now brings **Additional Fields** across. Each one becomes a custom field on your calendar, with the values attached to their events.
+* Fix: Choosing to delete all plugin data when uninstalling now removes every table the plugin created. Six were being left behind.
+* New: A **Venues & Organizers** screen under the Calendar menu — add, rename and edit them in one place, see how many events each one holds, and when you remove one, choose where its events should go.
+* Improved: Event pages describe their venue to search engines, including its address and map coordinates, and credit the event's real organizer.
+* Fix: Choosing a filter while the calendar was still loading could leave the old list of events on screen, as though the filter had matched everything.
+* Fix: The map on the event page renders again — the script that drew it was never loaded. It also pins the venue's exact coordinates instead of looking up the location text.
+* Fix: The category legend on the calendar no longer breaks for visitors who are not logged in — the request that loads it was failing outright for them.
+* Fix: Deactivating the plugin now stops its scheduled background jobs (reminders, email queue, calendar sync). They previously kept running on a schedule after deactivation with nothing listening for them.
+* Fix: The calendar interface can now actually be translated. Every string in the admin screens, the frontend calendar and the block controls was listed in the translation catalogue but could never load in the browser, so translations had no effect and nothing reported a problem.
+* Fix: Editing an event no longer erases its venue, organizer, online meeting link or featured image. Renaming an event imported from The Events Calendar used to drop the venue it came with, and editing one occurrence of an all-day repeating event turned the whole series into a timed one.
+* Fix: Editing an event that was awaiting approval no longer publishes it. The "awaiting approval" flag was cleared by any edit, putting submissions on the public calendar with nobody approving them.
+* Fix: The month view's day-of-week headings no longer misalign on sites whose week starts on a day other than Sunday — the dates were always correct, but the labels above them were shifted. The admin calendar now follows your "Week Starts On" setting too.
+* Fix: Duplicating an online event keeps its meeting link.
+* Fix: Exporting and re-importing a calendar between WebCalendar sites keeps tags as tags instead of turning them into categories.
+* Fix: Importing an iCalendar file that introduces two new categories now creates both; the second used to overwrite the first.
+* Fix: The events REST API no longer omits recurring occurrences later in the day on the last requested date.
+* Bumped craigk5n/webcalendar-core to ^4.10.0.
+
 = 1.1.6 =
 * Security: AI/MCP tool calls now run through the WordPress Abilities API, so security and agent-governance plugins can see, audit, and block them. Previously such plugins saw only an opaque API request and could not enforce policies like "deny deletes". Tool calls also gain the ability's own input and output validation. (WordPress 6.9+ — older versions keep the previous behavior.)
 * New: "wp webcal import --update-existing" — re-importing an iCal file from the command line can now update events that already exist (matched by UID) instead of skipping them, matching what the admin Import screen and remote calendar sync already do. Off by default; the summary reports imported, updated, and skipped counts separately.
@@ -331,6 +373,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+Security release: fixes four ways Private and Confidential events could be read by people without permission — including a public calendar page exposing them through the iCal export link. Update promptly if your calendar holds private events. Also adds one-click migration and side-by-side sync from The Events Calendar, event tags, a Filter Bar, and online/hybrid events.
 
 = 1.1.6 =
 AI/MCP tool calls now run through the WordPress Abilities API so security plugins can audit and block them. Also fixes WP-CLI CSV import (silent no-op) and export of very large calendars, and adds an --update-existing import flag.
