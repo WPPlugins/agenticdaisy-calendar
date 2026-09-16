@@ -2,9 +2,9 @@
 Contributors: agenticdaisy
 Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -242,6 +242,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.2.1 =
+* **Security: A calendar subscription link belonging to a deleted WordPress user returned everyone's private events.** Subscription links carry a personal token instead of a login, because calendar apps cannot sign in. If the WordPress account behind a link had since been deleted, the feed stopped limiting itself to public events and served every user's Private and Confidential events — full titles, descriptions and locations — to anyone holding that address. Fixed: a link whose account no longer exists now returns public events only. Present in 1.1.x and 1.2.0. If you have ever deleted a WordPress user who had generated a calendar subscription link, update — and revoke the subscription links of people who have left, since updating does not invalidate a link already saved in someone's calendar app.
+* **Security: A scheduling conflict no longer reveals what the other person's appointment is.** Saving an event that clashed with someone else's returned that event in full — title, description, location — whatever its privacy setting, so trying to book a colleague's time disclosed the contents of their private appointments. The clash is still reported, with the same times, but an appointment you have no permission to see now shows only as "Busy". Public events, your own, shared calendars you subscribe to, and administrators with full visibility are unchanged.
+* Fix: An event cancelled in The Events Calendar no longer stays on the mirrored calendar as though it were going ahead. Cancelling in The Events Calendar keeps the event published, so the sync had nothing to react to; it now carries the cancelled status across.
+* Bumped craigk5n/webcalendar-core to ^4.15.0. Required, not optional — the plugin will not run on older versions. Nothing about what your calendar displays changes.
+
 = 1.2.0 =
 * **Security: Private and Confidential events could be read by people who should not see them.** Anyone visiting a public calendar page could download every private event — titles, descriptions and locations — through the iCal export link, and any Subscriber-level account could export the whole calendar as a spreadsheet. The AI assistant's "get event" tool returned any event by number with no permission check, and WordPress site search listed private event titles and description excerpts to logged-in visitors when single event pages were set to "all". All are fixed, and the permission check now runs in one shared place that every path returning events goes through. Update if your calendar holds private events and is publicly visible or allows registration.
 * **Security: Event attachments are now validated before being saved.** An attachment could previously carry a hand-crafted web address that was stored as-is and turned into a link on the public event page, which allowed a "javascript:" address from anyone able to edit an event. Addresses are now restricted to ordinary http/https links and anything unrecognised is discarded.
@@ -373,6 +379,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.2.1 =
+Security release. A calendar subscription link whose WordPress user was later deleted served everyone's private events to anyone holding it, and a scheduling conflict revealed the other person's appointment details. Update, and revoke subscription links belonging to people who have left.
 
 = 1.2.0 =
 Security release: fixes four ways Private and Confidential events could be read by people without permission — including a public calendar page exposing them through the iCal export link. Update promptly if your calendar holds private events. Also adds one-click migration and side-by-side sync from The Events Calendar, event tags, a Filter Bar, and online/hybrid events.

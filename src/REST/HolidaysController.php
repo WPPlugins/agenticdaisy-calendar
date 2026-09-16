@@ -14,6 +14,7 @@ use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\ValueObject\EventId;
 use WebCalendar\Core\Domain\ValueObject\EventType;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
+use WebCalendar\Core\Domain\ValueObject\EventScope;
 use DateTimeImmutable;
 
 /**
@@ -151,8 +152,15 @@ class HolidaysController extends Controller {
 			$now   = new DateTimeImmutable();
 			$range = new DateRange( $now->modify( '-2 years' ), $now->modify( '+5 years' ) );
 
-			// Custom filter for global creator
-			$events = $event_service->getEventsInDateRange( $range, null, null, [ self::GLOBAL_CREATOR ] );
+			// The holiday calendar, whole. Pinning to a creator is not an
+			// access filter — an administrative scope still reads that
+			// calendar's non-Public entries — which is what this holiday
+			// management screen wants: a holiday saved as anything but Public
+			// must still be listed here so it can be edited or removed.
+			$events = $event_service->getEventsInDateRange(
+				$range,
+				EventScope::administrative()->limitedToUsers( [ self::GLOBAL_CREATOR ] )
+			);
 
 			$data = [];
 			foreach ( $events as $event ) {
@@ -313,7 +321,10 @@ class HolidaysController extends Controller {
 			// Post-process: ensure all imported events for this creator have the Holiday category
 			$now    = new DateTimeImmutable();
 			$range  = new DateRange( $now->modify( '-2 years' ), $now->modify( '+5 years' ) );
-			$events = $event_repo->findByDateRange( $range, null, null, [ self::GLOBAL_CREATOR ] );
+			$events = $event_repo->findByDateRange(
+				$range,
+				EventScope::administrative()->limitedToUsers( [ self::GLOBAL_CREATOR ] )
+			);
 
 			foreach ( $events as $event ) {
 				$action_svc->save_category( $event->id()->value(), 3, self::GLOBAL_CREATOR );

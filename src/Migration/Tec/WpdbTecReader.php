@@ -31,6 +31,9 @@ final class WpdbTecReader implements TecReaderInterface {
 		'_EventOrganizerID',
 		'_EventRecurrence',
 		'_thumbnail_id',
+		// The Events Calendar's Event Status feature. Absent on every event
+		// that has never been cancelled or postponed, which is most of them.
+		'_tec_event_status',
 	);
 
 	#[\Override]
@@ -138,6 +141,7 @@ final class WpdbTecReader implements TecReaderInterface {
 				category_ids: $categories[ $id ] ?? array(),
 				tag_names: $tags[ $id ] ?? array(),
 				extras: $extras[ $id ] ?? array(),
+				status: $m['_tec_event_status'] ?? null,
 			);
 		}
 		return $events;

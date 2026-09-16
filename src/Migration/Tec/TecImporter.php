@@ -470,6 +470,10 @@ final class TecImporter {
 			|| $existing->createdBy() !== $incoming->createdBy()
 			|| $existing->type() !== $incoming->type()
 			|| $existing->access() !== $incoming->access()
+			// A cancellation changes nothing else about the event, so without
+			// this a cancelled event reads as unchanged and never reaches the
+			// mirror.
+			|| $existing->status() !== $incoming->status()
 			|| $existing->isAllDay() !== $incoming->isAllDay()
 			|| ( $existing->image() ?? '' ) !== ( $incoming->image() ?? '' )
 			|| $existing->venueId()?->value() !== $incoming->venueId()?->value()

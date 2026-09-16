@@ -24,32 +24,36 @@ interface EventRepositoryInterface
     public function findByUid(string $uid): ?Event;
 
     /**
-     * Finds all events within a specific date range.
-     * Optionally filtered by user, access level, and/or specific user logins.
+     * Finds all events within a specific date range, within $scope.
      *
-     * @param DateRange $range
-     * @param \WebCalendar\Core\Domain\Entity\User|null $user Optional user — when set, returns public events + user's own events.
-     * @param string|null $accessLevel Optional access level filter (e.g. 'P' for public only).
-     * @param string[]|null $users Optional list of user logins to restrict results to.
+     * $scope is required and has no default. This method used to take a
+     * nullable user and access level, where passing neither meant no access
+     * filter at all — which is how a public feed and a report each ended up
+     * returning every user's PRIVATE and CONFIDENTIAL entries. The
+     * unrestricted query is now {@see EventScope::administrative()}, which
+     * has to be asked for by name.
+     *
      * @return Event[]
      */
     public function findByDateRange(
         DateRange $range,
-        ?\WebCalendar\Core\Domain\Entity\User $user = null,
-        ?string $accessLevel = null,
-        ?array $users = null,
+        \WebCalendar\Core\Domain\ValueObject\EventScope $scope,
     ): array;
 
     /**
      * Searches for events by keyword and optional filters.
      *
+     * $scope is required and has no default: an unscoped search returns
+     * every user's PRIVATE and CONFIDENTIAL entries, and that must be asked
+     * for by name ({@see EventScope::administrative()}) rather than reached
+     * by leaving an argument out.
+     *
      * @return \WebCalendar\Core\Domain\ValueObject\EventCollection
      */
     public function search(
         string $keyword,
+        \WebCalendar\Core\Domain\ValueObject\EventScope $scope,
         ?DateRange $range = null,
-        ?\WebCalendar\Core\Domain\Entity\User $user = null,
-        ?string $accessLevel = null,
         ?int $limit = null,
     ): \WebCalendar\Core\Domain\ValueObject\EventCollection;
 
@@ -58,9 +62,13 @@ interface EventRepositoryInterface
      * both apps' Filter Bars (Epic 25). All filtering happens in SQL;
      * distance is a bounding-box prefilter over the event's own
      * coordinates, falling back to its venue's.
+     *
+     * $scope carries the access filter; see {@see search()} for why it is
+     * required.
      */
     public function searchByCriteria(
         \WebCalendar\Core\Domain\ValueObject\SearchCriteria $criteria,
+        \WebCalendar\Core\Domain\ValueObject\EventScope $scope,
     ): \WebCalendar\Core\Domain\ValueObject\EventCollection;
 
     /**

@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\ValueObject\AccessLevel;
+use WebCalendar\Core\Domain\ValueObject\EventScope;
 
 /**
  * The single place that decides whether the current viewer may see an event.
@@ -35,16 +36,26 @@ use WebCalendar\Core\Domain\ValueObject\AccessLevel;
 final class EventVisibility {
 
 	/**
-	 * The access level to hand core for the current viewer.
+	 * The scope to hand core for the current viewer.
 	 *
 	 * Anonymous visitors are pinned to Public in SQL so the database never
 	 * returns a private row in the first place; filter() below is then a
-	 * second line rather than the only one. Logged-in viewers return null —
-	 * their scoping depends on ownership, which the query cannot express
-	 * without also knowing the layer set, so it happens in filter().
+	 * second line rather than the only one.
+	 *
+	 * Logged-in viewers get an administrative scope, which applies no access
+	 * filter in SQL at all. That is deliberate and it is not a shortcut: what
+	 * such a viewer may see depends on ownership, on the layer set and on
+	 * webcal_can_view_all_events, and no single WHERE clause expresses those
+	 * three at once. Narrowing here to "public OR own" would be wrong in both
+	 * directions — it would hide the shared calendars rule 3 grants and blind
+	 * a webcal_can_view_all_events admin to everything but their own.
+	 *
+	 * So the rule that makes this safe is a caller obligation: every caller
+	 * that passes this scope to core MUST pass the result through filter()
+	 * before serialising it. EventExposureTest is what holds them to it.
 	 */
-	public static function access_level_for_viewer(): ?string {
-		return is_user_logged_in() ? null : 'P';
+	public static function scope_for_viewer(): EventScope {
+		return is_user_logged_in() ? EventScope::administrative() : EventScope::publicOnly();
 	}
 
 	/**

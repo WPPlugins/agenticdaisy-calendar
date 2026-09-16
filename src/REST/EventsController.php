@@ -60,6 +60,46 @@ class EventsController extends Controller {
     /**
      * Get the conflict service (lazy-loaded).
      */
+    /**
+     * A conflicting event, reported without disclosing what it is.
+     *
+     * Every other serialising path answers "may this viewer see it?" by
+     * dropping what fails, through EventVisibility::filter(). That is wrong
+     * here, and wrongly *safe*: a conflict the viewer may not read would be
+     * dropped, no clash would be reported, and the double-booking it exists to
+     * prevent would go through. The clash has to be counted while its details
+     * stay hidden — redaction, not omission — which is why this path was not
+     * fixed alongside the other four in 1.2.0.
+     *
+     * What survives is the time window. That is the one disclosure conflict
+     * detection cannot avoid making: telling you a participant is unavailable
+     * is the entire point of asking. It is the same trade RFC 5545 free/busy
+     * makes, and the meaning CONFIDENTIAL has carried since legacy WebCalendar
+     * — time visible, details not.
+     *
+     * @return array<string, mixed>
+     *
+     * @psalm-suppress UnusedMethod -- Called from both conflict branches
+     * through an arrow function; Psalm misses self-calls made inside one. The
+     * calls are real: reverting them to transform_event() turns
+     * EventExposureTest's conflict cases red.
+     */
+    private function conflict_payload( \WebCalendar\Core\Domain\Entity\Event $event ) : array {
+        if ( EventVisibility::can_view( $event ) ) {
+            return $this->transformer()->transform_event( $event );
+        }
+        // Deliberately no id: the caller has no use for one here, and handing
+        // out the id of an event it may not read invites a follow-up fetch.
+        $date_format = ( $event->isAllDay() ? 'Y-m-d' : 'Y-m-d\\TH:i:s' );
+        return [
+            'title'    => __( 'Busy', 'agenticdaisy-calendar' ),
+            'start'    => $event->start()->format( $date_format ),
+            'end'      => ( $event->isAllDay() ? $event->start()->format( $date_format ) : $event->end()->format( $date_format ) ),
+            'duration' => $event->duration(),
+            'redacted' => true,
+        ];
+    }
+
     private function conflict_service() : \WebCalendar\WP\ConflictService {
         if ( $this->conflict_service === null ) {
             $this->conflict_service = $this->container->get_conflict_service();
@@ -572,9 +612,9 @@ class EventsController extends Controller {
                 $range = new DateRange($now->modify( '-1 year' ), $now->modify( '+1 year' ));
             }
             // Scope to what this viewer may see. Without this the export is a
-            // full-calendar dump: getEventsInDateRange() with no user and no
-            // access level is the administrative path.
-            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, null, EventVisibility::access_level_for_viewer() ) );
+            // full-calendar dump: an administrative scope applies no access
+            // filter at all.
+            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, EventVisibility::scope_for_viewer() ) );
             // Build category name map for export. Categories belong to the event's
             // creator (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
@@ -632,7 +672,7 @@ class EventsController extends Controller {
             // Scope to what this viewer may see. webcal_can_view reaches as far
             // as Subscriber, so authentication alone does not entitle the
             // caller to other people's Private and Confidential events.
-            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, null, EventVisibility::access_level_for_viewer() ) );
+            $events = EventVisibility::filter( $event_service->getEventsInDateRange( $range, EventVisibility::scope_for_viewer() ) );
             // Build category name map. Categories belong to the event's creator
             // (see get_events()), so read them as the creator, not the viewer.
             $category_map = [];
@@ -1183,7 +1223,12 @@ class EventsController extends Controller {
                 limit: $chunk_size,
                 eventIds: $chunk
             );
-            foreach ( $search->searchByCriteria( $criteria ) as $event ) {
+            // Administrative: this only ever narrows $ids, which the caller
+            // already ran through EventVisibility::filter(), so the scope
+            // cannot widen what comes back. Scoping again here would drop a
+            // viewer's own Private events from their own filtered calendar.
+            $scope = \WebCalendar\Core\Domain\ValueObject\EventScope::administrative();
+            foreach ( $search->searchByCriteria( $criteria, $scope ) as $event ) {
                 $matched[] = $event->id()->value();
             }
         }
@@ -1269,30 +1314,25 @@ class EventsController extends Controller {
                     $users_filter = null;
                 }
             }
-            // Determine access context
-            $user = null;
-            $access_level = null;
-            if ( !is_user_logged_in() ) {
-                // Anonymous: public events only
-                $access_level = 'P';
-            } elseif ( !current_user_can( 'webcal_can_view_all_events' ) ) {
-                // Logged-in non-admin: layer-based visibility
-                if ( $users_filter === null ) {
-                    // No shortcode filter — show own calendar + subscribed layers
-                    $current_login = wp_get_current_user()->user_login;
-                    $layer_service = $this->container->get_layer_service();
-                    $layers = $layer_service->getLayersForUser( $current_login );
-                    $visible_logins = [$current_login];
-                    foreach ( $layers as $layer ) {
-                        $visible_logins[] = $layer->layerUser();
-                    }
-                    $users_filter = array_unique( $visible_logins );
+            // Determine access context. What the viewer may see is
+            // EventVisibility's to state, not this endpoint's — that it was
+            // stated here is exactly why four other endpoints shipped without
+            // it — so all that is decided here is which calendars to read.
+            if ( is_user_logged_in() && !current_user_can( 'webcal_can_view_all_events' ) && $users_filter === null ) {
+                // Logged-in non-admin with no shortcode filter: own calendar
+                // plus subscribed layers.
+                $current_login = wp_get_current_user()->user_login;
+                $layer_service = $this->container->get_layer_service();
+                $layers = $layer_service->getLayersForUser( $current_login );
+                $visible_logins = [$current_login];
+                foreach ( $layers as $layer ) {
+                    $visible_logins[] = $layer->layerUser();
                 }
-                // When shortcode provides explicit users, honour the list as-is.
-                // The post-filter below ensures non-public events from other
-                // users' calendars are hidden.
+                $users_filter = array_unique( $visible_logins );
             }
-            // Logged-in admin: $user and $access_level both null → no access filter
+            // When the shortcode provides explicit users, honour the list
+            // as-is. The post-filter below hides non-public events from other
+            // users' calendars.
             // Global holidays are a shared overlay shown on every calendar. When an
             // explicit user filter is in effect it would otherwise exclude them, so
             // add the holidays creator (its events are Public and survive the
@@ -1300,12 +1340,7 @@ class EventsController extends Controller {
             if ( $users_filter !== null && !in_array( self::HOLIDAY_CREATOR, $users_filter, true ) ) {
                 $users_filter[] = self::HOLIDAY_CREATOR;
             }
-            $events_collection = $event_service->getEventsInDateRange(
-                $range,
-                $user,
-                $access_level,
-                $users_filter
-            );
+            $events_collection = $event_service->getEventsInDateRange( $range, EventVisibility::scope_for_viewer()->limitedToUsers( $users_filter ?? [] ) );
             $events = iterator_to_array( $events_collection );
             // Shared calendar (Resource) events stay visible when the
             // shortcode/block explicitly requests that calendar, so resolve

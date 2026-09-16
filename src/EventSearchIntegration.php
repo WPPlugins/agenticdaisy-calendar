@@ -111,9 +111,8 @@ class EventSearchIntegration {
 		// ones are narrowed by ownership below, which SQL cannot express.
 		$events = $event_repo->search(
 			$search_term,
+			EventVisibility::scope_for_viewer(),
 			null,
-			null,
-			EventVisibility::access_level_for_viewer(),
 			$limit
 		);
 

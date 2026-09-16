@@ -41,9 +41,19 @@ final class DateRange
 
     /**
      * Checks if this range overlaps with another range.
+     *
+     * Ranges are half-open, [start, end): a range that begins exactly when
+     * another ends does not overlap it.  A meeting ending at 10:00 does not
+     * conflict with one starting at 10:00, and the 10:00 slot after an
+     * appointment is bookable.  This matches ConflictDetector and RFC 5545,
+     * where DTEND is exclusive.
+     *
+     * Touching and containing are different questions for a zero-length
+     * range: two ranges meeting at a single instant never overlap, but a
+     * zero-length range lying strictly inside a longer one does.
      */
     public function overlaps(DateRange $other): bool
     {
-        return $this->startDate <= $other->endDate && $this->endDate >= $other->startDate;
+        return $this->startDate < $other->endDate && $this->endDate > $other->startDate;
     }
 }

@@ -477,7 +477,11 @@ final class AiPage {
 				$now->modify( '+30 days' )
 			);
 
-			$events     = $event_service->getEventsInDateRange( $range );
+			// A count for the diagnostics panel, behind webcal_mcp_capability.
+			$events     = $event_service->getEventsInDateRange(
+				$range,
+				\WebCalendar\Core\Domain\ValueObject\EventScope::administrative()
+			);
 			$total      = count( iterator_to_array( $events ) );
 			$categories = $category_svc->getCategoriesForUser( $user_login );
 

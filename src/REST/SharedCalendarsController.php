@@ -237,7 +237,13 @@ class SharedCalendarsController extends Controller {
 			new \DateTimeImmutable( '1970-01-01' ),
 			new \DateTimeImmutable( '2099-12-31' )
 		);
-		$events        = $event_service->getEventsInDateRange( $range, null, null, [ $login ] );
+
+		// Deleting the calendar must take every entry on it with it, whatever
+		// its access level, or the rows outlive the calendar they belonged to.
+		$events = $event_service->getEventsInDateRange(
+			$range,
+			\WebCalendar\Core\Domain\ValueObject\EventScope::administrative()->limitedToUsers( [ $login ] )
+		);
 		foreach ( $events as $event ) {
 			$event_service->deleteEvent( $event->id(), $this->get_current_actor() );
 		}

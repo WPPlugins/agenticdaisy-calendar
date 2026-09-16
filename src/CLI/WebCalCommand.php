@@ -11,7 +11,9 @@ use WebCalendar\WP\Admin\CsvImporter;
 use WebCalendar\WP\Admin\LegacyMigrationTab;
 use WebCalendar\WP\Migration\LegacyDumpParser;
 use WebCalendar\WP\Migration\LegacyMigrationImporter;
+use WebCalendar\Core\Domain\Entity\User;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
+use WebCalendar\Core\Domain\ValueObject\EventScope;
 use DateTimeImmutable;
 
 /**
@@ -106,7 +108,11 @@ final class WebCalCommand {
 		$end   = isset( $assoc_args['end'] ) ? new DateTimeImmutable( $assoc_args['end'] ) : $now->modify( '+1 year' );
 		$range = new DateRange( $start, $end );
 
-		$events = $event_service->getEventsInDateRange( $range );
+		// The whole calendar. `wp webcal export` runs with shell access to the
+		// site, so an administrative scope is what it is for; the WordPress
+		// capability checks that narrow the REST exports have no counterpart
+		// here and nothing to narrow against.
+		$events = $event_service->getEventsInDateRange( $range, EventScope::administrative() );
 
 		// Categories and tags come back together; the export keeps them apart
 		// so X-WEBCAL-TAGS can record which of the names were tags.
@@ -812,7 +818,23 @@ final class WebCalCommand {
 		$start = $now->modify( "-{$days} days" );
 		$range = new DateRange( $start, $now );
 
-		$entries = $log_service->getLogs( $range, $login );
+		// getLogs() now authorizes the read: a non-admin actor may only see
+		// their own entries, and a bare request means theirs rather than
+		// everybody's. WP-CLI has no current user to be, and shell access to
+		// the site already outranks any capability check, so the command acts
+		// as an admin and --user keeps meaning "whose entries to show".
+		$actor = new User(
+			login: 'wp-cli',
+			firstName: 'WP',
+			lastName: 'CLI',
+			// Never delivered to; core's User requires a syntactically valid
+			// address, and example.com is reserved so this one cannot exist.
+			email: 'wp-cli@example.com',
+			isAdmin: true,
+			isEnabled: true
+		);
+
+		$entries = $log_service->getLogs( $range, $actor, $login );
 
 		if ( empty( $entries ) ) {
 			\WP_CLI::log( __( 'No audit log entries found.', 'agenticdaisy-calendar' ) );

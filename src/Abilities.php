@@ -180,12 +180,13 @@ final class Abilities {
 			// check alone does not decide *which* events — and unlike the MCP
 			// endpoint this surface is registered with WordPress directly, so
 			// it is not covered by the webcal_mcp_audience setting either.
+			//
+			// limitedToUsers( [] ) is no calendar restriction, which is what a
+			// null filter meant before — hence the ?? [].
 			$events = EventVisibility::filter(
 				$event_service->getEventsInDateRange(
 					$range,
-					null,
-					EventVisibility::access_level_for_viewer(),
-					$users_filter
+					EventVisibility::scope_for_viewer()->limitedToUsers( $users_filter ?? [] )
 				)
 			);
 

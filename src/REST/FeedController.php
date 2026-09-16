@@ -10,6 +10,7 @@ use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\FeedTokenManager;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
+use WebCalendar\Core\Domain\ValueObject\EventScope;
 use DateTimeImmutable;
 
 /**
@@ -88,8 +89,8 @@ class FeedController extends Controller {
 
 		$token = $this->str( $request->get_param( 'token' ) );
 
-		$user         = null;
-		$access_level = 'P';
+		$user  = null;
+		$scope = EventScope::publicOnly();
 
 		if ( $token !== '' ) {
 			$token_manager = $this->get_token_manager();
@@ -107,7 +108,18 @@ class FeedController extends Controller {
 			if ( $wp_user instanceof \WP_User ) {
 				$user = $user_repo->findByLogin( $wp_user->user_login );
 			}
-			$access_level = null;
+
+			// Only widen the scope once the account behind the token actually
+			// resolves. This branch used to clear the access level before
+			// knowing that, and a null user with a null access level was
+			// core's administrative path — so a token whose WordPress account
+			// had been deleted answered with every user's Private and
+			// Confidential events, on an endpoint whose permission_callback
+			// is __return_true. Falling back to the public feed is what
+			// FeedControllerTest always said this case did.
+			if ( $user !== null ) {
+				$scope = EventScope::forUser( $user );
+			}
 		}
 
 		try {
@@ -124,7 +136,7 @@ class FeedController extends Controller {
 				$now->modify( "+{$future_months} months" )
 			);
 
-			$events = $event_service->getEventsInDateRange( $range, $user, $access_level );
+			$events = $event_service->getEventsInDateRange( $range, $scope );
 
 			// Optional category filter
 			$category_id = $this->int( $request->get_param( 'category' ) );

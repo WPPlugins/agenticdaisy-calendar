@@ -104,6 +104,8 @@ final class TecEventMapper {
 
 		list( $recurrence, $type, $needs_expansion ) = $this->map_recurrence( $tec_event, $start_local, $event_tz, $warnings );
 
+		$status = $this->map_status( $tec_event->status, $warnings );
+
 		$event = new Event(
 			id: new EventId( 0 ),
 			uid: sprintf( 'tec-%d@%s', $tec_event->id, $this->uid_host ),
@@ -116,6 +118,7 @@ final class TecEventMapper {
 			type: $type,
 			access: AccessLevel::PUBLIC,
 			recurrence: $recurrence,
+			status: $status,
 			allDay: $tec_event->all_day,
 		);
 
@@ -359,5 +362,42 @@ final class TecEventMapper {
 			}
 		}
 		return $mapped;
+	}
+
+	/**
+	 * The Events Calendar's Event Status as the RFC 5545 STATUS this plugin
+	 * stores in cal_status.
+	 *
+	 * Only "canceled" has an equivalent, and it matters: a cancelled event
+	 * stays published in TEC, so the deletion sweep never sees it and this is
+	 * the only thing that stops the mirror advertising an event that is off.
+	 *
+	 * TENTATIVE — the obvious home for "postponed" — is already spoken for:
+	 * it is this plugin's moderation marker, and EventVisibility hides a
+	 * TENTATIVE event from everyone but its submitter and approvers. Reusing
+	 * it would quietly remove postponed events from the public calendar, so
+	 * anything that is not a cancellation is reported and left unset, on the
+	 * same principle as the Additional Fields reader: declining to carry data
+	 * beats carrying it somewhere it means something else.
+	 *
+	 * @param ?string      $raw      Raw _tec_event_status meta value.
+	 * @param list<string> $warnings Warning sink, appended to by reference.
+	 */
+	private function map_status( ?string $raw, array &$warnings ): ?string {
+		$status = strtolower( trim( (string) $raw ) );
+		if ( '' === $status ) {
+			return null;
+		}
+		// TEC spells it with one L; RFC 5545 uses two. Accept both.
+		if ( in_array( $status, array( 'canceled', 'cancelled' ), true ) ) {
+			return 'CANCELLED';
+		}
+
+		$warnings[] = sprintf(
+			/* translators: %s: an event status from The Events Calendar, e.g. "postponed". */
+			__( 'Event status "%s" has no WebCalendar equivalent and was not carried across; the event was imported as going ahead.', 'agenticdaisy-calendar' ),
+			$status
+		);
+		return null;
 	}
 }

@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 17-August-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 16-September-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 namespace WebCalendarDeps\Psr\Log;
