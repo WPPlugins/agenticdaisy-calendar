@@ -18,7 +18,7 @@ class Database {
 	/**
 	 * Current database version.
 	 */
-	const DB_VERSION = '1.5.2';
+	const DB_VERSION = '1.6.0';
 
 	/**
 	 * Initialize the database.

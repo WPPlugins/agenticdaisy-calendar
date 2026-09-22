@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,7 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 * 36 granular capabilities mapped to WordPress roles — control who can view, create, edit, and manage events
 * Multi-user calendar filtering and shared calendar views
 * Frontend event submissions with admin approval queue *(Starter+)*
+* Let visitors RSVP to events, with capacity limits and attendee check-in *(Starter+)*
 * Category merging for cleaning up duplicate categories *(Business+)*
 
 **SEO & Sharing**
@@ -68,7 +69,7 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 
 * Full REST API for events, categories, holidays, layers, and shared calendars
 * Built on Clean Architecture with `webcalendar-core` business logic library
-* PSR-4 autoloading, PHPStan Level 9, 1400+ automated tests
+* PSR-4 autoloading, PHPStan Level 9, 2000+ automated tests
 * All calendar data in dedicated `webcal_*` tables — no Custom Post Types
 
 **Technical Note: Database Architecture**
@@ -242,6 +243,14 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.3.0 =
+* New: **Let visitors register for your events.** Turn on Registration for any event, set how many places there are and when sign-ups close, and add the form to a page with [webcalendar-rsvp event="123"]. People enter a name and email, confirm from a link we email them, and get a link of their own to release their place if they cannot come. You see who is coming, export the list as a spreadsheet, and tick people off on arrival from a phone. Starter plan and up.
+* A place is only held once someone confirms from their email. Until then the event is not counted as any fuller, which is what stops an automated script filling every seat on a public form. It also means a busy event can fill up between someone signing up and confirming — they are told so plainly.
+* Registering an address that is already on the list tells that address, not whoever typed it in. Nobody can use the form to find out whether a particular person is attending.
+* Tick people off as they arrive straight from the attendee list, as well as from the check-in page on your phone.
+* Fix: **On WordPress 6.6 the event editor was partly unusable.** The pop-up for adding or editing an event opened underneath the admin menu, so the left edge of it could not be clicked. WordPress ships the stylesheet for its own interface controls, and newer versions load it automatically — 6.6 does not, and the plugin was relying on that. It now asks for the stylesheet itself. Only affects sites on WordPress 6.6.
+* Bumped craigk5n/webcalendar-core to ^4.16.0. Required, not optional — it carries two fixes registration cannot work without.
+
 = 1.2.1 =
 * **Security: A calendar subscription link belonging to a deleted WordPress user returned everyone's private events.** Subscription links carry a personal token instead of a login, because calendar apps cannot sign in. If the WordPress account behind a link had since been deleted, the feed stopped limiting itself to public events and served every user's Private and Confidential events — full titles, descriptions and locations — to anyone holding that address. Fixed: a link whose account no longer exists now returns public events only. Present in 1.1.x and 1.2.0. If you have ever deleted a WordPress user who had generated a calendar subscription link, update — and revoke the subscription links of people who have left, since updating does not invalidate a link already saved in someone's calendar app.
 * **Security: A scheduling conflict no longer reveals what the other person's appointment is.** Saving an event that clashed with someone else's returned that event in full — title, description, location — whatever its privacy setting, so trying to book a colleague's time disclosed the contents of their private appointments. The clash is still reported, with the same times, but an appointment you have no permission to see now shows only as "Busy". Public events, your own, shared calendars you subscribe to, and administrators with full visibility are unchanged.
@@ -379,6 +388,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.3.0 =
+Adds event registration (RSVP) on the Starter plan and up: capacity limits, a sign-up window, an attendee list, spreadsheet export and check-in. Requires webcalendar-core 4.16.0.
 
 = 1.2.1 =
 Security release. A calendar subscription link whose WordPress user was later deleted served everyone's private events to anyone holding it, and a scheduling conflict revealed the other person's appointment details. Update, and revoke subscription links belonging to people who have left.

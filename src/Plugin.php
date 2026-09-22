@@ -111,10 +111,15 @@ class Plugin {
         if ( class_exists( \WebCalendar\WP\REST\SubmissionsController::class ) ) {
             $controllers[] = new \WebCalendar\WP\REST\SubmissionsController();
         }
+        if ( class_exists( \WebCalendar\WP\REST\RsvpController::class ) ) {
+            $controllers[] = new \WebCalendar\WP\REST\RsvpController();
+        }
         foreach ( $controllers as $controller ) {
             $controller->register_routes();
         }
-        // MCP Streamable HTTP endpoint (bundled MCP server) — Starter+ only
+        // MCP Streamable HTTP endpoint (bundled MCP server). The gate stays for
+        // symmetry with the rest of the wiring, but FeatureMap puts 'mcp' at the
+        // free tier, so it passes everywhere — WordPress.org edition included.
         if ( \webcal_feature_available( 'mcp' ) ) {
             $raw_opt = get_option( 'webcal_enable_mcp', 'yes' );
             $enabled = is_scalar( $raw_opt ) && (string) $raw_opt === 'yes';
@@ -138,6 +143,42 @@ class Plugin {
         if ( class_exists( \WebCalendar\WP\SubmitEventShortcode::class ) ) {
             $submit_shortcode = new \WebCalendar\WP\SubmitEventShortcode();
             $submit_shortcode->register();
+        }
+        // RSVP. Every class here is stripped from the free build, so each
+        // entry point is class_exists-guarded rather than feature-gated alone:
+        // on wordpress.org these files do not exist at all.
+        if ( class_exists( \WebCalendar\WP\RsvpShortcode::class ) ) {
+            $rsvp_shortcode = new \WebCalendar\WP\RsvpShortcode();
+            $rsvp_shortcode->register();
+        }
+        if ( class_exists( \WebCalendar\WP\Rsvp\RsvpPage::class ) ) {
+            $rsvp_page = new \WebCalendar\WP\Rsvp\RsvpPage();
+            $rsvp_page->init();
+        }
+        // RSVP is the only place the plugin collects personal data from people
+        // who are not WordPress users, so it is the only place that needs to
+        // answer an export or erasure request on its own.
+        if ( class_exists( \WebCalendar\WP\Rsvp\RsvpPrivacy::class ) ) {
+            $rsvp_privacy = new \WebCalendar\WP\Rsvp\RsvpPrivacy();
+            $rsvp_privacy->init();
+        }
+        // Unconfirmed RSVPs expire rather than accumulate. They hold no
+        // capacity, so this is housekeeping on personal data rather than on
+        // seats: an abandoned request leaves a name and an email address, and
+        // nothing should keep those once the link has expired.
+        if ( class_exists( \WebCalendar\WP\Rsvp\PendingRsvpRepository::class ) ) {
+            /** @psalm-suppress HookNotFound -- Plugin-owned cron hook, scheduled just below. */
+            add_action(
+                'webcal_purge_pending_rsvps',
+                [$this, 'purge_pending_rsvps'],
+                10,
+                0
+            );
+            if ( false === wp_next_scheduled( 'webcal_purge_pending_rsvps' ) ) {
+                wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'webcal_purge_pending_rsvps' );
+            }
+        } elseif ( wp_next_scheduled( 'webcal_purge_pending_rsvps' ) !== false ) {
+            wp_clear_scheduled_hook( 'webcal_purge_pending_rsvps' );
         }
         $single_event = new \WebCalendar\WP\SingleEventPage();
         $single_event->init();
@@ -200,7 +241,8 @@ class Plugin {
             10,
             0
         );
-        // Abilities API (WP 6.9+) — optional: registers tools as WordPress abilities (Starter+)
+        // Abilities API (WP 6.9+) — optional: registers tools as WordPress
+        // abilities. Free tier and up, on the same gate as the MCP endpoint above.
         if ( \webcal_feature_available( 'mcp' ) && function_exists( 'wp_register_ability' ) ) {
             $raw_opt = get_option( 'webcal_enable_mcp', 'yes' );
             $enabled = is_scalar( $raw_opt ) && (string) $raw_opt === 'yes';
@@ -376,11 +418,14 @@ class Plugin {
         }
         $start_of_week_raw = filter_var( get_option( 'start_of_week', 0 ), FILTER_VALIDATE_INT );
         $start_of_week = ( $start_of_week_raw === false ? 0 : $start_of_week_raw );
+        $stored_offset = get_option( 'gmt_offset', 0 );
+        $gmt_offset = ( is_numeric( $stored_offset ) ? (float) $stored_offset : 0.0 );
         $api_settings = [
             'root'             => esc_url_raw( rest_url() ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
             'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
             'startOfWeek'      => $start_of_week,
+            'gmtOffset'        => $gmt_offset,
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
             'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
             'defaultAccess'    => $user_default_access,
@@ -390,6 +435,7 @@ class Plugin {
             'adminEventsUrl'   => admin_url( 'admin.php?page=webcalendar' ),
             'features'         => [
                 'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
+                'event_rsvp'          => webcal_feature_available( 'event_rsvp' ),
                 'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
                 'email_notifications' => webcal_feature_available( 'email_notifications' ),
                 'category_merge'      => webcal_feature_available( 'category_merge' ),
@@ -462,6 +508,31 @@ class Plugin {
                 );
             }
         }
+        // Premium frontend bundle: the public RSVP form (event_rsvp). Same
+        // shape as the submit form above -- stripped from the free build, so
+        // registered only when the built file is present.
+        $rsvp_asset = WEBCALENDAR_WP_PATH . 'build/premium-rsvp.asset.php';
+        if ( file_exists( $rsvp_asset ) && file_exists( WEBCALENDAR_WP_PATH . 'build/premium-rsvp.js' ) ) {
+            /** @psalm-suppress MissingFile -- build artifact resolved at runtime; guarded by file_exists(). */
+            $rsvp = (require $rsvp_asset);
+            wp_register_script(
+                'webcal-premium-rsvp',
+                WEBCALENDAR_WP_URL . 'build/premium-rsvp.js',
+                array_merge( $rsvp['dependencies'], ['webcal-frontend'] ),
+                $rsvp['version'],
+                true
+            );
+            wp_localize_script( 'webcal-premium-rsvp', 'webcalApiSettings', $api_settings );
+            wp_set_script_translations( 'webcal-premium-rsvp', 'agenticdaisy-calendar', WEBCALENDAR_WP_PATH . 'languages' );
+            if ( file_exists( WEBCALENDAR_WP_PATH . 'build/premium-rsvp.css' ) ) {
+                wp_register_style(
+                    'webcal-premium-rsvp',
+                    WEBCALENDAR_WP_URL . 'build/premium-rsvp.css',
+                    ['webcal-frontend'],
+                    $rsvp['version']
+                );
+            }
+        }
     }
 
     /**
@@ -477,6 +548,29 @@ class Plugin {
             $service = $container->get( 'remote_calendar_service' );
             $service->sync_all();
             update_option( 'webcal_last_sync_time', (string) time(), false );
+        } catch ( \Throwable $e ) {
+            /** @var \WebCalendarDeps\Psr\Log\LoggerInterface */
+            $logger = $container->get( 'logger' );
+            $logger->error( 'Cron Error: ' . $e->getMessage() );
+        }
+    }
+
+    /**
+     * Delete unconfirmed RSVPs whose confirmation window has closed.
+     *
+     * These never held a seat, so nothing is released here. What is released
+     * is the guest's name and email address, which there is no reason to keep
+     * once the link they were collected for can no longer be used.
+     */
+    public function purge_pending_rsvps() : void {
+        if ( !class_exists( \WebCalendar\WP\Rsvp\PendingRsvpRepository::class ) ) {
+            return;
+        }
+        $container = Container::get_instance();
+        try {
+            /** @var \WebCalendar\WP\Rsvp\PendingRsvpRepository */
+            $pending = $container->get( 'pending_rsvp_repository' );
+            $pending->purge_expired();
         } catch ( \Throwable $e ) {
             /** @var \WebCalendarDeps\Psr\Log\LoggerInterface */
             $logger = $container->get( 'logger' );

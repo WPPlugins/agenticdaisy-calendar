@@ -43,7 +43,7 @@ final class McpEndpoint {
 	 * Register the REST route for MCP.
 	 *
 	 * **Why `__return_true` on `permission_callback` is intentional (all
-	 * three methods — POST, GET, DELETE).**
+	 * three methods on `/mcp` — POST, GET, DELETE — and `/health`).**
 	 *
 	 * The MCP endpoint is consumed by AI agent clients that speak the
 	 * Model Context Protocol Streamable HTTP transport (Claude Desktop,
@@ -74,10 +74,18 @@ final class McpEndpoint {
 	 * No state-changing action bypasses this check: every tool call
 	 * routes through `check_auth()` first.
 	 *
+	 * `/health` is public by design and is the one route with no access check
+	 * at all. It is a liveness probe: it reads nothing, touches no database and
+	 * discloses nothing beyond the presence of a plugin whose REST namespace
+	 * already appears in the anonymous `/wp-json/` index. Authenticating it
+	 * would defeat it — see `handle_health()`.
+	 *
 	 * Reviewer pattern: WP.org's Plugin Check grep-matches on
 	 * `permission_callback.*__return_true`; this docblock is the documented
-	 * justification — the real access check is authentication + the
-	 * `webcal_can_view` capability inside `check_auth()`.
+	 * justification — for `/mcp` the real access check is authentication +
+	 * the `webcal_can_view` capability inside `check_auth()`; for `/health` it
+	 * is that the handler takes no input and returns a fixed constant, so there
+	 * is no access decision to make.
 	 */
 	public function register(): void {
 		register_rest_route(
@@ -103,6 +111,25 @@ final class McpEndpoint {
 					'callback'            => [ $this, 'handle_delete' ],
 					// AI-agent transport — see register() docblock for why nonce
 					// auth cannot apply and where the real access check lives.
+					'permission_callback' => '__return_true',
+				],
+			]
+		);
+
+		// Liveness probe, registered here rather than in a class of its own so
+		// that it exists exactly when the MCP transport does. A monitor derives
+		// this URL from the MCP URL it was given, so a site with MCP switched
+		// off should answer nothing at all rather than report a healthy
+		// transport that is not registered.
+		register_rest_route(
+			self::NAMESPACE,
+			'/health',
+			[
+				[
+					'methods'             => 'GET',
+					'callback'            => [ $this, 'handle_health' ],
+					// Public liveness probe — see register() docblock for why
+					// this route carries no access check.
 					'permission_callback' => '__return_true',
 				],
 			]
@@ -287,6 +314,53 @@ final class McpEndpoint {
 		}
 
 		return new \WP_REST_Response( null, 204 );
+	}
+
+	/**
+	 * Handle GET /health — liveness probe for MCP monitors.
+	 *
+	 * Monitoring tools that front an MCP server probe a `/health` sibling of
+	 * the MCP URL and fall back to a full `initialize` handshake when it is
+	 * missing. Without this route that fallback is permanent: every monitor
+	 * opens and abandons an MCP session on a fixed interval, forever, for a
+	 * liveness answer a single cheap GET can give.
+	 *
+	 * The contract is narrow and worth keeping intact:
+	 *
+	 * - **HTTP 200**, always, for any request that reaches this route. A 404
+	 *   makes monitors record the route as unsupported and stop probing it; a
+	 *   401 is merely a non-200, so it restores the very handshake fallback
+	 *   this route exists to remove.
+	 * - **A `status` field** carrying one of the values monitors accept
+	 *   (`healthy`, `ok`, `up`, `running`, `active`, `pass`, `warn`). Anything
+	 *   else reads as unhealthy.
+	 * - **Plain JSON, not a JSON-RPC envelope.** `check_auth()` answers in
+	 *   JSON-RPC deliberately, to keep MCP SDK clients out of OAuth dynamic
+	 *   client registration. A health probe is not a JSON-RPC client.
+	 *
+	 * Liveness only: this reports that PHP, WordPress routing and the MCP
+	 * transport registration are alive, and claims nothing more. It runs no
+	 * dependency check, because the route is unauthenticated and a database
+	 * probe here would hand any anonymous caller a free query on every
+	 * request. `uptime_seconds` is omitted rather than invented — a plugin has
+	 * no process to measure, the field is optional, and a missing one parses
+	 * cleanly to zero.
+	 *
+	 * The response is marked uncacheable explicitly. WordPress sends nocache
+	 * headers on REST responses only for logged-in callers, and this route's
+	 * callers are anonymous, so a page or edge cache would otherwise be free to
+	 * hold the answer — and go on reporting a healthy site after PHP stopped
+	 * answering, which is the one outage a liveness probe exists to catch.
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called by WP REST API callback.
+	 * @psalm-suppress UnusedParam -- Required by REST API callback signature.
+	 * @param \WP_REST_Request $request The REST request.
+	 * @return \WP_REST_Response
+	 */
+	public function handle_health( \WP_REST_Request $request ): \WP_REST_Response {
+		$response = new \WP_REST_Response( [ 'status' => 'ok' ], 200 );
+		$response->header( 'Cache-Control', 'no-store, max-age=0' );
+		return $response;
 	}
 
 	/**

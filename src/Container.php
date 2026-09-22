@@ -332,6 +332,31 @@ class Container {
 		return $this->get( 'holiday_provider_registry' );
 	}
 
+	public function get_ticket_repository(): \WebCalendar\Core\Domain\Repository\TicketRepositoryInterface {
+		/** @var \WebCalendar\Core\Domain\Repository\TicketRepositoryInterface */
+		return $this->get( 'ticket_repository' );
+	}
+
+	public function get_ticket_service(): \WebCalendar\Core\Application\Service\TicketService {
+		/** @var \WebCalendar\Core\Application\Service\TicketService */
+		return $this->get( 'ticket_service' );
+	}
+
+	public function get_pending_rsvp_repository(): \WebCalendar\WP\Rsvp\PendingRsvpRepository {
+		/** @var \WebCalendar\WP\Rsvp\PendingRsvpRepository */
+		return $this->get( 'pending_rsvp_repository' );
+	}
+
+	public function get_rsvp_mailer(): \WebCalendar\WP\Rsvp\RsvpMailer {
+		/** @var \WebCalendar\WP\Rsvp\RsvpMailer */
+		return $this->get( 'rsvp_mailer' );
+	}
+
+	public function get_rsvp_service(): \WebCalendar\WP\Rsvp\RsvpService {
+		/** @var \WebCalendar\WP\Rsvp\RsvpService */
+		return $this->get( 'rsvp_service' );
+	}
+
 	/**
 	 * Magic method to allow typed service retrieval.
 	 *
@@ -419,6 +444,40 @@ class Container {
 			case 'site_extra_repository':
 				$pdo = $this->get_pdo();
 				return new \WebCalendar\Core\Infrastructure\Persistence\PdoSiteExtraRepository( $pdo, $wpdb->prefix );
+
+			case 'ticket_repository':
+				$pdo = $this->get_pdo();
+				return new \WebCalendar\Core\Infrastructure\Persistence\PdoTicketRepository( $pdo, $wpdb->prefix );
+
+			case 'ticket_service':
+				// The payment provider argument stays null on purpose. A
+				// price of 0 is an RSVP, and TicketService::purchase() only
+				// reaches PaymentProviderInterface when the type is not
+				// free, so the RSVP path never needs one. Passing a provider
+				// here would be the first step towards paid ticketing, which
+				// is off the roadmap by an explicit decision.
+				return new \WebCalendar\Core\Application\Service\TicketService(
+					$this->get_ticket_repository(),
+					null,
+					$this->get_activity_log_service(),
+					$this->get_logger()
+				);
+
+			case 'pending_rsvp_repository':
+				return new \WebCalendar\WP\Rsvp\PendingRsvpRepository();
+
+			case 'rsvp_mailer':
+				return new \WebCalendar\WP\Rsvp\RsvpMailer( $this->get_email_queue() );
+
+			case 'rsvp_service':
+				return new \WebCalendar\WP\Rsvp\RsvpService(
+					$this->get_ticket_service(),
+					$this->get_ticket_repository(),
+					$this->get_event_repository(),
+					$this->get_pending_rsvp_repository(),
+					$this->get_rsvp_mailer(),
+					$this->get_logger()
+				);
 
 			case 'site_extra_service':
 				return new \WebCalendar\Core\Application\Service\SiteExtraService( $this->get_site_extra_repository() );

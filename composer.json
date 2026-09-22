@@ -4,7 +4,7 @@
     "type": "wordpress-plugin",
     "require": {
         "php": ">=8.1",
-        "craigk5n/webcalendar-core": "^4.15.0",
+        "craigk5n/webcalendar-core": "^4.16.0",
         "psr/log": "^3.0"
     },
     "repositories": [

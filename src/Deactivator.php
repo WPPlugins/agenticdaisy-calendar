@@ -28,6 +28,7 @@ class Deactivator {
 	public const CRON_HOOKS = [
 		'webcal_process_email_queue',
 		'webcal_process_reminders',
+		'webcal_purge_pending_rsvps',
 		'webcal_sync_remote_calendars',
 		'webcal_tec_sync',
 	];

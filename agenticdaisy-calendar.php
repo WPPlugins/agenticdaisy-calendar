@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.2.1
+ * Version:           1.3.0
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Agentic Daisy
@@ -24,7 +24,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.2.1' );
+define( 'WEBCALENDAR_WP_VERSION', '1.3.0' );
 
 /**
  * Path to the plugin root directory.
@@ -123,6 +123,7 @@ if ( function_exists( 'webcal_fs' ) ) {
 			'webcal_attendee',
 			'webcal_ticket_type',
 			'webcal_ticket_order',
+			'webcal_rsvp_pending',
 		];
 
 		foreach ( $tables as $table ) {

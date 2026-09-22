@@ -290,6 +290,34 @@ class Schema {
 				KEY cal_id (cal_id)
 			) $charset_collate;",
 
+			// Unconfirmed RSVPs live here, outside core's ticketing tables,
+			// and deliberately hold no capacity. Core has no state for
+			// "registered but unconfirmed": OrderStatus::capacityHolding()
+			// is [PENDING, PAID] and a free order is created straight to
+			// PAID, so any order that exists already owns a seat. Staging
+			// the request here until the emailed link is clicked is what
+			// stops an unauthenticated caller exhausting capacity in one
+			// pass -- the seat is only claimed at confirm time, by
+			// TicketService::purchase().
+			//
+			// rsvp_token_hash stores SHA-256 of the token, never the token
+			// itself, so a database read yields no working confirm links.
+			// Lookup is by hash, so there is no PHP-side secret comparison
+			// to time.
+			"CREATE TABLE {$prefix}webcal_rsvp_pending (
+				rsvp_token_hash VARCHAR(64) NOT NULL,
+				ticket_type_id INT NOT NULL,
+				cal_id INT NOT NULL,
+				rsvp_email VARCHAR(75) NOT NULL,
+				rsvp_name VARCHAR(80) NOT NULL,
+				rsvp_qty INT NOT NULL DEFAULT 1,
+				rsvp_created INT NOT NULL DEFAULT 0,
+				PRIMARY KEY (rsvp_token_hash),
+				KEY cal_id (cal_id),
+				KEY rsvp_created (rsvp_created),
+				KEY cal_email (cal_id, rsvp_email)
+			) $charset_collate;",
+
 			"CREATE TABLE {$prefix}webcal_attendee (
 				attendee_id INT NOT NULL,
 				order_id INT NOT NULL,

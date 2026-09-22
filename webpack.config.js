@@ -24,5 +24,6 @@ module.exports = {
 		'premium-submissions': path.resolve( process.cwd(), 'src', 'premium', 'submissions.js' ),
 		'premium-submit-event': path.resolve( process.cwd(), 'src', 'premium', 'submit-event.js' ),
 		'premium-submit-block': path.resolve( process.cwd(), 'src', 'premium', 'submit-block.js' ),
+		'premium-rsvp': path.resolve( process.cwd(), 'src', 'premium', 'rsvp.js' ),
 	},
 };

@@ -19,6 +19,7 @@ import PlaceSelector from './PlaceSelector';
 import apiFetch from '@wordpress/api-fetch';
 import TagSelector from './TagSelector';
 import DescriptionEditor from './DescriptionEditor';
+import RsvpPanel from './RsvpPanel';
 
 /**
  * Format a Date as a local ISO string (YYYY-MM-DDTHH:MM:SS) without timezone suffix.
@@ -480,6 +481,13 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
                     </div>
                 </div>
             </PanelBody>
+
+            {/*
+              * Registration hangs off a saved event id, so this only appears
+              * once the event exists. Without the feature it renders an
+              * upgrade notice; every route behind it is gated server-side.
+              */}
+            {event && event.id > 0 && <RsvpPanel eventId={event.id} />}
         </Modal>
     );
 };

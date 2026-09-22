@@ -118,6 +118,7 @@ class Settings {
             'layers'           => $layers_data,
             'features'         => [
                 'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
+                'event_rsvp'          => webcal_feature_available( 'event_rsvp' ),
                 'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
                 'email_notifications' => webcal_feature_available( 'email_notifications' ),
                 'category_merge'      => webcal_feature_available( 'category_merge' ),
@@ -125,10 +126,22 @@ class Settings {
                 'mcp'                 => webcal_feature_available( 'mcp' ),
             ],
         ] );
+        // wp-components is declared as a dependency rather than merely enqueued,
+        // so WordPress loads it before our overrides.
+        //
+        // The React admin is built from @wordpress/components, and listing
+        // wp-components among the *script* dependencies does not load its
+        // stylesheet. WordPress 7.x enqueues that stylesheet by itself, which
+        // is why this was invisible: on 6.6 -- the version this plugin declares
+        // as its minimum -- it is registered and never enqueued, so every
+        // component renders unstyled. The event editor is the visible casualty:
+        // .components-modal__screen-overlay falls back to position: static and
+        // lays out in document flow instead of covering the viewport, leaving
+        // the admin menu (z-index: 9990) painted over the modal.
         wp_enqueue_style(
             'webcalendar-admin',
             WEBCALENDAR_WP_URL . 'build/index.css',
-            [],
+            ['wp-components'],
             $assets['version']
         );
         // Premium admin bundles. Each built file is stripped from the free build

@@ -13,6 +13,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * - License::is_feature_available() — runtime gating (rank comparison).
  * - bin/generate-feature-tiers.php  — generates docs/FEATURE_TIERS.md.
+ * - bin/freemius-plans.php          — checks PLAN_COPY against the live
+ *   Freemius plans (descriptions and visibility).
  * - tests/Unit/FeatureGatingSyncTest.php — verifies the `enforced` and
  *   `stripped` flags against reality (call-site scan, @fs_premium_only list).
  *
@@ -48,6 +50,79 @@ final class FeatureMap {
 		License::STARTER,
 		License::BUSINESS,
 		License::AGENCY,
+	];
+
+	/**
+	 * Customer-facing copy for each paid Freemius plan.
+	 *
+	 * Freemius' own structured feature list is empty, so a plan's one-line
+	 * `description` is the only per-tier feature text a buyer ever sees — on
+	 * the Freemius checkout and on the SDK's pricing page inside wp-admin.
+	 * Nothing about it is derived from this file at runtime, so it drifted for
+	 * six months and ten releases into advertising four unbuilt features.
+	 * Declaring it here makes it checkable: bin/freemius-plans.php asserts the
+	 * live Freemius plans match these strings and visibility flags exactly.
+	 *
+	 * Field semantics:
+	 * - description: the exact string that must be set on the Freemius plan.
+	 *   Empty string means the plan must carry no description at all.
+	 * - claims: the FeatureMap keys the description sells. Each must be
+	 *   enforced and have min_tier equal to this tier — a tier advertises what
+	 *   it adds, not what it inherits. FeatureGatingSyncTest checks this
+	 *   offline, so false copy fails before it reaches Freemius.
+	 * - omits: enforced features of this tier the description deliberately
+	 *   does not sell, each with the reason. A ~60 character line cannot list
+	 *   five features, so leaving one out is legitimate — silently forgetting
+	 *   one is not. claims and omits together must cover every enforced
+	 *   feature of the tier exactly once, which forces a new feature to be
+	 *   either sold or explicitly passed over.
+	 * - hidden: the plan's required Freemius is_hidden state. A hidden plan
+	 *   must carry no description and no claims, and a tier with nothing
+	 *   enforced to sell is what justifies hiding it.
+	 *
+	 * Changing a description here is not enough. `bin/ci plans` reports the
+	 * drift; `bin/freemius-plans-push.php --apply` writes it back (dry run
+	 * without the flag, and it reads the plans again afterwards rather than
+	 * trusting the write).
+	 *
+	 * @var array<string, array{description: string, claims: list<string>, omits: array<string, string>, hidden: bool}>
+	 */
+	public const PLAN_COPY = [
+		License::STARTER  => [
+			// Rewritten when event_rsvp landed. Four sellable features no
+			// longer fit as a prose list, and the previous line had already
+			// dropped filter_by_place for length -- a buyer on the Freemius
+			// checkout saw three of five. Naming the categories scales; naming
+			// the features does not.
+			'description' => 'RSVP & registration, remote iCal feeds, front-end submissions, '
+				. 'conflict detection & venue filters',
+			'claims'      => [
+				'event_rsvp',
+				'remote_calendars',
+				'frontend_submission',
+				'conflict_detection',
+				'filter_by_place',
+			],
+			'omits'       => [
+				'image_sideload' => 'An iCal-import implementation detail, not something a buyer shops for.',
+			],
+			'hidden'      => false,
+		],
+		License::BUSINESS => [
+			'description' => 'Everything in Starter, plus category merging',
+			'claims'      => [ 'category_merge' ],
+			'omits'       => [],
+			'hidden'      => false,
+		],
+		// Hidden since 2026-09-16: with multisite unbuilt, Agency adds nothing
+		// over Business — same features, same single-site license. Unhide only
+		// when a feature here has min_tier AGENCY and enforced=true.
+		License::AGENCY   => [
+			'description' => '',
+			'claims'      => [],
+			'omits'       => [],
+			'hidden'      => true,
+		],
 	];
 
 	/**
@@ -97,6 +172,15 @@ final class FeatureMap {
 			// alongside the free facets, so there is no separable file to
 			// remove. The gate is the call to webcal_feature_available().
 			'stripped' => false,
+		],
+		'event_rsvp'            => [
+			'min_tier' => License::STARTER,
+			'label'    => 'Event registration (RSVP)',
+			'desc'     => 'Visitors register for an event from the public site, with capacity limits, '
+				. 'a registration window, double opt-in by email, an attendee list and check-in.',
+			'readme'   => 'Let visitors RSVP to events, with capacity limits and attendee check-in',
+			'enforced' => true,
+			'stripped' => true,
 		],
 		// --- Business+ ---
 		'category_merge'        => [
