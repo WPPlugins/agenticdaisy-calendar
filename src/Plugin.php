@@ -16,6 +16,13 @@ class Plugin {
         $this->define_public_hooks();
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             \WP_CLI::add_command( 'webcal', \WebCalendar\WP\CLI\WebCalCommand::class );
+            // Registered separately rather than as more methods on WebCalCommand,
+            // so the record-level operations nest under `wp webcal event` instead
+            // of flattening into `wp webcal event-create` and friends.
+            \WP_CLI::add_command( 'webcal event', \WebCalendar\WP\CLI\WebCalEventCommand::class );
+            // An invokable class, so this stays a single command rather than
+            // becoming a group with one subcommand under it.
+            \WP_CLI::add_command( 'webcal doctor', \WebCalendar\WP\CLI\WebCalDoctorCommand::class );
         }
     }
 

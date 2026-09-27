@@ -22,6 +22,45 @@ use DateTimeImmutable;
 final class WebCalCommand {
 
 	/**
+	 * Print the calendar's conventions and settings as JSON.
+	 *
+	 * The same data the describe-schema AI tool returns. Useful to anything
+	 * driving the site from a shell: the site timezone a bare time is read in,
+	 * which fields an event has, what the single-letter codes mean, and which
+	 * optional features this site can use.
+	 *
+	 * ## OPTIONS
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp webcal schema
+	 *     wp webcal schema | jq .site.timezone
+	 *     wp webcal schema | jq '.features | with_entries(select(.value))'
+	 *
+	 * @subcommand schema
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
+	 * @psalm-suppress UnusedParam -- WP-CLI mandates the $args/$assoc_args signature.
+	 *
+	 * @param array<int, string> $args Positional arguments.
+	 * @param array<string, string> $assoc_args Associative arguments.
+	 */
+	public function schema( array $args, array $assoc_args ): void {
+		$schema = ( new \WebCalendar\WP\Abilities() )->execute_describe_schema();
+
+		// JSON only. The data is nested, so a table is no use, and offering
+		// YAML meant reaching for WP-CLI's bundled Spyc — a class the static
+		// analysers cannot see — for no gain over `wp webcal schema | jq`.
+		$json = wp_json_encode( $schema, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		if ( false === $json ) {
+			\WP_CLI::error( 'Could not encode the schema as JSON.' );
+			return;
+		}
+
+		\WP_CLI::line( $json );
+	}
+
+	/**
 	 * Display calendar statistics.
 	 *
 	 * ## EXAMPLES
@@ -29,8 +68,7 @@ final class WebCalCommand {
 	 *     wp webcal stats
 	 *
 	 * @subcommand stats
-	 */
-	/**
+	 *
 	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
 	 * @psalm-suppress UnusedParam -- WP-CLI mandates the $args/$assoc_args signature.
 	 *
@@ -90,8 +128,7 @@ final class WebCalCommand {
 	 *     wp webcal export --start=2026-01-01 --end=2026-12-31 > year.ics
 	 *
 	 * @subcommand export
-	 */
-	/**
+	 *
 	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
 	 *
 	 * @param array<int, string> $args Positional arguments.
@@ -191,8 +228,7 @@ final class WebCalCommand {
 	 *     wp webcal import calendar.ics --update-existing
 	 *
 	 * @subcommand import
-	 */
-	/**
+	 *
 	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
 	 *
 	 * @param array<int, string> $args Positional arguments.
@@ -797,8 +833,7 @@ final class WebCalCommand {
 	 *     wp webcal audit-log --format=json
 	 *
 	 * @subcommand audit-log
-	 */
-	/**
+	 *
 	 * @psalm-suppress PossiblyUnusedMethod -- Registered via WP_CLI::add_command().
 	 * @psalm-suppress UnusedParam -- WP-CLI mandates the $args parameter.
 	 *

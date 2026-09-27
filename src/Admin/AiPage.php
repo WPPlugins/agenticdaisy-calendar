@@ -528,69 +528,51 @@ final class AiPage {
 	}
 
 	/**
+	 * Capability each MCP tool requires, for the tools table.
+	 *
+	 * Mirrors the permission callbacks in McpServer's tool map, which are
+	 * closures and so cannot be read back as a capability name.
+	 */
+	private const TOOL_CAPABILITIES = [
+		'webcalendar_list_events'       => 'webcal_can_view',
+		'webcalendar_get_event'         => 'webcal_can_view',
+		'webcalendar_list_users'        => 'webcal_can_view',
+		'webcalendar_create_event'      => 'webcal_can_edit',
+		'webcalendar_update_event'      => 'webcal_can_edit',
+		'webcalendar_delete_event'      => 'webcal_can_delete',
+		'webcalendar_list_categories'   => 'webcal_can_view',
+		'webcalendar_get_calendar_info' => 'webcal_can_view',
+		'webcalendar_list_venues'       => 'webcal_can_view',
+		'webcalendar_list_organizers'   => 'webcal_can_view',
+		'webcalendar_describe_schema'   => 'webcal_can_view',
+		// Registration counts are readable by anyone who can see the event;
+		// who registered is not — that is personal data about people who are
+		// not site users, so it takes the booking-management capability.
+		'webcalendar_get_event_registration' => 'webcal_can_view',
+		'webcalendar_list_attendees'         => 'webcal_can_manage_bookings',
+	];
+
+	/**
 	 * Get structured data for the available tools table.
+	 *
+	 * Names, descriptions, required inputs and the write flag come from the
+	 * MCP server itself, so the table shows exactly what assistants are told.
 	 *
 	 * @return array<int, array{name: string, description: string, required: string, permission: string, mutating: bool}>
 	 */
 	private function get_tools_data(): array {
-		return [
-			[
-				'name'        => 'webcalendar_list_events',
-				'description' => __( 'Retrieve calendar events within a date range, optionally filtered by user or category.', 'agenticdaisy-calendar' ),
-				'required'    => 'start_date, end_date',
-				'permission'  => 'webcal_can_view',
-				'mutating'    => false,
+		$server = new \WebCalendar\WP\MCP\McpServer( new \WebCalendar\WP\Abilities() );
+
+		return array_map(
+			fn( array $tool ): array => [
+				'name'        => $tool['name'],
+				'description' => $tool['description'],
+				'required'    => implode( ', ', $tool['required'] ),
+				'permission'  => self::TOOL_CAPABILITIES[ $tool['name'] ] ?? 'webcal_can_view',
+				'mutating'    => $tool['mutating'],
 			],
-			[
-				'name'        => 'webcalendar_get_event',
-				'description' => __( 'Retrieve full details of a single calendar event by its ID.', 'agenticdaisy-calendar' ),
-				'required'    => 'event_id',
-				'permission'  => 'webcal_can_view',
-				'mutating'    => false,
-			],
-			[
-				'name'        => 'webcalendar_list_users',
-				'description' => __( 'List calendar users and shared/remote calendars (login, name, type) for use in the user filter and participant fields.', 'agenticdaisy-calendar' ),
-				'required'    => '',
-				'permission'  => 'webcal_can_view',
-				'mutating'    => false,
-			],
-			[
-				'name'        => 'webcalendar_create_event',
-				'description' => __( 'Create a new calendar event with title, date/time, location, and optional recurrence.', 'agenticdaisy-calendar' ),
-				'required'    => 'title, start',
-				'permission'  => 'webcal_can_edit',
-				'mutating'    => true,
-			],
-			[
-				'name'        => 'webcalendar_update_event',
-				'description' => __( 'Update an existing calendar event. Only provided fields are changed.', 'agenticdaisy-calendar' ),
-				'required'    => 'event_id',
-				'permission'  => 'webcal_can_edit',
-				'mutating'    => true,
-			],
-			[
-				'name'        => 'webcalendar_delete_event',
-				'description' => __( 'Permanently delete a calendar event by ID.', 'agenticdaisy-calendar' ),
-				'required'    => 'event_id',
-				'permission'  => 'webcal_can_delete',
-				'mutating'    => true,
-			],
-			[
-				'name'        => 'webcalendar_list_categories',
-				'description' => __( 'Retrieve all event categories with their names and colors.', 'agenticdaisy-calendar' ),
-				'required'    => '',
-				'permission'  => 'webcal_can_view',
-				'mutating'    => false,
-			],
-			[
-				'name'        => 'webcalendar_get_calendar_info',
-				'description' => __( 'Get general calendar information including total events, categories, and configuration.', 'agenticdaisy-calendar' ),
-				'required'    => '',
-				'permission'  => 'webcal_can_view',
-				'mutating'    => false,
-			],
-		];
+			$server->get_tool_catalog()
+		);
 	}
 
 	/**

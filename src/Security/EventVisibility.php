@@ -105,6 +105,62 @@ final class EventVisibility {
 	}
 
 	/**
+	 * Number of events the current viewer may see.
+	 *
+	 * Counts in SQL rather than loading every event through filter(); the
+	 * WHERE clause is count_query(), which states can_view()'s rules.
+	 */
+	public static function count_visible_events(): int {
+		global $wpdb;
+
+		[ $sql, $args ] = self::count_query(
+			$wpdb->prefix . 'webcal_entry',
+			self::current_login(),
+			current_user_can( 'webcal_can_view_all_events' ),
+			current_user_can( 'webcal_can_approve' )
+		);
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- $sql is built from fixed fragments with placeholders only.
+		return (int) $wpdb->get_var( $wpdb->prepare( $sql, ...$args ) );
+	}
+
+	/**
+	 * COUNT query matching can_view(), for a given viewer.
+	 *
+	 * Kept free of WordPress calls so the database tests can run it against
+	 * MySQL directly. Any change to can_view() must be mirrored here;
+	 * VisibleEventCountTest covers one row per rule.
+	 *
+	 * @param string      $table    Fully prefixed webcal_entry table name.
+	 * @param string|null $login    Viewer's login, or null when anonymous.
+	 * @param bool        $view_all Viewer holds webcal_can_view_all_events.
+	 * @param bool        $approve  Viewer holds webcal_can_approve.
+	 * @return array{0: string, 1: list<string>} SQL with placeholders, and its arguments.
+	 */
+	public static function count_query( string $table, ?string $login, bool $view_all, bool $approve ): array {
+		$args = [ $table ];
+
+		// Others' events: pending submissions only for a moderator, and
+		// non-Public ones only for a calendar admin.
+		$others = [];
+		if ( ! $approve ) {
+			$others[] = "(cal_status IS NULL OR cal_status <> 'TENTATIVE')";
+		}
+		if ( ! $view_all ) {
+			$others[] = "cal_access = 'P'";
+		}
+		$where = $others === [] ? '1 = 1' : '(' . implode( ' AND ', $others ) . ')';
+
+		// A viewer's own events pass every rule.
+		if ( $login !== null ) {
+			$where  = 'cal_create_by = %s OR ' . $where;
+			$args[] = $login;
+		}
+
+		return [ 'SELECT COUNT(*) FROM %i WHERE ' . $where, $args ];
+	}
+
+	/**
 	 * Pending frontend submissions stay off the calendar until approved.
 	 *
 	 * Visible to whoever submitted them, and to anyone who can approve. This

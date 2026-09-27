@@ -7,20 +7,25 @@ namespace WebCalendar\WP\Bridge;
 defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Repository\EventRepositoryInterface;
+use WebCalendar\Core\Domain\Repository\ResourceRepositoryInterface;
 use WebCalendar\Core\Domain\ValueObject\EventId;
 
 /**
  * Repository for event participants.
  *
  * Delegates to core's EventRepositoryInterface for SQL operations.
- * WordPress-specific validation (user existence) happens here.
+ * Validation happens here: a participant is a WordPress user or a shared/
+ * remote calendar (a row in the resource table), never free text.
  */
 class WpParticipantRepository {
 
 	private EventRepositoryInterface $event_repo;
 
-	public function __construct( EventRepositoryInterface $event_repo ) {
-		$this->event_repo = $event_repo;
+	private ?ResourceRepositoryInterface $resource_repo;
+
+	public function __construct( EventRepositoryInterface $event_repo, ?ResourceRepositoryInterface $resource_repo = null ) {
+		$this->event_repo    = $event_repo;
+		$this->resource_repo = $resource_repo;
 	}
 
 	/**
@@ -51,7 +56,8 @@ class WpParticipantRepository {
 	/**
 	 * Save participants for an event.
 	 *
-	 * Validates each login against WordPress before delegating to core.
+	 * Keeps only logins that name a WordPress user or a shared/remote
+	 * calendar, then delegates to core.
 	 *
 	 * @param int          $event_id     Event ID.
 	 * @param array<string> $participants List of participant logins.
@@ -63,13 +69,32 @@ class WpParticipantRepository {
 			if ( '' === $login || strlen( $login ) > 60 ) {
 				continue;
 			}
-			// Verify user exists in WordPress
-			$user = get_user_by( 'login', $login );
-			if ( ! $user ) {
+			if ( ! get_user_by( 'login', $login ) && ! $this->is_calendar( $login ) ) {
 				continue;
 			}
 			$validated[] = $login;
 		}
 		$this->event_repo->saveParticipants( new EventId( $event_id ), $validated );
+	}
+
+	/**
+	 * Whether a login names a shared or remote calendar.
+	 *
+	 * Resources are optional: if they cannot be loaded the login is treated
+	 * as unknown and dropped, as it was before calendars were accepted.
+	 *
+	 * @param string $login Sanitized login.
+	 * @return bool
+	 */
+	private function is_calendar( string $login ): bool {
+		if ( null === $this->resource_repo ) {
+			return false;
+		}
+		try {
+			return null !== $this->resource_repo->findByLogin( $login );
+		} catch ( \Exception $e ) {
+			unset( $e );
+			return false;
+		}
 	}
 }

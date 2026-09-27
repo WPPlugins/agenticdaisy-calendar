@@ -393,7 +393,7 @@ class Container {
 				return new WpUserRepository();
 
 			case 'participant_repository':
-				return new WpParticipantRepository( $this->get_event_repository() );
+				return new WpParticipantRepository( $this->get_event_repository(), $this->get_resource_repository() );
 
 			case 'core_reminder_repository':
 				/** @var \PDO $pdo */

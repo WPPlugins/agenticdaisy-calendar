@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,9 +136,9 @@ The key appears in your site's public HTML — that is how the Google Maps Embed
 
 = Do the AI features need a specific WordPress version? =
 
-The built-in MCP server works on every WordPress version this plugin supports (6.6 and newer). Connect your assistant from the AI admin page and all eight calendar tools are available.
+The built-in MCP server works on every WordPress version this plugin supports (6.6 and newer). Connect your assistant from the AI admin page and all eleven calendar tools are available — events, categories, users, venues, organizers, site info and a schema call that tells an assistant this site's timezone and conventions. Two more, for reading an event's registration numbers and its attendee list, appear on the Starter plan and up.
 
-One optional extra requires WordPress 6.9 or newer: the WordPress Abilities API integration. On 6.9+ the same eight tools are additionally registered as core "abilities", which makes them discoverable through WordPress's own `wp-abilities/v1` REST endpoints, available to WordPress 7.0's built-in AI client, and usable by the MCP Adapter plugin without any configuration. On 6.6 through 6.8 that registration is skipped automatically — nothing errors, and the plugin's own MCP endpoint is unaffected.
+One optional extra requires WordPress 6.9 or newer: the WordPress Abilities API integration. On 6.9+ the same tools are additionally registered as core "abilities", which makes them discoverable through WordPress's own `wp-abilities/v1` REST endpoints, available to WordPress 7.0's built-in AI client, and usable by the MCP Adapter plugin without any configuration. On 6.6 through 6.8 that registration is skipped automatically — nothing errors, and the plugin's own MCP endpoint is unaffected.
 
 = What is your versioning and compatibility policy? =
 
@@ -242,6 +242,17 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.4.0 =
+* New: **Manage your calendar from the command line.** `wp webcal event list|get|create|update|delete` works on one event at a time, alongside the bulk import and export commands that were already there. Useful for scripts, scheduled jobs and anything automating a site.
+* New: **`wp webcal doctor` checks an installation and tells you what is wrong with it** — missing database tables, scheduled jobs that are not running, whether the site can still reach WordPress.org for updates, mail sitting unsent, and settings that contradict each other. Each line says what it found rather than just pass or fail.
+* New: **AI assistants can now work with venues, organizers and event registration.** Previously they could only see events, categories and users. An assistant can now list your venues and organizers, attach one to an event, and — on the Starter plan and up — check how full an event is and who has registered.
+* New: **AI assistants can ask the site how it is set up** before creating anything: your timezone, which fields an event has, and what the settings mean. Less guessing, fewer wrong answers.
+* New: **Creating an event can now be made safe to retry.** If an assistant or script loses its connection and tries again, it no longer leaves a duplicate behind.
+* Security: **The AI "calendar info" tool revealed how many private events other people had.** It reported a count of every event on the site, so anyone who could view the calendar — which includes Subscribers — could learn how many Private and Confidential events other people were keeping. Only the number was exposed, never any event's contents. The count now follows the same rules as everything else: your own events, plus other people's only where you are allowed to see them.
+* Fix: Shared and remote calendars chosen as participants were silently dropped when an event was saved. They are now kept.
+* Fix: `wp help webcal <command>` showed nothing for any command. All of them now document themselves.
+* Fix: AI tool descriptions now say what the tools actually do — most importantly that deleting or updating a repeating event affects the whole series, not one occurrence.
 
 = 1.3.0 =
 * New: **Let visitors register for your events.** Turn on Registration for any event, set how many places there are and when sign-ups close, and add the form to a page with [webcalendar-rsvp event="123"]. People enter a name and email, confirm from a link we email them, and get a link of their own to release their place if they cannot come. You see who is coming, export the list as a spreadsheet, and tick people off on arrival from a phone. Starter plan and up.
@@ -388,6 +399,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Adds command-line event management, a wp webcal doctor health check, and AI tools for venues, organizers and registration. Includes a security fix: the AI calendar-info tool revealed how many private events other people had.
 
 = 1.3.0 =
 Adds event registration (RSVP) on the Starter plan and up: capacity limits, a sign-up window, an attendee list, spreadsheet export and check-in. Requires webcalendar-core 4.16.0.

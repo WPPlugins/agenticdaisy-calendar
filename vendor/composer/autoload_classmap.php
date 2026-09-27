@@ -294,6 +294,8 @@ return array(
     'WebCalendar\\WP\\Bridge\\WpUserRepository' => $baseDir . '/src/Bridge/WpUserRepository.php',
     'WebCalendar\\WP\\Bridge\\WpWebhookProvider' => $baseDir . '/src/Bridge/WpWebhookProvider.php',
     'WebCalendar\\WP\\CLI\\WebCalCommand' => $baseDir . '/src/CLI/WebCalCommand.php',
+    'WebCalendar\\WP\\CLI\\WebCalDoctorCommand' => $baseDir . '/src/CLI/WebCalDoctorCommand.php',
+    'WebCalendar\\WP\\CLI\\WebCalEventCommand' => $baseDir . '/src/CLI/WebCalEventCommand.php',
     'WebCalendar\\WP\\ConflictService' => $baseDir . '/src/ConflictService.php',
     'WebCalendar\\WP\\Container' => $baseDir . '/src/Container.php',
     'WebCalendar\\WP\\Database\\Database' => $baseDir . '/src/Database/Database.php',

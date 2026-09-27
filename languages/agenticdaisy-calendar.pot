@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WebCalendar 1.3.0\n"
+"Project-Id-Version: WebCalendar 1.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/agenticdaisy-calendar\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-09-20T05:14:53+00:00\n"
+"POT-Creation-Date: 2026-09-27T10:53:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: agenticdaisy-calendar\n"
@@ -36,7 +36,7 @@ msgstr ""
 msgid "List Events"
 msgstr ""
 
-msgid "Retrieve calendar events within a date range, optionally filtered by user or category."
+msgid "Retrieve the events that occur within a date range, sorted by start time. Repeating events are expanded: each occurrence in the range is its own entry, and every occurrence carries the ID of the whole series. Only events the connected user may see are returned. `total` counts all matches; when it exceeds the number of entries returned, narrow the date range to see the rest (there is no offset parameter)."
 msgstr ""
 
 msgid "Start date in ISO 8601 format (e.g. 2026-03-01)."
@@ -51,7 +51,7 @@ msgstr ""
 msgid "Filter by category ID."
 msgstr ""
 
-msgid "Maximum number of events to return (default 50, max 200)."
+msgid "Maximum number of entries to return (default 50, max 200)."
 msgstr ""
 
 msgid "Total number of events found."
@@ -63,7 +63,7 @@ msgstr ""
 msgid "Get Event"
 msgstr ""
 
-msgid "Retrieve full details of a single calendar event by its ID."
+msgid "Retrieve full details of a single event by ID, including its description, participants and attachments. For a repeating event this returns the series (its first start date and its rrule), not one occurrence. A missing ID and an event the connected user may not see both return \"Event not found.\""
 msgstr ""
 
 msgid "The event ID."
@@ -78,7 +78,7 @@ msgstr ""
 msgid "Create Event"
 msgstr ""
 
-msgid "Create a new calendar event with title, date/time, location, and optional recurrence."
+msgid "Create a calendar event. The connected user becomes its owner and is always added as a participant. Pass `rrule` to make it repeat. Participant logins that match neither a WordPress user nor a shared or remote calendar are skipped and returned in `invalid_participants`; the event is still created."
 msgstr ""
 
 msgid "Event title."
@@ -87,7 +87,7 @@ msgstr ""
 msgid "Start date/time in ISO 8601 format (e.g. 2026-03-15T14:00:00). Times without a timezone offset are interpreted as the site's configured timezone. A date-only value (e.g. 2026-03-15) creates an all-day event."
 msgstr ""
 
-msgid "Duration in minutes (default 60)."
+msgid "Duration in minutes (default 60). Ignored for all-day events."
 msgstr ""
 
 msgid "Whether this is an all-day event."
@@ -108,10 +108,22 @@ msgstr ""
 msgid "Category ID to assign."
 msgstr ""
 
-msgid "WordPress user logins to add as participants."
+msgid "Optional idempotency key, stored as the event's iCalendar UID. Send the same value when retrying and the original event is returned instead of a duplicate; the response says created: false. Omit it and one is generated."
+msgstr ""
+
+msgid "Attach a venue by ID, from list-venues. Send 0 to detach it; omit to leave it unchanged. A venue is a reusable place with an address, separate from the event's free-text location."
+msgstr ""
+
+msgid "Attach an organizer by ID, from list-organizers. Send 0 to detach it; omit to leave it unchanged. An organizer is a contact shown on the event page, not a participant."
+msgstr ""
+
+msgid "Logins of WordPress users or shared/remote calendars to add as participants, in addition to the owner."
 msgstr ""
 
 msgid "Created event ID."
+msgstr ""
+
+msgid "An event with that uid already exists; returning it unchanged."
 msgstr ""
 
 msgid "Event created successfully."
@@ -123,7 +135,7 @@ msgstr ""
 msgid "Update Event"
 msgstr ""
 
-msgid "Update an existing calendar event. Only provided fields are changed."
+msgid "Update an existing event. Only the fields you pass change; everything else is kept, including details this tool does not expose such as venue and organizer. A repeating event is updated as a whole series; a single occurrence cannot be edited on its own. Users without permission to edit others' events can update only events they created."
 msgstr ""
 
 msgid "The event ID to update."
@@ -144,13 +156,16 @@ msgstr ""
 msgid "New event location."
 msgstr ""
 
-msgid "Access level: P, C, or R."
+msgid "Access level: P (Public), C (Confidential), or R (Private)."
+msgstr ""
+
+msgid "New RFC 5545 recurrence rule (e.g. FREQ=WEEKLY;BYDAY=MO). An empty string makes the event non-repeating."
 msgstr ""
 
 msgid "Category ID to assign (0 to remove)."
 msgstr ""
 
-msgid "WordPress user logins to set as participants (replaces existing)."
+msgid "Logins of WordPress users or shared/remote calendars to set as participants. Replaces the existing list; the owner is always kept."
 msgstr ""
 
 msgid "You do not have permission to edit this event."
@@ -165,7 +180,7 @@ msgstr ""
 msgid "Delete Event"
 msgstr ""
 
-msgid "Permanently delete a calendar event by ID."
+msgid "Permanently delete an event by ID; this cannot be undone. Deleting a repeating event deletes every occurrence, since occurrences share the series ID. Users without permission to delete others' events can delete only events they created."
 msgstr ""
 
 msgid "The event ID to delete."
@@ -195,7 +210,7 @@ msgstr ""
 msgid "List Categories"
 msgstr ""
 
-msgid "Retrieve all event categories with their names and colors."
+msgid "Retrieve the event categories visible to the connected user (ID, name and color). The ID is the value the category_id fields of the other calendar tools take."
 msgstr ""
 
 msgid "Failed to list categories: "
@@ -204,10 +219,140 @@ msgstr ""
 msgid "Get Calendar Info"
 msgstr ""
 
-msgid "Get general calendar information including total events, categories, and configuration."
+msgid "Get basic site information: plugin version, the number of events the connected user may see, the number of categories visible to the connected user, the time format setting (12 or 24 hour), and the site name."
 msgstr ""
 
 msgid "Failed to get calendar info: "
+msgstr ""
+
+msgid "List Venues"
+msgstr ""
+
+msgid "Retrieve the venues on this site: reusable places with an address, which events are attached to by ID rather than by repeating the address. The ID is what the venue_id field of the event tools takes. A venue is not a location string — an event can have both, and the free-text location is returned separately by get-event."
+msgstr ""
+
+msgid "Optional term matched against the venue name; omit to list all."
+msgstr ""
+
+msgid "Failed to list venues: "
+msgstr ""
+
+msgid "List Organizers"
+msgstr ""
+
+msgid "Retrieve the organizers on this site: reusable contacts shown on an event page as who is running it. The ID is what the organizer_id field of the event tools takes. An organizer is not a participant — organizers are contact details displayed publicly, participants are calendar users invited to attend."
+msgstr ""
+
+msgid "Optional term matched against the organizer name; omit to list all."
+msgstr ""
+
+msgid "Failed to list organizers: "
+msgstr ""
+
+msgid "Get Event Registration"
+msgstr ""
+
+msgid "Retrieve whether an event takes registrations and how full it is: capacity, places taken, places left, and whether sign-ups are open now. Counts only — it never says who registered; use list-attendees for that. A place is not counted until the guest confirms from the emailed link, so a recently submitted registration may not appear yet. seats_left is null when capacity is unlimited."
+msgstr ""
+
+msgid "Failed to read registration: "
+msgstr ""
+
+msgid "Event registration is not available on this site."
+msgstr ""
+
+msgid "List Attendees"
+msgstr ""
+
+msgid "Retrieve who has registered for an event, grouped by booking: name, email, how many places, whether the booking is still active or was cancelled, and whether each person has been checked in. Requires permission to manage bookings, because this is the one calendar tool that returns the personal details of people who are not site users. Admission tokens are never returned — a token is also the guest's own cancellation link."
+msgstr ""
+
+msgid "You do not have permission to view attendees."
+msgstr ""
+
+msgid "Failed to list attendees: "
+msgstr ""
+
+#. translators: %d: venue ID
+#, php-format
+msgid "No venue with ID %d exists. Use list-venues to find one."
+msgstr ""
+
+#. translators: %d: organizer ID
+#, php-format
+msgid "No organizer with ID %d exists. Use list-organizers to find one."
+msgstr ""
+
+msgid "Describe Calendar Schema"
+msgstr ""
+
+msgid "Describe this calendar's conventions and settings: the site timezone and date formats that bare times are read in, the fields an event has and which are required, what the single-letter access and type codes mean, the paging and rate limits, and which optional features are available on this site. Call it once before creating or interpreting events rather than assuming defaults."
+msgstr ""
+
+msgid "Failed to describe the schema: "
+msgstr ""
+
+msgid "Plain text; markup is stripped."
+msgstr ""
+
+msgid "ISO 8601. Without a timezone it is read in the site timezone above. A date with no time is treated as all-day."
+msgstr ""
+
+msgid "Minutes, not an end time. Defaults to 60, and is forced to 1440 for an all-day event."
+msgstr ""
+
+msgid "Limited HTML is allowed."
+msgstr ""
+
+msgid "Free text. Separate from venue_id, which points at a reusable place with an address; an event can have both."
+msgstr ""
+
+msgid "One of the access codes below. Defaults to P."
+msgstr ""
+
+msgid "RFC 5545 recurrence rule, e.g. FREQ=WEEKLY;BYDAY=MO. An empty string on update stops the event repeating. Updating or deleting a repeating event acts on the whole series."
+msgstr ""
+
+msgid "From list-categories. 0 removes the category."
+msgstr ""
+
+msgid "From list-venues. 0 detaches; omit to leave unchanged."
+msgstr ""
+
+msgid "From list-organizers. 0 detaches; omit to leave unchanged."
+msgstr ""
+
+msgid "Logins from list-users. On update this replaces the existing list; the owner is always kept."
+msgstr ""
+
+msgid "Public — anyone who can see the calendar."
+msgstr ""
+
+msgid "Confidential — the time is visible to others, the details are not."
+msgstr ""
+
+msgid "Private — visible only to the owner and people who may view all events. Note that the code is R, not P."
+msgstr ""
+
+msgid "Event."
+msgstr ""
+
+msgid "Repeating event."
+msgstr ""
+
+msgid "Task."
+msgstr ""
+
+msgid "Repeating task."
+msgstr ""
+
+msgid "Journal entry."
+msgstr ""
+
+msgid "Repeating journal entry."
+msgstr ""
+
+msgid "There is no offset. When total exceeds the entries returned, narrow the date range."
 msgstr ""
 
 msgid "AI"
@@ -425,9 +570,6 @@ msgid "MCP tools are working correctly."
 msgstr ""
 
 msgid "Test failed: "
-msgstr ""
-
-msgid "List calendar users and shared/remote calendars (login, name, type) for use in the user filter and participant fields."
 msgstr ""
 
 msgid "What's on my calendar next week?"
@@ -1734,28 +1876,22 @@ msgstr ""
 msgid "This tool has no executor configured."
 msgstr ""
 
-msgid "Filter by WordPress user login."
+msgid "Attach a venue by ID, from webcalendar_list_venues. Send 0 to detach it; omit to leave it unchanged. A venue is a reusable place with an address, separate from the event's free-text location."
 msgstr ""
 
-msgid "Maximum results (default 50, max 200)."
+msgid "Attach an organizer by ID, from webcalendar_list_organizers. Send 0 to detach it; omit to leave it unchanged. An organizer is a contact shown on the event page, not a participant."
 msgstr ""
 
-msgid "Start date/time in ISO 8601 format."
+msgid "List the venues on this site: reusable places with an address, which events are attached to by ID rather than by repeating the address. The ID is the value the venue_id fields take. A venue is not the same as an event's free-text location — an event can have both."
 msgstr ""
 
-msgid "Event description."
+msgid "List the organizers on this site: reusable contacts shown on an event page as who is running it. The ID is the value the organizer_id fields take. An organizer is not a participant — organizers are contact details displayed publicly, participants are calendar users invited to attend."
 msgstr ""
 
-msgid "RFC 5545 recurrence rule."
+msgid "Get whether an event takes registrations and how full it is: capacity, places taken, places left, and whether sign-ups are open now. Counts only — it never says who registered; use webcalendar_list_attendees for that. A place is not counted until the guest confirms from the emailed link, so a recently submitted registration may not appear yet. seats_left is null when capacity is unlimited."
 msgstr ""
 
-msgid "Participant user logins."
-msgstr ""
-
-msgid "New start date/time."
-msgstr ""
-
-msgid "Category ID (0 to remove)."
+msgid "List who has registered for an event, grouped by booking: name, email, how many places, whether the booking is still active or was cancelled, and whether each person has been checked in. Requires permission to manage bookings, because this is the one calendar tool that returns the personal details of people who are not site users. Admission tokens are never returned — a token is also the guest's own cancellation link."
 msgstr ""
 
 msgid "(Untitled event)"
