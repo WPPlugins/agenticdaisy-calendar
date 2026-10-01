@@ -25,7 +25,12 @@
             "src/REST/RemoteCalendarsController.php",
             "src/REST/SubmissionsController.php",
             "src/Admin/RemoteCalendars.php",
-            "src/SubmitEventShortcode.php"
+            "src/SubmitEventShortcode.php",
+            "src/Admin/ImageSideloader.php",
+            "src/ConflictService.php",
+            "src/REST/RsvpController.php",
+            "src/RsvpShortcode.php",
+            "src/Rsvp/"
         ]
     },
     "autoload-dev": {

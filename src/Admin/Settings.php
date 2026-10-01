@@ -107,7 +107,8 @@ class Settings {
         wp_localize_script( 'webcalendar-admin', 'webcalApiSettings', [
             'root'             => esc_url_raw( rest_url() ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
-            'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
+            'timeFormat'       => webcal_time_format(),
+            'dateFormat'       => webcal_date_format(),
             'startOfWeek'      => $this->start_of_week(),
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
             'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
@@ -344,12 +345,12 @@ class Settings {
         register_setting( 'webcalendar_settings', 'webcal_config_TIME_FORMAT', [
             'type'              => 'string',
             'sanitize_callback' => 'sanitize_text_field',
-            'default'           => '24',
+            'default'           => '12',
         ] );
         register_setting( 'webcalendar_settings', 'webcal_config_DATE_FORMAT', [
             'type'              => 'string',
             'sanitize_callback' => 'sanitize_text_field',
-            'default'           => 'Ymd',
+            'default'           => '',
         ] );
         register_setting( 'webcalendar_settings', 'webcal_single_event_pages', [
             'type'              => 'string',
@@ -1111,8 +1112,7 @@ class Settings {
      * Render time format field.
      */
     public function render_time_format_field() : void {
-        $raw_val = get_option( 'webcal_config_TIME_FORMAT', '24' );
-        $value = ( is_scalar( $raw_val ) ? (string) $raw_val : '24' );
+        $value = webcal_time_format();
         ?>
 		<select name="webcal_config_TIME_FORMAT">
 			<option value="12" <?php 
@@ -1133,14 +1133,23 @@ class Settings {
      * Render date format field.
      */
     public function render_date_format_field() : void {
-        $raw_val = get_option( 'webcal_config_DATE_FORMAT', 'Ymd' );
-        $value = ( is_scalar( $raw_val ) ? (string) $raw_val : 'Ymd' );
+        $raw_val = get_option( 'webcal_config_DATE_FORMAT', '' );
+        $value = ( is_scalar( $raw_val ) ? (string) $raw_val : '' );
+        // "Ymd" was this field's old pre-filled value and is read as blank
+        // (see webcal_date_format()), so show it as blank too.
+        if ( 'Ymd' === $value ) {
+            $value = '';
+        }
+        $wp_raw = get_option( 'date_format', '' );
+        $wp_format = ( is_scalar( $wp_raw ) ? (string) $wp_raw : '' );
         ?>
 		<input type="text" name="webcal_config_DATE_FORMAT" value="<?php 
         echo esc_attr( $value );
+        ?>" placeholder="<?php 
+        echo esc_attr( $wp_format );
         ?>" class="regular-text">
 		<p class="description"><?php 
-        esc_html_e( 'Standard PHP date format (e.g., Ymd, m/d/Y).', 'agenticdaisy-calendar' );
+        esc_html_e( 'Standard PHP date format (e.g., d.m.Y, m/d/Y). Leave blank to use the WordPress date format from Settings → General.', 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
     }

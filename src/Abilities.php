@@ -1080,7 +1080,7 @@ final class Abilities {
                 'plugin_version'   => ( defined( 'WEBCALENDAR_WP_VERSION' ) ? WEBCALENDAR_WP_VERSION : 'unknown' ),
                 'total_events'     => $total,
                 'total_categories' => count( $categories ),
-                'time_format'      => get_option( 'webcal_config_TIME_FORMAT', '12' ),
+                'time_format'      => webcal_time_format(),
                 'site_name'        => get_bloginfo( 'name' ),
             ];
         } catch ( \Exception $e ) {

@@ -430,7 +430,8 @@ class Plugin {
         $api_settings = [
             'root'             => esc_url_raw( rest_url() ),
             'nonce'            => wp_create_nonce( 'wp_rest' ),
-            'timeFormat'       => get_option( 'webcal_config_TIME_FORMAT', '12' ),
+            'timeFormat'       => webcal_time_format(),
+            'dateFormat'       => webcal_date_format(),
             'startOfWeek'      => $start_of_week,
             'gmtOffset'        => $gmt_offset,
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),

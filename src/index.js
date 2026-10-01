@@ -1,4 +1,4 @@
-import { render, useState, useEffect, useRef } from '@wordpress/element';
+import { render, useState, useEffect, useRef, useMemo } from '@wordpress/element';
 import Calendar from '@toast-ui/react-calendar';
 import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './Admin/admin-calendar.css';
@@ -11,6 +11,8 @@ import SharedCalendarManager from './Admin/components/SharedCalendarManager';
 import LayerManager from './Admin/components/LayerManager';
 import EditTypeDialog from './Admin/components/EditTypeDialog';
 import apiFetch from '@wordpress/api-fetch';
+import { formatPopupDetailDate } from './popupDate';
+import { readAddEventRequest, ADD_EVENT_PARAMS } from './addEventLink';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -505,6 +507,11 @@ registerBlockType(upcomingMetadata.name, {
     },
 });
 
+// The calendar an event falls back to when it has no category, or has one this
+// user cannot see. '0' rather than a category id, so it can never collide with
+// a real one.
+const UNCATEGORISED_CALENDAR_ID = '0';
+
 const App = () => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
@@ -518,6 +525,57 @@ const App = () => {
     const [title, setTitle] = useState('');
     const currentRange = useRef({ start: null, end: null });
     const calendarRef = useRef(null);
+
+    // Set when the frontend "+ Add Event" button sent the editor here: the
+    // form opens at once, and closing it sends them back where they came from.
+    const returnUrlRef = useRef(null);
+    useEffect(() => {
+        const request = readAddEventRequest(window.location.search, window.location.origin);
+        if (!request.open) return;
+        returnUrlRef.current = request.returnUrl;
+        // Drop the request from the address bar, so a reload does not reopen it.
+        const clean = new URL(window.location.href);
+        ADD_EVENT_PARAMS.forEach((key) => clean.searchParams.delete(key));
+        window.history.replaceState(window.history.state, '', clean.toString());
+        setSelectedEvent({ start: request.start || roundedLocalNow(), duration: 60 });
+        setIsFormOpen(true);
+    }, []);
+
+    // Returns true when it is navigating away, so the caller can stop there.
+    const returnIfHandedOff = () => {
+        const url = returnUrlRef.current;
+        if (!url) return false;
+        returnUrlRef.current = null;
+        window.location.assign(url);
+        return true;
+    };
+
+    // One Toast UI calendar per category, because that registry is the only
+    // thing the detail popup reads for its name and colour dot. Rebuilt when
+    // the categories change; a category renamed or recoloured in the admin is
+    // then correct in the popup without a reload.
+    const calendarRegistry = useMemo(
+        () => [
+            {
+                id: UNCATEGORISED_CALENDAR_ID,
+                name: __('Default', 'agenticdaisy-calendar'),
+                backgroundColor: '#0073aa',
+                borderColor: '#0073aa',
+                color: '#fff',
+            },
+            ...categories.map((category) => {
+                const color = category.color || '#0073aa';
+                return {
+                    id: String(category.id),
+                    name: category.name,
+                    backgroundColor: color,
+                    borderColor: color,
+                    color: contrastTextColor(color),
+                };
+            }),
+        ],
+        [categories]
+    );
     // See the Calendar props below: this is WordPress' start_of_week, coerced
     // because wp_localize_script() delivers it as a string.
     const startDayOfWeek = Number(window.webcalApiSettings?.startOfWeek) || 0;
@@ -533,6 +591,17 @@ const App = () => {
             setCategories(data);
         });
     };
+
+    // Load them. The call was dropped in 95a34c7 (Feb 2026) and the function
+    // has been dead since, so `categories` stayed empty for the life of this
+    // component: every event's category lookup missed, the grid fell back to
+    // the layer or default colour, and the detail popup had nothing but the
+    // "Default" calendar to name. The edit modal fetches its own categories,
+    // which is why it alone was right.
+    useEffect(() => {
+        fetchCategories();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     const refetchEvents = () => {
         const { start, end } = currentRange.current;
@@ -569,7 +638,15 @@ const App = () => {
                 return {
                     ...event,
                     id: String(event.id),
-                    calendarId: '1',
+                    // Toast UI renders the detail popup's calendar name and
+                    // colour dot from the `calendars` registry below, matched
+                    // on this id — it does not read the event. Pinning every
+                    // event to one entry is why Quick View said "Default" for
+                    // a categorised event while the grid block, the edit modal
+                    // and the REST response were all correct. Fall back only
+                    // when the category is not one this user can see, so the
+                    // id always names a registered calendar.
+                    calendarId: category ? String(category.id) : UNCATEGORISED_CALENDAR_ID,
                     body: event.description || '',
                     isReadOnly,
                     raw: {
@@ -907,6 +984,7 @@ const App = () => {
         }).then(() => {
             setSaveError(null);
             setIsFormOpen(false);
+            if (returnIfHandedOff()) return;
             refetchEvents();
         }).catch((error) => {
             if (error.code === 'webcal_conflict') {
@@ -1007,15 +1085,7 @@ const App = () => {
                 onBeforeUpdateEvent={handleBeforeUpdateEvent}
                 onBeforeDeleteEvent={handleBeforeDeleteEvent}
                 events={events}
-                calendars={[
-                    {
-                        id: '1',
-                        name: __('Default', 'agenticdaisy-calendar'),
-                        backgroundColor: '#0073aa',
-                        borderColor: '#0073aa',
-                        color: '#fff',
-                    },
-                ]}
+                calendars={calendarRegistry}
                 template={{
                     monthGridHeader(model) {
                         const day = parseInt(model.date.split('-')[2], 10);
@@ -1038,6 +1108,9 @@ const App = () => {
                     },
                     timegridDisplayTime({ time }) {
                         return formatCalendarTime(time);
+                    },
+                    popupDetailDate(event) {
+                        return formatPopupDetailDate(event);
                     },
                     popupDetailBody(event) {
                         const attachments = event.raw?.attachments || [];
@@ -1095,7 +1168,7 @@ const App = () => {
             <EventForm
                 isOpen={isFormOpen}
                 event={selectedEvent}
-                onRequestClose={() => { setIsFormOpen(false); setSaveError(null); }}
+                onRequestClose={() => { setIsFormOpen(false); setSaveError(null); returnIfHandedOff(); }}
                 onSave={handleSaveEvent}
                 onDelete={handleDeleteEvent}
                 onDuplicate={handleDuplicate}

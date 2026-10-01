@@ -459,16 +459,24 @@ class SingleEventPage {
 	</div>
 	<?php endif; ?>
 	<div class="webcal-single-event__meta">
+		<?php
+		$date_fmt = webcal_date_format();
+		$time_fmt = webcal_time_php_format();
+		// An event that ends on a later day says which day.
+		$end_fmt = $event->start()->format( 'Ymd' ) === $event->end()->format( 'Ymd' )
+			? $time_fmt
+			: $date_fmt . ' ' . $time_fmt;
+		?>
 	<div class="webcal-single-event__date">
 		<?php if ( $event->isAllDay() ) : ?>
-			<?php echo esc_html( $event->start()->format( 'l, F j, Y' ) ); ?>
+			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
 		&mdash; <?php esc_html_e( 'All day', 'agenticdaisy-calendar' ); ?>
 		<?php else : ?>
-			<?php echo esc_html( $event->start()->format( 'l, F j, Y' ) ); ?>
+			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
 		&mdash;
-			<?php echo esc_html( $event->start()->format( 'g:i A' ) ); ?>
+			<?php echo esc_html( self::format_local( $event->start(), $time_fmt ) ); ?>
 		&ndash;
-			<?php echo esc_html( $event->end()->format( 'g:i A' ) ); ?>
+			<?php echo esc_html( self::format_local( $event->end(), $end_fmt ) ); ?>
 		<?php endif; ?>
 	</div>
 
@@ -822,7 +830,7 @@ class SingleEventPage {
 		$title       = $event->name();
 		$description = wp_trim_words( wp_strip_all_tags( $event->description() ), 30, '...' );
 		$site_name   = (string) get_bloginfo( 'name' );
-		$date_str    = $event->start()->format( 'F j, Y g:i A' );
+		$date_str    = self::format_local( $event->start(), webcal_date_format() . ' ' . webcal_time_php_format() );
 
 		if ( $description === '' ) {
 			$description = sprintf(
@@ -852,6 +860,20 @@ class SingleEventPage {
 	}
 
 	/**
+	 * An event time in the given PHP format, in the event's own zone, with
+	 * month and day names in the site language.
+	 *
+	 * The page used to hard-code 'l, F j, Y' and 'g:i A', so it ignored the
+	 * Date Format and Time Format settings and always printed English names.
+	 *
+	 * @param \DateTimeImmutable $when   The instant.
+	 * @param string             $format PHP date format.
+	 */
+	private static function format_local( \DateTimeImmutable $when, string $format ): string {
+		return (string) wp_date( $format, $when->getTimestamp(), $when->getTimezone() );
+	}
+
+	/**
 	 * Output canonical URL tag, replacing WordPress's default.
 	 *
 	 * @param string $url The canonical URL.
@@ -868,7 +890,7 @@ class SingleEventPage {
 	 */
 	private function output_meta_description( Event $event ): void {
 		$description = wp_trim_words( wp_strip_all_tags( $event->description() ), 30, '...' );
-		$date_str    = $event->start()->format( 'F j, Y g:i A' );
+		$date_str    = self::format_local( $event->start(), webcal_date_format() . ' ' . webcal_time_php_format() );
 
 		if ( $description === '' ) {
 			$description = sprintf(

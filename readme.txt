@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.1 =
+* Fix: **Category colours were missing from the admin calendar, and the Quick View popup said "Default" for every event.** An event assigned to a category showed in the default blue rather than its category's colour, and clicking it named the category "Default". The admin calendar had stopped loading your category list — a call dropped in a February 2026 change — so nothing could match an event to its category. The Edit Event screen fetches categories separately and was always correct, which is why the problem looked confined to the popup. Both are fixed: events show their category colour again, and Quick View names the right category. Thanks to @hanswilli for the report and for narrowing it down so precisely.
+* Fix: **The Quick View popup and the event page ignored your Date Format and Time Format settings.** The popup always showed dates like "2026.09.26 03:00 pm", and the event page always used English 12-hour times, whatever you had chosen. Both now follow your settings, in the public and admin calendars, and month names follow your site language. Leaving Date Format blank now uses your WordPress date format (Settings → General). Thanks to @hanswilli.
+* Fix: **"+ Add Event" on the public calendar now opens the event form straight away.** It used to drop you on the admin calendar, where you had to press "+ Add Event" again and then find your way back. The form now opens on the day you were looking at, and saving or cancelling returns you to the calendar page you started from. Thanks to @hanswilli.
+* Fix: **The free edition no longer writes "Failed to open stream" warnings to your error log on every page load.** It was looking for paid-only files that are not part of the wordpress.org download. Nothing was broken and visitors never saw it. Thanks to @hanswilli.
+
 = 1.4.0 =
 * New: **Manage your calendar from the command line.** `wp webcal event list|get|create|update|delete` works on one event at a time, alongside the bulk import and export commands that were already there. Useful for scripts, scheduled jobs and anything automating a site.
 * New: **`wp webcal doctor` checks an installation and tells you what is wrong with it** — missing database tables, scheduled jobs that are not running, whether the site can still reach WordPress.org for updates, mail sitting unsent, and settings that contradict each other. Each line says what it found rather than just pass or fail.
@@ -399,6 +405,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+Fixes category colours and names in Quick View, makes the popup and event page follow your Date and Time Format settings, opens the event form directly from "+ Add Event", and stops the free edition's error-log warnings.
 
 = 1.4.0 =
 Adds command-line event management, a wp webcal doctor health check, and AI tools for venues, organizers and registration. Includes a security fix: the AI calendar-info tool revealed how many private events other people had.

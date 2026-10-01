@@ -4,6 +4,8 @@ import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './frontend.css';
 import apiFetch from '@wordpress/api-fetch';
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { formatPopupDetailDate } from './popupDate';
+import { buildAddEventUrl } from './addEventLink';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -751,6 +753,9 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 timegridDisplayTime({ time }) {
                     return formatCalendarTime(time);
                 },
+                popupDetailDate(event) {
+                    return formatPopupDetailDate(event);
+                },
                 popupDetailLocation({ location }) {
                     if (!location) return '';
                     const mapLink = buildMapLink({ location });
@@ -1118,6 +1123,13 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
     const filteredListEvents = filterEventsForList(listEvents, hiddenCategories, searchTerm);
 
+    const refreshAddEventHref = (e) => {
+        e.currentTarget.href = buildAddEventUrl(window.webcalApiSettings.adminEventsUrl, {
+            date: navigatedDateRef.current,
+            returnUrl: window.location.href,
+        });
+    };
+
     const handleExport = (endpoint) => {
         const base = window.webcalApiSettings?.root || '/wp-json/';
         const nonce = window.webcalApiSettings?.nonce || '';
@@ -1156,7 +1168,13 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 {window.webcalApiSettings?.canEdit && (
                     <a
                         className="button button-primary webcal-add-event-button"
-                        href={window.webcalApiSettings.adminEventsUrl || '#'}
+                        href={buildAddEventUrl(window.webcalApiSettings.adminEventsUrl, { returnUrl: window.location.href })}
+                        // Pick up the day in view at the last moment, so the
+                        // form opens on the week or month the editor is
+                        // looking at. Mouse-down and focus both come before
+                        // any click, middle-click or "open in new tab".
+                        onMouseDown={refreshAddEventHref}
+                        onFocus={refreshAddEventHref}
                         title={__('Add a new event', 'agenticdaisy-calendar')}
                         style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px', padding: '4px 12px', backgroundColor: '#2271b1', color: '#fff', borderRadius: '3px', textDecoration: 'none', border: '1px solid #2271b1', cursor: 'pointer' }}
                     >

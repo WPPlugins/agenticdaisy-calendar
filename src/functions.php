@@ -22,6 +22,49 @@ function webcal_feature_available( string $feature ): bool {
 }
 
 /**
+ * The PHP date format the calendar displays dates in.
+ *
+ * The calendar's own Date Format setting, falling back to WordPress's
+ * (Settings → General) when it is blank. "Ymd" counts as blank: it was the
+ * field's pre-filled value, so any site that saved the settings page for
+ * another reason stored it without choosing it.
+ *
+ * @return string A PHP date() format string.
+ */
+function webcal_date_format(): string {
+	$raw    = get_option( 'webcal_config_DATE_FORMAT', '' );
+	$format = is_scalar( $raw ) ? trim( (string) $raw ) : '';
+	if ( '' === $format || 'Ymd' === $format ) {
+		$wp_raw = get_option( 'date_format', '' );
+		$format = is_scalar( $wp_raw ) ? trim( (string) $wp_raw ) : '';
+	}
+	return '' === $format ? 'Y-m-d' : $format;
+}
+
+/**
+ * The calendar's Time Format setting: '12' or '24'.
+ *
+ * One default for every reader. The settings screen used to default to '24'
+ * while the calendars defaulted to '12', so a site that never saved the page
+ * showed "24-hour" selected and rendered 12-hour times.
+ *
+ * @return string '12' or '24'.
+ */
+function webcal_time_format(): string {
+	$raw = get_option( 'webcal_config_TIME_FORMAT', '12' );
+	return ( is_scalar( $raw ) && '24' === (string) $raw ) ? '24' : '12';
+}
+
+/**
+ * The PHP time format matching the Time Format setting.
+ *
+ * @return string 'H:i' for 24-hour, 'g:i A' for 12-hour.
+ */
+function webcal_time_php_format(): string {
+	return '24' === webcal_time_format() ? 'H:i' : 'g:i A';
+}
+
+/**
  * Resolve the capability required to use the AI/MCP integration.
  *
  * Driven by the `webcal_mcp_audience` setting: `admins` (default) requires
