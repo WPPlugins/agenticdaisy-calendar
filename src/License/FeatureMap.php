@@ -219,7 +219,10 @@ final class FeatureMap {
 			'label'    => 'Email notifications & reminders',
 			'desc'     => 'Event email notifications and reminders via wp_mail().',
 			'readme'   => null,
-			'enforced' => true,
+			// Free, and nothing gates it. Its only "call sites" were the two
+			// hand-written JS flag lists, which no script ever read for this
+			// key; webcal_feature_flags() replaced them.
+			'enforced' => false,
 			'stripped' => false,
 		],
 		// AI/MCP integration is a free, built-in differentiator for Agentic

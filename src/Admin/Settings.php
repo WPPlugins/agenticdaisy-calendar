@@ -117,15 +117,7 @@ class Settings {
             'licenseTier'      => \WebCalendar\WP\Container::get_instance()->get_license()->get_tier(),
             'upgradeUrl'       => esc_url_raw( $this->get_upgrade_url() ),
             'layers'           => $layers_data,
-            'features'         => [
-                'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
-                'event_rsvp'          => webcal_feature_available( 'event_rsvp' ),
-                'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
-                'email_notifications' => webcal_feature_available( 'email_notifications' ),
-                'category_merge'      => webcal_feature_available( 'category_merge' ),
-                'frontend_submission' => webcal_feature_available( 'frontend_submission' ),
-                'mcp'                 => webcal_feature_available( 'mcp' ),
-            ],
+            'features'         => webcal_feature_flags(),
         ] );
         // wp-components is declared as a dependency rather than merely enqueued,
         // so WordPress loads it before our overrides.
@@ -412,8 +404,9 @@ class Settings {
             'sanitize_callback' => 'absint',
             'default'           => 60,
         ] );
-        // Dev override fields only registered in WP_DEBUG mode.
-        if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+        // Dev override fields only where the override can apply: WP_DEBUG on
+        // and a local or development environment (License::dev_override_allowed()).
+        if ( $this->dev_override_allowed() ) {
             register_setting( 'webcalendar_settings', 'webcal_license_tier', [
                 'type'              => 'string',
                 'sanitize_callback' => 'sanitize_text_field',
@@ -547,8 +540,8 @@ class Settings {
             'webcalendar-settings',
             'webcalendar_license'
         );
-        // Dev override fields only visible in WP_DEBUG mode.
-        if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+        // Dev override fields only where the override can apply.
+        if ( $this->dev_override_allowed() ) {
             add_settings_field(
                 'webcal_license_dev_override',
                 __( 'Dev Override', 'agenticdaisy-calendar' ),
@@ -1105,7 +1098,15 @@ class Settings {
                 return $fs->get_upgrade_url();
             }
         }
-        return 'https://github.com/craigk5n/webcalendar-wp/pricing';
+        return \WebCalendar\WP\License\License::PRICING_URL;
+    }
+
+    /**
+     * Whether the dev tier override can apply on this site, so its fields are
+     * not offered where they would do nothing.
+     */
+    private function dev_override_allowed() : bool {
+        return \WebCalendar\WP\Container::get_instance()->get_license()->dev_override_allowed();
     }
 
     /**

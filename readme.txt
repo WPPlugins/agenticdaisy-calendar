@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,11 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.2 =
+* Fix: **Starting a free trial now unlocks the plan you are trying.** A trial gave you the paid plugin, but its paid features stayed switched off for the whole 14 days, as if you had not started one. A Starter, Business or Agency trial now gets exactly that plan's features.
+* Fix: **Upgrade links no longer lead to a missing page.** When the plugin could not get a checkout link from Freemius, its "Upgrade" links pointed at a page that does not exist. They now open the WebCalendar product page with the plans and prices.
+* Security: **A paid plan can no longer be switched on by editing a setting.** On the paid edition, paid features could be turned on without a licence by changing a database option, and the developer testing switch worked on any site with debugging enabled. Both now require a real licence, or a local development site for the testing switch.
+
 = 1.4.1 =
 * Fix: **Category colours were missing from the admin calendar, and the Quick View popup said "Default" for every event.** An event assigned to a category showed in the default blue rather than its category's colour, and clicking it named the category "Default". The admin calendar had stopped loading your category list — a call dropped in a February 2026 change — so nothing could match an event to its category. The Edit Event screen fetches categories separately and was always correct, which is why the problem looked confined to the popup. Both are fixed: events show their category colour again, and Quick View names the right category. Thanks to @hanswilli for the report and for narrowing it down so precisely.
 * Fix: **The Quick View popup and the event page ignored your Date Format and Time Format settings.** The popup always showed dates like "2026.09.26 03:00 pm", and the event page always used English 12-hour times, whatever you had chosen. Both now follow your settings, in the public and admin calendars, and month names follow your site language. Leaving Date Format blank now uses your WordPress date format (Settings → General). Thanks to @hanswilli.
@@ -405,6 +410,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.2 =
+Free trials now unlock the plan you are trying, upgrade links open the real pricing page, and paid features can no longer be switched on without a licence.
 
 = 1.4.1 =
 Fixes category colours and names in Quick View, makes the popup and event page follow your Date and Time Format settings, opens the event form directly from "+ Add Event", and stops the free edition's error-log warnings.

@@ -441,15 +441,7 @@ class Plugin {
             'canEdit'          => is_user_logged_in() && current_user_can( 'webcal_can_edit' ),
             'canSubmit'        => is_user_logged_in() && current_user_can( 'webcal_can_submit' ),
             'adminEventsUrl'   => admin_url( 'admin.php?page=webcalendar' ),
-            'features'         => [
-                'conflict_detection'  => webcal_feature_available( 'conflict_detection' ),
-                'event_rsvp'          => webcal_feature_available( 'event_rsvp' ),
-                'remote_calendars'    => webcal_feature_available( 'remote_calendars' ),
-                'email_notifications' => webcal_feature_available( 'email_notifications' ),
-                'category_merge'      => webcal_feature_available( 'category_merge' ),
-                'frontend_submission' => webcal_feature_available( 'frontend_submission' ),
-                'mcp'                 => webcal_feature_available( 'mcp' ),
-            ],
+            'features'         => webcal_feature_flags(),
         ];
         // Localize for shortcode handle and block view script handles.
         // Blocks auto-generate handles from block.json viewScript; the

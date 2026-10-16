@@ -22,6 +22,23 @@ function webcal_feature_available( string $feature ): bool {
 }
 
 /**
+ * Every FeatureMap feature, mapped to whether the current tier has it.
+ *
+ * What the admin and frontend scripts receive as webcalApiSettings.features.
+ * Built from the map rather than listed by hand: the two hand-written copies
+ * this replaces had drifted, both missing filter_by_place and image_sideload.
+ *
+ * @return array<string, bool>
+ */
+function webcal_feature_flags(): array {
+	$flags = [];
+	foreach ( array_keys( \WebCalendar\WP\License\FeatureMap::all() ) as $feature ) {
+		$flags[ $feature ] = webcal_feature_available( $feature );
+	}
+	return $flags;
+}
+
+/**
  * The PHP date format the calendar displays dates in.
  *
  * The calendar's own Date Format setting, falling back to WordPress's
@@ -95,7 +112,7 @@ function webcal_upgrade_notice( string $feature ): void {
 	$license = Container::get_instance()->get( 'license' );
 	$tier    = $license->get_tier();
 
-	$upgrade_url = 'https://github.com/craigk5n/webcalendar-wp/pricing';
+	$upgrade_url = \WebCalendar\WP\License\License::PRICING_URL;
 	if ( $license->is_freemius_active() ) {
 		$fs = $license->get_freemius();
 		if ( $fs !== null ) {

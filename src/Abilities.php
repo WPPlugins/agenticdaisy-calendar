@@ -1809,11 +1809,7 @@ final class Abilities {
      * @return array<string, bool>
      */
     private function schema_features() : array {
-        $features = [];
-        foreach ( array_keys( \WebCalendar\WP\License\FeatureMap::all() ) as $key ) {
-            $features[$key] = webcal_feature_available( $key );
-        }
-        return $features;
+        return webcal_feature_flags();
     }
 
 }
