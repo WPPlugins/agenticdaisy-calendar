@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.3 =
+* Fix: **You can now delete just one occurrence of a repeating event.** Deleting an occurrence from the calendar popup used to remove the entire series. It now asks whether you mean only this occurrence or the entire series, the same way editing does, with the single occurrence chosen by default. Editing one occurrence also gives you a "Delete This Occurrence" button.
+* Fix: **Editing only one occurrence of a repeating event left the original in place.** The edited copy appeared next to the unchanged original instead of replacing it. Now it replaces it.
+* Fix: **Deleted and moved occurrences now carry over through iCal export, import and subscriptions.** Exported .ics files and calendar subscriptions used to leave out deleted occurrences, so they still showed up in Google Calendar, Outlook and Apple Calendar, and the repeat rule was written in a form those apps could not read. Importing a calendar now honours deleted, moved and cancelled occurrences too. Syncing a remote calendar in which one occurrence had been moved could also overwrite the whole series with that single event; it no longer does.
+* Bumped craigk5n/webcalendar-core to ^4.17.0, which carries the repeating-event fixes.
+
 = 1.4.2 =
 * Fix: **Starting a free trial now unlocks the plan you are trying.** A trial gave you the paid plugin, but its paid features stayed switched off for the whole 14 days, as if you had not started one. A Starter, Business or Agency trial now gets exactly that plan's features.
 * Fix: **Upgrade links no longer lead to a missing page.** When the plugin could not get a checkout link from Freemius, its "Upgrade" links pointed at a page that does not exist. They now open the WebCalendar product page with the plans and prices.
@@ -410,6 +416,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.3 =
+Delete a single occurrence of a repeating event without losing the series, edit one occurrence without leaving a duplicate, and keep deleted and moved occurrences in iCal export, import and subscriptions.
 
 = 1.4.2 =
 Free trials now unlock the plan you are trying, upgrade links open the real pricing page, and paid features can no longer be switched on without a licence.

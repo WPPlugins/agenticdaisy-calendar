@@ -54,12 +54,12 @@
         },
         {
             "name": "craigk5n/webcalendar-core",
-            "version": "v4.16.0",
-            "version_normalized": "4.16.0.0",
+            "version": "v4.17.0",
+            "version_normalized": "4.17.0.0",
             "dist": {
                 "type": "path",
                 "url": "/var/www/html/webcalendar-core",
-                "reference": "1db8dd37da8f45adc582ff5076a967f1eee1f7f4"
+                "reference": "723d6e38037c10a1f351a9a12be71392dac7ef5e"
             },
             "require": {
                 "craigk5n/php-icalendar-core": "^1.2.0",
@@ -77,7 +77,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "4.16.x-dev"
+                    "dev-main": "4.17.x-dev"
                 }
             },
             "installation-source": "dist",

@@ -43,7 +43,7 @@ export function roundedLocalNow() {
     return toLocalISO(now);
 }
 
-const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicate, saveError }) => {
+const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOccurrence, onDuplicate, saveError }) => {
     const editorRef = useRef(null);
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
@@ -162,6 +162,14 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
         venue_id: venueId || 0,
         organizer_id: organizerId || 0,
         extras,
+        // An "only this occurrence" edit saves as a new event and needs the
+        // series and date it replaces, or the original occurrence stays on
+        // the calendar beside the edited copy.
+        ...(event && event.isInstanceEdit ? {
+            isInstanceEdit: true,
+            originalEventId: event.originalEventId,
+            instanceDate: event.instanceDate,
+        } : {}),
         ...extra,
     });
 
@@ -440,13 +448,32 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDuplicat
                                 variant="secondary"
                                 isDestructive
                                 onClick={() => {
-                                    if (window.confirm(__('Are you sure you want to delete this event?', 'agenticdaisy-calendar'))) {
+                                    const message = event.rrule
+                                        ? __('Are you sure you want to delete the entire series?', 'agenticdaisy-calendar')
+                                        : __('Are you sure you want to delete this event?', 'agenticdaisy-calendar');
+                                    if (window.confirm(message)) {
                                         onDelete(event.id);
                                     }
                                 }}
                             >
                                 <span className="dashicons dashicons-trash" style={{ marginRight: '4px' }} />
-                                {__('Delete Event', 'agenticdaisy-calendar')}
+                                {event.rrule
+                                    ? __('Delete Series', 'agenticdaisy-calendar')
+                                    : __('Delete Event', 'agenticdaisy-calendar')}
+                            </Button>
+                        )}
+                        {event && event.isInstanceEdit && onDeleteOccurrence && (
+                            <Button
+                                variant="secondary"
+                                isDestructive
+                                onClick={() => {
+                                    if (window.confirm(__('Are you sure you want to delete this occurrence?', 'agenticdaisy-calendar'))) {
+                                        onDeleteOccurrence(event.originalEventId, event.instanceDate);
+                                    }
+                                }}
+                            >
+                                <span className="dashicons dashicons-trash" style={{ marginRight: '4px' }} />
+                                {__('Delete This Occurrence', 'agenticdaisy-calendar')}
                             </Button>
                         )}
                         {event && event.id > 0 && onDuplicate && (

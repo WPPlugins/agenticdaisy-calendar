@@ -1,24 +1,36 @@
-import { 
-    Button, 
-    Modal, 
-    PanelBody, 
-    RadioControl 
+import {
+    Button,
+    Modal,
+    PanelBody,
+    RadioControl
 } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
-const EditTypeDialog = ({ isOpen, onRequestClose, onConfirm }) => {
+/**
+ * Asks whether an edit or a delete of a recurring event applies to the one
+ * occurrence that was clicked or to the whole series. `mode` picks the
+ * wording; the choice handed to onConfirm is 'instance' or 'series' either way.
+ */
+const EditTypeDialog = ({ isOpen, onRequestClose, onConfirm, mode = 'edit' }) => {
     const [editType, setEditType] = useState('instance');
 
     if (!isOpen) return null;
 
+    const isDelete = mode === 'delete';
+
     return (
         <Modal
-            title={__('Edit Recurring Event', 'agenticdaisy-calendar')}
+            title={isDelete
+                ? __('Delete Recurring Event', 'agenticdaisy-calendar')
+                : __('Edit Recurring Event', 'agenticdaisy-calendar')}
+            className={isDelete ? 'webcal-delete-type-dialog' : 'webcal-edit-type-dialog'}
             onRequestClose={onRequestClose}
         >
             <PanelBody>
-                <p>{__('This is a recurring event. Do you want to edit only this occurrence or the entire series?', 'agenticdaisy-calendar')}</p>
+                <p>{isDelete
+                    ? __('This is a recurring event. Do you want to delete only this occurrence or the entire series?', 'agenticdaisy-calendar')
+                    : __('This is a recurring event. Do you want to edit only this occurrence or the entire series?', 'agenticdaisy-calendar')}</p>
                 <RadioControl
                     selected={editType}
                     options={[
@@ -31,8 +43,14 @@ const EditTypeDialog = ({ isOpen, onRequestClose, onConfirm }) => {
                     <Button isSecondary onClick={onRequestClose}>
                         {__('Cancel', 'agenticdaisy-calendar')}
                     </Button>
-                    <Button isPrimary onClick={() => onConfirm(editType)}>
-                        {__('Continue', 'agenticdaisy-calendar')}
+                    <Button
+                        isPrimary
+                        isDestructive={isDelete}
+                        onClick={() => onConfirm(editType)}
+                    >
+                        {isDelete
+                            ? __('Delete', 'agenticdaisy-calendar')
+                            : __('Continue', 'agenticdaisy-calendar')}
                     </Button>
                 </div>
             </PanelBody>

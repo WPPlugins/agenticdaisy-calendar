@@ -515,6 +515,8 @@ const UNCATEGORISED_CALENDAR_ID = '0';
 const App = () => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    // { eventId, occurrence } while the series-or-occurrence delete dialog is up.
+    const [pendingDelete, setPendingDelete] = useState(null);
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [pendingEventData, setPendingEventData] = useState(null);
     const [events, setEvents] = useState([]);
@@ -912,13 +914,41 @@ const App = () => {
         }
     };
 
+    const closeDetailPopup = () => {
+        const popupSlot = document.querySelector('.toastui-calendar-event-detail-popup-slot');
+        if (popupSlot) popupSlot.innerHTML = '';
+    };
+
     const handleBeforeDeleteEvent = (info) => {
-        const eventId = info.event?.id || info.id;
+        const target = info.event || info;
+        const eventId = target.id;
         if (!eventId) return;
+
+        // A recurring event asks first, as Edit does: the popup's Delete used
+        // to take the whole series when the user meant the one occurrence.
+        // Every occurrence shares the series id, so the clicked one is
+        // identified by its start.
+        if (target.raw?.rrule) {
+            const start = target.start && typeof target.start.toDate === 'function'
+                ? target.start.toDate()
+                : new Date(target.start);
+            closeDetailPopup();
+            setPendingDelete({ eventId, occurrence: toLocalISO(start) });
+            return;
+        }
+
         if (window.confirm(__('Are you sure you want to delete this event?', 'agenticdaisy-calendar'))) {
-            // Close the detail popup
-            const popupSlot = document.querySelector('.toastui-calendar-event-detail-popup-slot');
-            if (popupSlot) popupSlot.innerHTML = '';
+            closeDetailPopup();
+            handleDeleteEvent(eventId);
+        }
+    };
+
+    const handleDeleteTypeConfirm = (deleteType) => {
+        const { eventId, occurrence } = pendingDelete;
+        setPendingDelete(null);
+        if (deleteType === 'instance') {
+            handleDeleteOccurrence(eventId, occurrence);
+        } else {
             handleDeleteEvent(eventId);
         }
     };
@@ -967,6 +997,18 @@ const App = () => {
             refetchEvents();
         }).catch((error) => {
             alert(__('Error deleting event: ', 'agenticdaisy-calendar') + error.message);
+        });
+    };
+
+    const handleDeleteOccurrence = (eventId, occurrence) => {
+        apiFetch({
+            path: `/webcal/v1/events/${eventId}?occurrence=${encodeURIComponent(occurrence)}`,
+            method: 'DELETE',
+        }).then(() => {
+            setIsFormOpen(false);
+            refetchEvents();
+        }).catch((error) => {
+            alert(__('Error deleting occurrence: ', 'agenticdaisy-calendar') + error.message);
         });
     };
 
@@ -1171,6 +1213,7 @@ const App = () => {
                 onRequestClose={() => { setIsFormOpen(false); setSaveError(null); returnIfHandedOff(); }}
                 onSave={handleSaveEvent}
                 onDelete={handleDeleteEvent}
+                onDeleteOccurrence={handleDeleteOccurrence}
                 onDuplicate={handleDuplicate}
                 saveError={saveError}
             />
@@ -1178,6 +1221,12 @@ const App = () => {
                 isOpen={isEditDialogOpen}
                 onRequestClose={() => setIsEditDialogOpen(false)}
                 onConfirm={handleEditConfirm}
+            />
+            <EditTypeDialog
+                mode="delete"
+                isOpen={pendingDelete !== null}
+                onRequestClose={() => setPendingDelete(null)}
+                onConfirm={handleDeleteTypeConfirm}
             />
         </div>
     );

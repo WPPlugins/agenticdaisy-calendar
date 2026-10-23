@@ -318,7 +318,14 @@ class EventsController extends Controller {
             'methods'             => 'DELETE',
             'callback'            => [$this, 'delete_event'],
             'permission_callback' => [$this, 'delete_event_permissions_check'],
-            'args'                => $this->event_id_arg(),
+            'args'                => array_merge( 
+                $this->event_id_arg(),
+                // Start of one occurrence of a repeating event:
+                // remove just that one and keep the series.
+                [
+                    'occurrence' => $this->rest_arg_iso_date( false ),
+                ]
+             ),
         ]] );
         register_rest_route( $this->namespace, '/events/(?P<id>\\d+)/duplicate', [[
             'methods'             => 'POST',
@@ -1009,6 +1016,10 @@ class EventsController extends Controller {
 
     public function delete_event( WP_REST_Request $request ) : WP_REST_Response|WP_Error {
         $id = $this->int( $request->get_param( 'id' ) );
+        $occurrence = $this->str( $request->get_param( 'occurrence' ) );
+        if ( $occurrence !== '' ) {
+            return $this->delete_occurrence( $id, $occurrence );
+        }
         try {
             $event_service = $this->container->get_event_service();
             $event_service->deleteEvent( new \WebCalendar\Core\Domain\ValueObject\EventId($id), $this->get_current_actor() );
@@ -1029,6 +1040,73 @@ class EventsController extends Controller {
                 'status' => 500,
             ]);
         }
+    }
+
+    /**
+     * Remove one occurrence of a repeating event, keeping the rest of the series.
+     *
+     * Nothing is deleted: the date becomes an EXDATE on the series, the same
+     * way "edit only this occurrence" takes the original out of the way. The
+     * series' attachments, featured image and custom fields stay with it.
+     *
+     * @psalm-suppress UnusedMethod -- Called from delete_event(), which Psalm
+     *   only sees as a route callback.
+     */
+    private function delete_occurrence( int $id, string $occurrence ) : WP_REST_Response|WP_Error {
+        try {
+            $event_service = $this->container->get_event_service();
+            $series = $event_service->getEventById( new \WebCalendar\Core\Domain\ValueObject\EventId($id) );
+            if ( !$series ) {
+                return new WP_Error('webcal_not_found', __( 'Event not found.', 'agenticdaisy-calendar' ), [
+                    'status' => 404,
+                ]);
+            }
+            if ( !$series->recurrence()->isRepeating() ) {
+                return new WP_Error('webcal_not_repeating', __( 'Only a repeating event has occurrences to delete.', 'agenticdaisy-calendar' ), [
+                    'status' => 400,
+                ]);
+            }
+            $updated = $this->exclude_occurrence( $series, $occurrence );
+            $this->audit_log(
+                $id,
+                wp_get_current_user()->user_login,
+                \WebCalendar\Core\Domain\ValueObject\ActivityLogType::UPDATE,
+                $series->name()
+            );
+            do_action(
+                'webcal_event_updated',
+                $id,
+                $updated,
+                wp_get_current_user()->user_login
+            );
+            return new WP_REST_Response(null, 204);
+        } catch ( \Exception $e ) {
+            $this->get_logger()->error( 'REST Error in EventsController (delete_occurrence): ' . $e->getMessage() );
+            return new WP_Error('webcal_error', $e->getMessage(), [
+                'status' => 500,
+            ]);
+        }
+    }
+
+    /**
+     * Add an EXDATE for one occurrence to a repeating event and save it.
+     *
+     * Only the recurrence changes. with() carries everything else; save() is
+     * a full-row UPDATE, so a field left out of a rebuild is written back as
+     * NULL, which once turned an all-day series into a timed one and wiped
+     * the series' venue, organizer and conference details.
+     *
+     * @psalm-suppress UnusedMethod -- Called from create_event() and
+     *   delete_occurrence(); see delete_occurrence().
+     */
+    private function exclude_occurrence( \WebCalendar\Core\Domain\Entity\Event $series, string $occurrence ) : \WebCalendar\Core\Domain\Entity\Event {
+        $recurrence = $series->recurrence();
+        $ex_dates = $recurrence->exDate()->dates();
+        $ex_dates[] = new \DateTimeImmutable($occurrence);
+        $new_recurrence = new \WebCalendar\Core\Domain\ValueObject\Recurrence($recurrence->rule(), new \WebCalendar\Core\Domain\ValueObject\ExDate($ex_dates), $recurrence->rDate());
+        $updated = $series->with( recurrence: $new_recurrence );
+        $this->container->get_event_service()->updateEvent( $updated, $this->get_current_actor() );
+        return $updated;
     }
 
     /**
@@ -1478,23 +1556,12 @@ class EventsController extends Controller {
         $params = apply_filters( 'webcal_pre_create_event', $params );
         try {
             $event_service = $this->container->get_event_service();
-            // Handle instance edit by adding EXDATE to the original event
+            // An "only this occurrence" edit: the series it replaces gets an
+            // EXDATE, but only once the replacement exists (below). Done
+            // first, a failed save would lose the occurrence altogether.
+            $replaces = null;
             if ( !empty( $params['isInstanceEdit'] ) && !empty( $params['originalEventId'] ) && !empty( $params['instanceDate'] ) ) {
-                $original = $event_service->getEventById( new \WebCalendar\Core\Domain\ValueObject\EventId($this->int( $params['originalEventId'] )) );
-                if ( $original ) {
-                    $ex_date = $original->recurrence()->exDate();
-                    $new_ex_dates = $ex_date->dates();
-                    $new_ex_dates[] = new \DateTimeImmutable($this->str( $params['instanceDate'] ));
-                    $new_recurrence = new \WebCalendar\Core\Domain\ValueObject\Recurrence($original->recurrence()->rule(), new \WebCalendar\Core\Domain\ValueObject\ExDate($new_ex_dates), $original->recurrence()->rDate());
-                    // Only the recurrence changes here — this write exists
-                    // solely to add an EXDATE. with() carries everything
-                    // else; save() is a full-row UPDATE, so a field left out
-                    // of a rebuild is written back as NULL, which once turned
-                    // an all-day series into a timed one and wiped the
-                    // series' venue, organizer and conference details.
-                    $updated_original = $original->with( recurrence: $new_recurrence );
-                    $event_service->updateEvent( $updated_original, $this->get_current_actor() );
-                }
+                $replaces = $event_service->getEventById( new \WebCalendar\Core\Domain\ValueObject\EventId($this->int( $params['originalEventId'] )) );
             }
             $recurrence = new \WebCalendar\Core\Domain\ValueObject\Recurrence();
             if ( !empty( $params['rrule'] ) ) {
@@ -1556,6 +1623,9 @@ class EventsController extends Controller {
             if ( empty( $params['force'] ) ) {
             }
             $event_service->createEvent( $event, $this->get_current_actor() );
+            if ( $replaces ) {
+                $this->exclude_occurrence( $replaces, $this->str( $params['instanceDate'] ) );
+            }
             // The entity is readonly so id stays 0 after save.
             // Look up the created event by UID to get the real ID.
             $event_repo = $this->container->get_event_repository();

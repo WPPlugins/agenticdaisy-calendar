@@ -1,6 +1,6 @@
 {
   "name": "webcalendar",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the `webcalendar-core` business logic engine.",
   "main": "index.js",
   "directories": {
