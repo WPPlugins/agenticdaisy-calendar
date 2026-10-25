@@ -463,6 +463,7 @@ final class WebCalEventCommand {
 
 		try {
 			Container::get_instance()->get_event_service()->deleteEvent( new EventId( $id ), $actor );
+			\WebCalendar\WP\Database\EventSideData::purge( $id );
 		} catch ( \Throwable $e ) {
 			\WP_CLI::error( sprintf( 'Could not delete event %d: %s', $id, $e->getMessage() ) );
 			return;

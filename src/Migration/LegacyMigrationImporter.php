@@ -126,14 +126,30 @@ final class LegacyMigrationImporter {
 	 * Deletes everything a previous migration run inserted.
 	 */
 	public function rollback( int $import_id ): int {
-		$stmt = $this->pdo->prepare( "SELECT cal_id FROM {$this->prefix}webcal_import_data WHERE cal_import_id = ?" );
+		// The run id comes from a form post. Another importer's run (a TEC
+		// import) is not this undo's to remove.
+		$type = $this->pdo->prepare( "SELECT cal_type FROM {$this->prefix}webcal_import WHERE cal_import_id = ?" );
+		$type->execute( array( $import_id ) );
+		if ( 'migration' !== $type->fetchColumn() ) {
+			return 0;
+		}
+
+		// Only ids whose current entry is still the one this run created: a
+		// lineage row can outlive its event (deletes did not use to remove
+		// it), and core hands a freed id to the next new event, whoever's.
+		$stmt = $this->pdo->prepare(
+			"SELECT d.cal_id FROM {$this->prefix}webcal_import_data d
+			 JOIN {$this->prefix}webcal_entry e ON e.cal_id = d.cal_id AND e.cal_uid = d.cal_external_id AND e.cal_create_by = d.cal_login
+			 WHERE d.cal_import_id = ? AND d.cal_import_type = 'migration'"
+		);
 		$stmt->execute( array( $import_id ) );
 		$ids = $stmt->fetchAll( PDO::FETCH_COLUMN );
 
 		$this->pdo->beginTransaction();
 		try {
 			foreach ( $ids as $id ) {
-				foreach ( array( 'webcal_entry_repeats', 'webcal_entry_repeats_not', 'webcal_entry_user', 'webcal_entry_categories', 'webcal_reminders', 'webcal_site_extras', 'webcal_entry' ) as $table ) {
+				$tables = array_merge( \WebCalendar\WP\Database\EventSideData::TABLES, array( 'webcal_entry_repeats', 'webcal_entry_repeats_not', 'webcal_entry_user', 'webcal_entry' ) );
+				foreach ( $tables as $table ) {
 					$this->exec( "DELETE FROM {$this->prefix}{$table} WHERE cal_id = ?", array( $id ) );
 				}
 			}

@@ -12,13 +12,14 @@ use WebCalendarDeps\Psr\Log\LoggerInterface;
  * Queues outbound emails for deferred sending via WP-Cron.
  *
  * Instead of sending emails synchronously during REST requests (blocking
- * the response until SMTP completes), emails are stored in a wp_option
- * and processed by a WP-Cron event every 5 minutes.
+ * the response until SMTP completes), each email is stored as its own
+ * wp_option row and sent by a WP-Cron event every 5 minutes.
  */
 class EmailQueue {
 
-	private const OPTION_KEY = 'webcal_email_queue';
-	private const CRON_HOOK  = 'webcal_process_email_queue';
+	private const ROW_PREFIX    = 'webcal_email_q_';
+	private const LEGACY_OPTION = 'webcal_email_queue';
+	private const CRON_HOOK     = 'webcal_process_email_queue';
 
 	/**
 	 * @var LoggerInterface
@@ -66,68 +67,65 @@ class EmailQueue {
 	/**
 	 * Add an email to the queue.
 	 *
+	 * One option row per message, so an enqueue is a single insert and two
+	 * requests queueing at once cannot overwrite each other.
+	 *
 	 * @param string $to      Recipient email address.
 	 * @param string $subject Email subject.
 	 * @param string $body    Email body.
 	 */
 	public function enqueue( string $to, string $subject, string $body ): void {
-		$queue   = $this->get_queue();
-		$queue[] = [
-			'to'       => $to,
-			'subject'  => $subject,
-			'body'     => $body,
-			'queued'   => time(),
-			'attempts' => 0,
-		];
-		update_option( self::OPTION_KEY, $queue, false );
+		$this->store(
+			[
+				'to'       => $to,
+				'subject'  => $subject,
+				'body'     => $body,
+				'queued'   => time(),
+				'attempts' => 0,
+			]
+		);
 	}
 
 	/**
-	 * Process all queued emails.
+	 * Send what is queued.
 	 *
-	 * Sends each email via wp_mail(). Failed emails are retried up to 3 times
-	 * before being discarded.
+	 * Each message is claimed by deleting its row; only the run whose delete
+	 * removed it sends it, so overlapping cron runs never send twice, and a
+	 * run that dies part-way leaves the messages it had not reached queued.
+	 * A failed send is queued again, up to three attempts in all.
 	 */
 	public function process(): void {
-		$queue = $this->get_queue();
-		if ( empty( $queue ) ) {
-			return;
-		}
+		$this->adopt_legacy_queue();
 
-		// Clear the queue immediately to prevent duplicate processing
-		// by concurrent cron runs.
-		update_option( self::OPTION_KEY, [], false );
+		global $wpdb;
 
-		$retry = [];
-		foreach ( $queue as $email ) {
-			$sent = wp_mail( $email['to'], $email['subject'], $email['body'] );
-			if ( ! $sent ) {
-				$attempts = $email['attempts'] + 1;
-				$this->logger->warning( sprintf( 'Failed to send queued email to %s (Attempt %d)', $email['to'], $attempts ) );
-				if ( $attempts < 3 ) {
-					$email['attempts'] = $attempts;
-					$retry[]           = $email;
-				}
-				// After 3 attempts, silently discard.
+		foreach ( $this->rows() as $name => $email ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The delete is the claim; its row count says whether this run owns the message.
+			if ( 1 !== $wpdb->delete( $wpdb->options, [ 'option_name' => $name ] ) ) {
+				continue;
 			}
-		}
+			wp_cache_delete( $name, 'options' );
 
-		if ( ! empty( $retry ) ) {
-			// Merge retries back with any new emails queued during processing.
-			$current = $this->get_queue();
-			update_option( self::OPTION_KEY, array_merge( $retry, $current ), false );
+			if ( wp_mail( $email['to'], $email['subject'], $email['body'] ) ) {
+				continue;
+			}
+
+			$attempts = $email['attempts'] + 1;
+			$this->logger->warning( sprintf( 'Failed to send queued email to %s (Attempt %d)', $email['to'], $attempts ) );
+			if ( $attempts < 3 ) {
+				$email['attempts'] = $attempts;
+				$this->store( $email );
+			}
 		}
 	}
 
 	/**
-	 * Get the current queue.
+	 * The queued messages, oldest first.
 	 *
 	 * @return array<int, array{to: string, subject: string, body: string, queued: int, attempts: int}>
 	 */
 	public function get_queue(): array {
-		$queue = get_option( self::OPTION_KEY, [] );
-		/** @var array<int, array{to: string, subject: string, body: string, queued: int, attempts: int}> */
-		return is_array( $queue ) ? $queue : [];
+		return array_values( $this->rows() );
 	}
 
 	/**
@@ -135,5 +133,82 @@ class EmailQueue {
 	 */
 	public function count(): int {
 		return count( $this->get_queue() );
+	}
+
+	/**
+	 * Write one message as its own row.
+	 *
+	 * @param array{to: string, subject: string, body: string, queued: int, attempts: int} $email Message.
+	 */
+	private function store( array $email ): void {
+		add_option( self::ROW_PREFIX . bin2hex( random_bytes( 12 ) ), $email, '', false );
+	}
+
+	/**
+	 * Queued rows by option name, oldest first.
+	 *
+	 * @return array<string, array{to: string, subject: string, body: string, queued: int, attempts: int}>
+	 */
+	private function rows(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Listing rows by prefix; the options API cannot.
+		$results = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_id ASC LIMIT 500",
+				'webcal\\_email\\_q\\_%'
+			),
+			ARRAY_A
+		);
+
+		$rows = [];
+		foreach ( is_array( $results ) ? $results : [] as $row ) {
+			if ( ! is_array( $row ) || ! is_string( $row['option_name'] ?? null ) || ! is_string( $row['option_value'] ?? null ) ) {
+				continue;
+			}
+			$email = self::as_email( maybe_unserialize( $row['option_value'] ) );
+			if ( null !== $email ) {
+				$rows[ $row['option_name'] ] = $email;
+			}
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * Move mail queued by a version that kept the queue in one option.
+	 */
+	private function adopt_legacy_queue(): void {
+		$legacy = get_option( self::LEGACY_OPTION, [] );
+		if ( ! is_array( $legacy ) || [] === $legacy ) {
+			return;
+		}
+
+		delete_option( self::LEGACY_OPTION );
+		foreach ( $legacy as $raw ) {
+			$email = self::as_email( $raw );
+			if ( null !== $email ) {
+				$this->store( $email );
+			}
+		}
+	}
+
+	/**
+	 * A stored message, or null when the value is not one.
+	 *
+	 * @return array{to: string, subject: string, body: string, queued: int, attempts: int}|null
+	 */
+	private static function as_email( mixed $value ): ?array {
+		if ( ! is_array( $value ) || ! is_string( $value['to'] ?? null ) || ! is_string( $value['subject'] ?? null ) || ! is_string( $value['body'] ?? null ) ) {
+			return null;
+		}
+
+		return [
+			'to'       => $value['to'],
+			'subject'  => $value['subject'],
+			'body'     => $value['body'],
+			'queued'   => is_numeric( $value['queued'] ?? null ) ? (int) $value['queued'] : time(),
+			'attempts' => is_numeric( $value['attempts'] ?? null ) ? (int) $value['attempts'] : 0,
+		];
 	}
 }

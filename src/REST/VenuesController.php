@@ -53,7 +53,9 @@ class VenuesController extends Controller {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ $this, 'get_venue' ],
-					'permission_callback' => [ $this, 'get_venues_permissions_check' ],
+					// The full record (address, contact details) is the
+					// management screen's view; only the id/name list is public.
+					'permission_callback' => [ $this, 'manage_venues_permissions_check' ],
 				],
 				[
 					'methods'             => 'PUT, PATCH',

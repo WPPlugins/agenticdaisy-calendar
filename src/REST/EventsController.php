@@ -9,6 +9,7 @@ use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\Container;
 use WebCalendar\WP\Security\EventVisibility;
+use WebCalendar\WP\Security\ExpansionWindow;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
 use WebCalendar\Core\Domain\ValueObject\EventCollection;
 use DateTimeImmutable;
@@ -366,14 +367,21 @@ class EventsController extends Controller {
      * @param int $id Event ID.
      */
     private function can_read_event( int $id ) : bool|\WP_Error {
-        if ( current_user_can( 'webcal_can_view_all_events' ) ) {
-            return true;
-        }
         $event_service = $this->container->get_event_service();
         $event = $event_service->getEventById( new \WebCalendar\Core\Domain\ValueObject\EventId($id) );
         if ( !$event ) {
             return true;
             // Let get_event handle 404
+        }
+        // A pending submission is Public by construction, so the moderation
+        // rule has to come before both shortcuts below or it never applies.
+        if ( 'TENTATIVE' === $event->status() && !\WebCalendar\WP\Security\EventVisibility::can_view( $event ) ) {
+            return new \WP_Error('rest_forbidden', __( 'You do not have permission to view this event.', 'agenticdaisy-calendar' ), [
+                'status' => 403,
+            ]);
+        }
+        if ( current_user_can( 'webcal_can_view_all_events' ) ) {
+            return true;
         }
         // Allow anonymous access to public events (consistent with GET /events)
         if ( $event->access() === \WebCalendar\Core\Domain\ValueObject\AccessLevel::PUBLIC ) {
@@ -644,7 +652,7 @@ class EventsController extends Controller {
             $response->header( 'Content-Type', 'text/calendar; charset=utf-8' );
             $response->header( 'Content-Disposition', 'attachment; filename="webcalendar-export.ics"' );
             return $response;
-        } catch ( \Exception $e ) {
+        } catch ( \Throwable $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (export_events): ' . $e->getMessage() );
             return new WP_Error('webcal_error', $e->getMessage(), [
                 'status' => 500,
@@ -742,7 +750,7 @@ class EventsController extends Controller {
                     implode( ', ', $participants ),
                     $url_val
                 ];
-                fputcsv( $output, $row );
+                $this->put_csv_row( $output, $row );
             }
             rewind( $output );
             $csv_content = stream_get_contents( $output );
@@ -752,7 +760,7 @@ class EventsController extends Controller {
             $response->header( 'Content-Type', 'text/csv; charset=utf-8' );
             $response->header( 'Content-Disposition', 'attachment; filename="webcalendar-export.csv"' );
             return $response;
-        } catch ( \Exception $e ) {
+        } catch ( \Throwable $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (export_events_csv): ' . $e->getMessage() );
             return new WP_Error('webcal_error', $e->getMessage(), [
                 'status' => 500,
@@ -805,7 +813,7 @@ class EventsController extends Controller {
             $response->header( 'Content-Type', 'text/calendar; charset=utf-8' );
             $response->header( 'Content-Disposition', 'attachment; filename="' . $filename . '"' );
             return $response;
-        } catch ( \Exception $e ) {
+        } catch ( \Throwable $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (export_single): ' . $e->getMessage() );
             return new WP_Error('webcal_error', $e->getMessage(), [
                 'status' => 500,
@@ -1025,14 +1033,9 @@ class EventsController extends Controller {
             $event_service->deleteEvent( new \WebCalendar\Core\Domain\ValueObject\EventId($id), $this->get_current_actor() );
             $this->audit_log( $id, wp_get_current_user()->user_login, \WebCalendar\Core\Domain\ValueObject\ActivityLogType::UPDATE );
             do_action( 'webcal_event_deleted', $id, wp_get_current_user()->user_login );
-            // Clean up attachment and featured image data
-            delete_option( 'webcal_attachments_' . $id );
-            delete_option( 'webcal_featured_image_' . $id );
-            // Custom field values belong to the event, and nothing else will
-            // ever come looking for them: deleteExtrasForEvent() existed and
-            // was called from nowhere, so every deleted event left its rows
-            // behind, keyed to an id that will be handed to a later event.
-            $this->container->get_site_extra_service()->deleteExtrasForEvent( $id );
+            // Custom fields, attachments, RSVP rows and the rest are keyed to
+            // an id the next new event will be handed; see EventSideData.
+            \WebCalendar\WP\Database\EventSideData::purge( $id );
             return new WP_REST_Response(null, 204);
         } catch ( \Exception $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (delete_event): ' . $e->getMessage() );
@@ -1368,6 +1371,13 @@ class EventsController extends Controller {
         $end_date = $this->str( $request->get_param( 'end_date' ) );
         try {
             $range = new DateRange(new DateTimeImmutable($start_date), $this->range_end( $end_date ));
+            // Expansion cost is set by the window, which the caller picks;
+            // see ExpansionWindow.
+            if ( !ExpansionWindow::allows( $range->startDate(), $range->endDate() ) ) {
+                return new WP_Error('webcal_range_too_large', __( 'That date range is too large.', 'agenticdaisy-calendar' ), [
+                    'status' => 400,
+                ]);
+            }
             $event_service = $this->container->get_event_service();
             $recurrence_svc = $this->container->get_recurrence_service();
             $user_repo = $this->container->get_user_repository();
@@ -1429,7 +1439,7 @@ class EventsController extends Controller {
                 $resource_repo = $this->container->get_resource_repository();
                 foreach ( $users_filter as $login ) {
                     $resource = $resource_repo->findByLogin( $login );
-                    if ( $resource !== null && $resource->url() === null ) {
+                    if ( $resource !== null && EventVisibility::entitled_to_shared_calendar( $resource ) ) {
                         $shared_logins[$login] = true;
                     }
                 }

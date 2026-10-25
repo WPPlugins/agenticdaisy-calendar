@@ -12,6 +12,8 @@ use WebCalendar\Core\Domain\ValueObject\RecurrenceRule;
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\Entity\User;
 use WebCalendar\WP\Security\EventVisibility;
+use WebCalendar\WP\Security\ExpansionWindow;
+use WebCalendar\WP\Security\UserSearch;
 use DateTimeImmutable;
 defined( 'ABSPATH' ) || exit;
 /**
@@ -110,7 +112,7 @@ final class Abilities {
                     ],
                     'end_date'    => [
                         'type'        => 'string',
-                        'description' => __( 'End date in ISO 8601 format (e.g. 2026-03-31).', 'agenticdaisy-calendar' ),
+                        'description' => __( 'End date in ISO 8601 format (e.g. 2026-03-31). At most about a year after start_date, and within ten years from now.', 'agenticdaisy-calendar' ),
                     ],
                     'user'        => [
                         'type'        => 'string',
@@ -163,6 +165,12 @@ final class Abilities {
             $start = new DateTimeImmutable(( is_string( $input['start_date'] ?? null ) ? $input['start_date'] : 'now' ));
             $end = new DateTimeImmutable(( is_string( $input['end_date'] ?? null ) ? $input['end_date'] : '+30 days' ));
             $range = new DateRange($start, $end);
+            // Recurring events are expanded over this window, from DTSTART.
+            if ( !ExpansionWindow::allows( $start, $end ) ) {
+                return [
+                    'error' => __( 'That date range is too large. Ask for at most about a year, ending within ten years from now.', 'agenticdaisy-calendar' ),
+                ];
+            }
             $users_filter = null;
             if ( !empty( $input['user'] ) && is_string( $input['user'] ) ) {
                 $users_filter = [sanitize_text_field( $input['user'] )];
@@ -828,9 +836,7 @@ final class Abilities {
                 );
             }
             $event_service->deleteEvent( new EventId($id), $actor );
-            // Clean up associated data
-            delete_option( 'webcal_attachments_' . $id );
-            delete_option( 'webcal_featured_image_' . $id );
+            \WebCalendar\WP\Database\EventSideData::purge( $id );
             return [
                 'message' => __( 'Event deleted successfully.', 'agenticdaisy-calendar' ),
             ];
@@ -912,7 +918,7 @@ final class Abilities {
             $search = ( isset( $input['search'] ) && is_scalar( $input['search'] ) ? trim( (string) $input['search'] ) : '' );
             $query = new \WP_User_Query([
                 'search'         => ( $search !== '' ? '*' . $search . '*' : '' ),
-                'search_columns' => ['user_login', 'display_name', 'user_email'],
+                'search_columns' => UserSearch::columns(),
                 'number'         => 100,
                 'fields'         => ['ID', 'user_login', 'display_name'],
                 'capability'     => 'webcal_can_view',

@@ -147,7 +147,7 @@ class EventSearchIntegration {
 				'post_date'             => $date . ' 00:00:00',
 				'post_date_gmt'         => $date . ' 00:00:00',
 				'post_content'          => $description,
-				'post_title'            => $event->name(),
+				'post_title'            => SingleEventPage::html_title( $event ),
 				'post_excerpt'          => $description,
 				'post_status'           => 'publish',
 				'comment_status'        => 'closed',

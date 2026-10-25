@@ -74,11 +74,16 @@ final class WpdbTecReader implements TecReaderInterface {
 	public function events( ?DateTimeImmutable $modified_since = null ): array {
 		global $wpdb;
 
+		// Published and not password-protected: WordPress keeps a protected
+		// event's content from visitors, and the calendar has no password
+		// gate, so a mirror would publish it. published_ids() matches, so a
+		// protected event's mirror is swept like an unpublished one.
+
 		if ( null !== $modified_since ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- read of another plugin's stored data; TEC may be deactivated.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT ID, post_title, post_content, post_author FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' AND post_modified_gmt >= %s ORDER BY ID ASC",
+					"SELECT ID, post_title, post_content, post_author FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' AND post_password = '' AND post_modified_gmt >= %s ORDER BY ID ASC",
 					self::POST_TYPE,
 					$modified_since->format( 'Y-m-d H:i:s' )
 				),
@@ -88,7 +93,7 @@ final class WpdbTecReader implements TecReaderInterface {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- read of another plugin's stored data; TEC may be deactivated.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT ID, post_title, post_content, post_author FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' ORDER BY ID ASC",
+					"SELECT ID, post_title, post_content, post_author FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' AND post_password = '' ORDER BY ID ASC",
 					self::POST_TYPE
 				),
 				ARRAY_A
@@ -153,7 +158,7 @@ final class WpdbTecReader implements TecReaderInterface {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- read of another plugin's stored data; TEC may be deactivated.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT ID FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' ORDER BY ID ASC",
+				"SELECT ID FROM {$wpdb->prefix}posts WHERE post_type = %s AND post_status = 'publish' AND post_password = '' ORDER BY ID ASC",
 				self::POST_TYPE
 			)
 		);

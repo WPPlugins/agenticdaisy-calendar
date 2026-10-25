@@ -2,13 +2,16 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 23-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 25-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
 
 namespace WebCalendarDeps\Icalendar\Property;
 
+use WebCalendarDeps\Icalendar\Exception\ParseException;
+use WebCalendarDeps\Icalendar\Parser\ValueParser\ValueParserFactory;
+use WebCalendarDeps\Icalendar\Value\GenericValue;
 use WebCalendarDeps\Icalendar\Value\TextValue;
 use WebCalendarDeps\Icalendar\Value\ValueInterface;
 
@@ -128,5 +131,28 @@ use WebCalendarDeps\Icalendar\Value\ValueInterface;
     public static function create(string $name, string $value): self
     {
         return new self($name, new TextValue($value));
+    }
+
+    /**
+     * Create a GenericProperty whose value has the property's own type
+     *
+     * The type is resolved the way the Parser resolves it: a VALUE parameter
+     * if the property permits it, otherwise the property's default type, and
+     * TEXT for a property the library does not know. Use this rather than
+     * create() for any property whose value is not TEXT -- create() stores
+     * TEXT, and the TEXT writer escapes the `;` and `,` that RECUR values and
+     * date lists use as separators (#49).
+     *
+     * @param string $name The property name (e.g., "RRULE", "EXDATE")
+     * @param string $value The value, already in iCalendar form
+     * @param array<string, string> $parameters Property parameters, VALUE included
+     * @return self A new GenericProperty instance
+     * @throws ParseException ICAL-PARSE-012 when VALUE names a type the property does not permit
+     */
+    public static function typed(string $name, string $value, array $parameters = []): self
+    {
+        $type = (new ValueParserFactory())->getParserForProperty($name, $parameters)->getType();
+
+        return new self($name, new GenericValue($value, $type), $parameters);
     }
 }

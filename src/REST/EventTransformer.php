@@ -81,7 +81,7 @@ class EventTransformer {
 			'color' => null,
 		];
 
-		$desc = do_shortcode( $event->description() );
+		$desc = self::render_description( $event );
 
 		return [
 			'id'                 => $event->id()->value(),
@@ -112,6 +112,31 @@ class EventTransformer {
 			'organizer'          => $this->organizer_payload( $event ),
 			'extras'             => $this->extras_payload( $event ),
 		];
+	}
+
+	/**
+	 * The event description with shortcodes expanded only for trusted authors.
+	 *
+	 * Shortcodes run with the authority of whoever is viewing, so they are
+	 * expanded only when the event's creator is a WordPress user WordPress
+	 * would let run them in post content (edit_posts), and never for a
+	 * pending submission. Otherwise they are stripped: Subscriber
+	 * submissions and remote-feed events (whose creator is the feed's
+	 * calendar, not a user) used to run any site shortcode for every reader,
+	 * and core's [gallery] alone lists media attached to unpublished posts.
+	 * Events an administrator imports from a file are attributed to that
+	 * administrator and still expand. Filter webcal_expand_description_shortcodes
+	 * to change the decision.
+	 */
+	public static function render_description( Event $event ): string {
+		$creator = get_user_by( 'login', $event->createdBy() );
+		$trusted = $creator instanceof \WP_User
+			&& 'TENTATIVE' !== $event->status()
+			&& user_can( $creator, 'edit_posts' );
+
+		$expand = (bool) apply_filters( 'webcal_expand_description_shortcodes', $trusted, $event );
+
+		return $expand ? do_shortcode( $event->description() ) : strip_shortcodes( $event->description() );
 	}
 
 	/**

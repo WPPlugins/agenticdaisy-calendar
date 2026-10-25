@@ -391,7 +391,7 @@ final class McpServer {
                         ],
                         'end_date'    => [
                             'type'        => 'string',
-                            'description' => __( 'End date in ISO 8601 format (e.g. 2026-03-31).', 'agenticdaisy-calendar' ),
+                            'description' => __( 'End date in ISO 8601 format (e.g. 2026-03-31). At most about a year after start_date, and within ten years from now.', 'agenticdaisy-calendar' ),
                         ],
                         'user'        => [
                             'type'        => 'string',

@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 23-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 25-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);
@@ -227,7 +227,7 @@ class VTodo extends AbstractComponent
     public function setRrule(string $rrule): self
     {
         $this->removeProperty('RRULE');
-        $this->addProperty(GenericProperty::create('RRULE', $rrule));
+        $this->addProperty(GenericProperty::typed('RRULE', $rrule));
         return $this;
     }
 

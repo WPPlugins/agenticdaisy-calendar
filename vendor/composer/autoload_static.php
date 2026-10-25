@@ -333,6 +333,7 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\CLI\\WebCalEventCommand' => __DIR__ . '/../..' . '/src/CLI/WebCalEventCommand.php',
         'WebCalendar\\WP\\Container' => __DIR__ . '/../..' . '/src/Container.php',
         'WebCalendar\\WP\\Database\\Database' => __DIR__ . '/../..' . '/src/Database/Database.php',
+        'WebCalendar\\WP\\Database\\EventSideData' => __DIR__ . '/../..' . '/src/Database/EventSideData.php',
         'WebCalendar\\WP\\Database\\Schema' => __DIR__ . '/../..' . '/src/Database/Schema.php',
         'WebCalendar\\WP\\Deactivator' => __DIR__ . '/../..' . '/src/Deactivator.php',
         'WebCalendar\\WP\\EmailQueue' => __DIR__ . '/../..' . '/src/EmailQueue.php',
@@ -394,11 +395,14 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\REST\\VenuesController' => __DIR__ . '/../..' . '/src/REST/VenuesController.php',
         'WebCalendar\\WP\\ReminderProcessor' => __DIR__ . '/../..' . '/src/ReminderProcessor.php',
         'WebCalendar\\WP\\Security\\EventVisibility' => __DIR__ . '/../..' . '/src/Security/EventVisibility.php',
+        'WebCalendar\\WP\\Security\\ExpansionWindow' => __DIR__ . '/../..' . '/src/Security/ExpansionWindow.php',
+        'WebCalendar\\WP\\Security\\UserSearch' => __DIR__ . '/../..' . '/src/Security/UserSearch.php',
         'WebCalendar\\WP\\Shortcode' => __DIR__ . '/../..' . '/src/Shortcode.php',
         'WebCalendar\\WP\\SingleEventPage' => __DIR__ . '/../..' . '/src/SingleEventPage.php',
         'WebCalendar\\WP\\SiteExtraDiscovery' => __DIR__ . '/../..' . '/src/SiteExtraDiscovery.php',
         'WebCalendar\\WP\\SiteExtraFields' => __DIR__ . '/../..' . '/src/SiteExtraFields.php',
         'WebCalendar\\WP\\TimezoneCheck' => __DIR__ . '/../..' . '/src/TimezoneCheck.php',
+        'WebCalendar\\WP\\UserLifecycle' => __DIR__ . '/../..' . '/src/UserLifecycle.php',
         'WebCalendar\\WP\\WpLogger' => __DIR__ . '/../..' . '/src/WpLogger.php',
     );
 

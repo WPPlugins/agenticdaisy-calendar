@@ -18,7 +18,6 @@ use WebCalendarDeps\Icalendar\Parser\ValueParser\DateTimeParser;
 use WebCalendarDeps\Icalendar\Parser\ValueParser\DurationParser;
 use WebCalendarDeps\Icalendar\Property\GenericProperty;
 use WebCalendarDeps\Icalendar\Property\PropertyInterface;
-use WebCalendarDeps\Icalendar\Value\GenericValue;
 
 /**
  * Mapper for translating between Domain Event entities and iCalendar VEvent components.
@@ -46,14 +45,32 @@ final class EventMapper
     }
 
     /**
+     * SUMMARY and LOCATION as plain text.
+     *
+     * Both are text in RFC 5545, and every other way an event gets a title
+     * strips tags, so a feed's markup is dropped here rather than trusted to
+     * be escaped at every place a title is printed. Script and style bodies
+     * go with their tags, as in WordPress's wp_strip_all_tags().
+     */
+    private static function plainText(string $value): string
+    {
+        $value = (string) preg_replace('@<(script|style)[^>]*?>.*?</\\1>@si', '', $value);
+
+        return trim(strip_tags($value));
+    }
+
+    /**
      * Maps a VEvent component to a Domain Event entity.
      */
     public function fromVEvent(VEvent $vevent, string $createdBy): Event
     {
         $uid = $vevent->getUid() ?? '';
-        $name = $vevent->getSummary() ?? 'Untitled Event';
+        $name = self::plainText($vevent->getSummary() ?? '');
+        if ($name === '') {
+            $name = 'Untitled Event';
+        }
         $description = $this->extractDescription($vevent);
-        $location = $vevent->getLocation() ?? '';
+        $location = self::plainText($vevent->getLocation() ?? '');
 
         // Detect all-day event: DTSTART with VALUE=DATE (no time component)
         $dtStartProp = $vevent->getProperty('DTSTART');
@@ -172,7 +189,7 @@ final class EventMapper
         // RFC 5545 ORGANIZER values must be cal-addresses (mailto:); an
         // organizer without an email cannot be expressed and is omitted.
         if ($organizer !== null && $organizer->email() !== null) {
-            $property = \Icalendar\Property\GenericProperty::create(
+            $property = GenericProperty::create(
                 'ORGANIZER',
                 'mailto:' . $organizer->email()
             );
@@ -197,11 +214,11 @@ final class EventMapper
             $vevent->setDuration(sprintf('PT%dM', $event->duration()));
         }
 
-        // A RECUR value, not the TEXT that VEvent::setRrule() writes: TEXT
-        // escapes the rule's semicolons, and no reader accepts the result.
+        // setRrule() writes RECUR since php-icalendar-core 1.2.1; 1.2.0 wrote
+        // TEXT, escaping the rule's semicolons into a rule no reader accepts.
         $rule = $event->recurrence()->rule();
         if ($rule !== null) {
-            $vevent->addProperty(new GenericProperty('RRULE', new GenericValue($rule->toString(), 'RECUR')));
+            $vevent->setRrule($rule->toString());
         }
         $this->writeDateList($vevent, 'EXDATE', $event->recurrence()->exDate()->dates(), $event);
         $this->writeDateList($vevent, 'RDATE', $event->recurrence()->rDate()->dates(), $event);
@@ -301,7 +318,7 @@ final class EventMapper
         }
 
         $vevent->addProperty(
-            \Icalendar\Property\GenericProperty::create(
+            GenericProperty::create(
                 self::TAGS_PROPERTY,
                 implode(',', array_map(
                     // The writer round-trips this value verbatim rather than

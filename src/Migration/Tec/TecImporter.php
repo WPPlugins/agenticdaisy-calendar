@@ -175,7 +175,14 @@ final class TecImporter {
 	 * run created are kept (1.9 migration parity).
 	 */
 	public function rollback( int $import_id ): int {
-		$stmt = $this->pdo->prepare( "SELECT cal_id FROM {$this->prefix}webcal_import_data WHERE cal_import_id = ? AND cal_import_type = ?" );
+		// Only ids whose current entry is still the one this run created: a
+		// lineage row can outlive its event (deletes did not use to remove
+		// it), and core hands a freed id to the next new event, whoever's.
+		$stmt = $this->pdo->prepare(
+			"SELECT d.cal_id FROM {$this->prefix}webcal_import_data d
+			 JOIN {$this->prefix}webcal_entry e ON e.cal_id = d.cal_id AND e.cal_uid = d.cal_external_id
+			 WHERE d.cal_import_id = ? AND d.cal_import_type = ?"
+		);
 		$stmt->execute( array( $import_id, self::RUN_TYPE ) );
 		$ids = $stmt->fetchAll( PDO::FETCH_COLUMN );
 
@@ -243,47 +250,28 @@ final class TecImporter {
 					$report['warnings'][] = $warning;
 				}
 
-				$desired              = $this->desired_events( $item, $instance_map );
-				$report['instances'] += $desired['instances'];
-				$desired_uids         = array();
-
-				foreach ( $desired['events'] as $event ) {
-					$desired_uids[] = $event->uid();
-					$existing       = $this->event_repository->findByUid( $event->uid() );
-
-					if ( null === $existing ) {
-						$added                 = $this->insert_event( $event, $item, $import_id, $label_ids );
-						$report['categories'] += $added['categories'];
-						$report['tags']       += $added['tags'];
-						++$report['added'];
-						continue;
-					}
-
-					$incoming = $this->with_entities( $this->with_image( $event, $item->thumbnail_id ), $item );
-					if ( $this->is_unchanged( $existing, $incoming, $item ) ) {
-						++$report['unchanged'];
-						continue;
-					}
-
-					$id = $existing->id()->value();
-					$this->event_repository->save( $incoming->withId( $existing->id() ) );
-					$this->exec( "DELETE FROM {$this->prefix}webcal_entry_categories WHERE cal_id = ?", array( $id ) );
-					$reassigned            = $this->assign_labels( $id, $item->category_names, $item->tag_names, $label_ids );
-					$report['categories'] += $reassigned['categories'];
-					$report['tags']       += $reassigned['tags'];
-					$this->exec( "UPDATE {$this->prefix}webcal_entry SET cal_geo_lat = NULL, cal_geo_lon = NULL WHERE cal_id = ?", array( $id ) );
-					$this->store_coordinates( $id, $item->lat, $item->lng );
-					++$report['updated'];
-				}
-
-				// A recurrence-shape change (rule <-> expanded instances, or
-				// shifted occurrence dates) leaves family rows behind that
-				// the new shape no longer wants.
-				foreach ( $this->family_rows( $item->event->uid() ) as $row ) {
-					if ( ! in_array( $row['cal_uid'], $desired_uids, true ) ) {
-						$this->delete_event_rows( $row['cal_id'] );
-						++$report['removed'];
-					}
+				// Each event in its own savepoint: one the database refuses
+				// (a title longer than the column, under strict mode) used to
+				// roll back the whole batch, every cycle, and the deletion
+				// sweep after it never ran, so the mirror froze.
+				$before_report = $report;
+				$before_labels = $label_ids;
+				$this->pdo->exec( 'SAVEPOINT webcal_tec_item' );
+				try {
+					$this->sync_item( $item, $instance_map, $import_id, $label_ids, $report );
+					$this->pdo->exec( 'RELEASE SAVEPOINT webcal_tec_item' );
+				} catch ( \PDOException $e ) {
+					$this->pdo->exec( 'ROLLBACK TO SAVEPOINT webcal_tec_item' );
+					$warnings             = $report['warnings'];
+					$report               = $before_report;
+					$report['warnings']   = $warnings;
+					$label_ids            = $before_labels;
+					$report['warnings'][] = sprintf(
+						/* translators: 1: TEC event uid, 2: database error */
+						__( 'Skipped The Events Calendar event %1$s: %2$s', 'agenticdaisy-calendar' ),
+						$item->event->uid(),
+						$e->getMessage()
+					);
 				}
 			}
 
@@ -312,8 +300,13 @@ final class TecImporter {
 	 * @return int Number of mirrored events removed.
 	 */
 	public function remove_all(): int {
+		// Only ids whose current entry is still the one this run created: a
+		// lineage row can outlive its event (deletes did not use to remove
+		// it), and core hands a freed id to the next new event, whoever's.
 		$stmt = $this->pdo->prepare(
-			"SELECT cal_id FROM {$this->prefix}webcal_import_data WHERE cal_import_type = ?"
+			"SELECT d.cal_id FROM {$this->prefix}webcal_import_data d
+			 JOIN {$this->prefix}webcal_entry e ON e.cal_id = d.cal_id AND e.cal_uid = d.cal_external_id
+			 WHERE d.cal_import_type = ?"
 		);
 		$stmt->execute( array( self::RUN_TYPE ) );
 		$ids = $stmt->fetchAll( PDO::FETCH_COLUMN );
@@ -611,12 +604,72 @@ final class TecImporter {
 	}
 
 	/**
+	 * Mirror one TEC event (and its instances) inside the sync's transaction.
+	 *
+	 * @param MappedTecEvent                           $item         Event to mirror.
+	 * @param array<string, list<\DateTimeImmutable>> $instance_map Expanded occurrences by base uid.
+	 * @param int                                      $import_id    Current run.
+	 * @param array<string, int>                       $label_ids    Label id cache, by name.
+	 * @param-out array<string, int>                   $label_ids
+	 * @param array{import_id: int, added: int, updated: int, unchanged: int, removed: int, instances: int, categories: int, tags: int, warnings: list<string>} $report Report being built.
+	 * @param-out array{import_id: int, added: int, updated: int, unchanged: int, removed: int, instances: int, categories: int, tags: int, warnings: list<string>} $report
+	 */
+	private function sync_item( MappedTecEvent $item, array $instance_map, int $import_id, array &$label_ids, array &$report ): void {
+		$desired              = $this->desired_events( $item, $instance_map );
+		$report['instances'] += $desired['instances'];
+		$desired_uids         = array();
+
+		foreach ( $desired['events'] as $event ) {
+			$desired_uids[] = $event->uid();
+			$existing       = $this->event_repository->findByUid( $event->uid() );
+
+			if ( null === $existing ) {
+				$added                 = $this->insert_event( $event, $item, $import_id, $label_ids );
+				$report['categories'] += $added['categories'];
+				$report['tags']       += $added['tags'];
+				++$report['added'];
+				continue;
+			}
+
+			$incoming = $this->with_entities( $this->with_image( $event, $item->thumbnail_id ), $item );
+			if ( $this->is_unchanged( $existing, $incoming, $item ) ) {
+				++$report['unchanged'];
+				continue;
+			}
+
+			$id = $existing->id()->value();
+			$this->event_repository->save( $incoming->withId( $existing->id() ) );
+			$this->exec( "DELETE FROM {$this->prefix}webcal_entry_categories WHERE cal_id = ?", array( $id ) );
+			$reassigned            = $this->assign_labels( $id, $item->category_names, $item->tag_names, $label_ids );
+			$report['categories'] += $reassigned['categories'];
+			$report['tags']       += $reassigned['tags'];
+			$this->exec( "UPDATE {$this->prefix}webcal_entry SET cal_geo_lat = NULL, cal_geo_lon = NULL WHERE cal_id = ?", array( $id ) );
+			$this->store_coordinates( $id, $item->lat, $item->lng );
+			++$report['updated'];
+		}
+
+		// A recurrence-shape change (rule <-> expanded instances, or
+		// shifted occurrence dates) leaves family rows behind that
+		// the new shape no longer wants.
+		foreach ( $this->family_rows( $item->event->uid() ) as $row ) {
+			if ( ! in_array( $row['cal_uid'], $desired_uids, true ) ) {
+				$this->delete_event_rows( $row['cal_id'] );
+				++$report['removed'];
+			}
+		}
+	}
+
+	/**
 	 * Delete one event's rows everywhere, including its import lineage.
 	 */
 	private function delete_event_rows( int $cal_id ): void {
-		foreach ( array( 'webcal_entry_repeats', 'webcal_entry_repeats_not', 'webcal_entry_user', 'webcal_entry_categories', 'webcal_import_data', 'webcal_entry' ) as $table ) {
+		// Side tables first, on this connection so they share the run's
+		// transaction; see EventSideData for why they matter.
+		$tables = array_merge( \WebCalendar\WP\Database\EventSideData::TABLES, array( 'webcal_entry_repeats', 'webcal_entry_repeats_not', 'webcal_entry_user', 'webcal_entry' ) );
+		foreach ( array_unique( $tables ) as $table ) {
 			$this->exec( "DELETE FROM {$this->prefix}{$table} WHERE cal_id = ?", array( $cal_id ) );
 		}
+		\WebCalendar\WP\Database\EventSideData::purge_options( $cal_id );
 	}
 
 	/**

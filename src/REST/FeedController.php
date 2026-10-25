@@ -9,6 +9,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\FeedTokenManager;
+use WebCalendar\WP\Security\EventVisibility;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
 use WebCalendar\Core\Domain\ValueObject\EventScope;
 use DateTimeImmutable;
@@ -82,15 +83,16 @@ class FeedController extends Controller {
 	 * Serve the iCal subscription feed.
 	 */
 	public function get_feed( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$rate_limit = $this->check_rate_limit( 30 );
+		$rate_limit = $this->check_rate_limit( 30, 60, 'feed' );
 		if ( is_wp_error( $rate_limit ) ) {
 			return $rate_limit;
 		}
 
 		$token = $this->str( $request->get_param( 'token' ) );
 
-		$user  = null;
-		$scope = EventScope::publicOnly();
+		$user    = null;
+		$user_id = 0;
+		$scope   = EventScope::publicOnly();
 
 		if ( $token !== '' ) {
 			$token_manager = $this->get_token_manager();
@@ -137,6 +139,20 @@ class FeedController extends Controller {
 			);
 
 			$events = $event_service->getEventsInDateRange( $range, $scope );
+
+			// The scope filters on access level only, so pending submissions
+			// come back with it. Keep them off the feed unless the token
+			// owner submitted them or may approve them.
+			$reader_login = $user !== null ? (string) $user->login() : null;
+			$can_approve  = $user !== null && user_can( $user_id, 'webcal_can_approve' );
+			$events       = new \WebCalendar\Core\Domain\ValueObject\EventCollection(
+				array_values(
+					array_filter(
+						iterator_to_array( $events, false ),
+						static fn( $event ): bool => EventVisibility::passes_moderation_for( $event, $reader_login, $can_approve )
+					)
+				)
+			);
 
 			// Optional category filter
 			$category_id = $this->int( $request->get_param( 'category' ) );
@@ -189,7 +205,7 @@ class FeedController extends Controller {
 				exit;
 			}
 			return new WP_REST_Response( null, 200 );
-		} catch ( \Exception $e ) {
+		} catch ( \Throwable $e ) {
 			$this->get_logger()->error( 'REST Error in FeedController (get_feed): ' . $e->getMessage() );
 			return new WP_Error( 'webcal_error', $e->getMessage(), [ 'status' => 500 ] );
 		}

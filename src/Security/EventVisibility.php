@@ -6,6 +6,7 @@ namespace WebCalendar\WP\Security;
 defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Entity\Event;
+use WebCalendar\Core\Domain\Entity\Resource as Calendar;
 use WebCalendar\Core\Domain\ValueObject\AccessLevel;
 use WebCalendar\Core\Domain\ValueObject\EventScope;
 
@@ -28,7 +29,8 @@ use WebCalendar\Core\Domain\ValueObject\EventScope;
  * The rules, in order:
  *   1. A viewer with `webcal_can_view_all_events` sees everything.
  *   2. A viewer sees their own events at every access level.
- *   3. A viewer sees events on a shared calendar they explicitly asked for.
+ *   3. A viewer sees events on a shared calendar they explicitly asked for,
+ *      if they are entitled to that calendar (see entitled_to_shared_calendar).
  *   4. Everyone else sees Public events only.
  * On top of that, TENTATIVE events (pending frontend submissions) are visible
  * only to their submitter and to moderators, at any access level.
@@ -105,6 +107,30 @@ final class EventVisibility {
 	}
 
 	/**
+	 * Whether asking for a shared calendar may show the current viewer its
+	 * non-Public events (rule 3).
+	 *
+	 * Only a calendar that is public, or one the viewer administers, or any
+	 * calendar for a viewer who manages shared calendars. Without this, any
+	 * Subscriber could name a private team calendar in `users=` and read
+	 * everything on it. Remote calendars (those with a URL) never qualify.
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called only from REST route callbacks, which Psalm cannot see registered.
+	 */
+	public static function entitled_to_shared_calendar( Calendar $calendar ): bool {
+		if ( $calendar->url() !== null ) {
+			return false;
+		}
+
+		if ( $calendar->isPublic() || current_user_can( 'webcal_can_manage_shared_calendars' ) ) {
+			return true;
+		}
+
+		$login = self::current_login();
+		return $login !== null && $calendar->admin() === $login;
+	}
+
+	/**
 	 * Number of events the current viewer may see.
 	 *
 	 * Counts in SQL rather than loading every event through filter(); the
@@ -172,12 +198,28 @@ final class EventVisibility {
 			return true;
 		}
 
-		$login = self::current_login();
+		return self::passes_moderation_for( $event, self::current_login(), current_user_can( 'webcal_can_approve' ) );
+	}
+
+	/**
+	 * The moderation rule for a viewer who is not the current session.
+	 *
+	 * The iCal feed is read with a token rather than a login, so it states
+	 * who the reader is instead of asking WordPress.
+	 *
+	 * @param string|null $login       Reader's login, or null when anonymous.
+	 * @param bool        $can_approve Reader holds webcal_can_approve.
+	 */
+	public static function passes_moderation_for( Event $event, ?string $login, bool $can_approve ): bool {
+		if ( $event->status() !== 'TENTATIVE' ) {
+			return true;
+		}
+
 		if ( $login !== null && $event->createdBy() === $login ) {
 			return true;
 		}
 
-		return current_user_can( 'webcal_can_approve' );
+		return $can_approve;
 	}
 
 	/**

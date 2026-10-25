@@ -9,6 +9,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_User_Query;
 use WebCalendar\Core\Domain\ValueObject\UserPreference;
+use WebCalendar\WP\Security\UserSearch;
 
 /**
  * Controller for user-related REST API endpoints.
@@ -97,7 +98,7 @@ class UsersController extends Controller {
 		$query = new WP_User_Query(
 			[
 				'search'         => $search ? '*' . $search . '*' : '',
-				'search_columns' => [ 'user_login', 'display_name', 'user_email' ],
+				'search_columns' => UserSearch::columns(),
 				'number'         => 20,
 				'fields'         => [ 'ID', 'user_login', 'display_name' ],
 				'capability'     => 'webcal_can_view',

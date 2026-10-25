@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WebCalendar 1.4.3\n"
+"Project-Id-Version: WebCalendar 1.4.4\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/agenticdaisy-calendar\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-23T13:06:44+00:00\n"
+"POT-Creation-Date: 2026-10-24T22:18:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: agenticdaisy-calendar\n"
@@ -42,7 +42,7 @@ msgstr ""
 msgid "Start date in ISO 8601 format (e.g. 2026-03-01)."
 msgstr ""
 
-msgid "End date in ISO 8601 format (e.g. 2026-03-31)."
+msgid "End date in ISO 8601 format (e.g. 2026-03-31). At most about a year after start_date, and within ten years from now."
 msgstr ""
 
 msgid "Filter by WordPress user login. Omit for all users."
@@ -55,6 +55,9 @@ msgid "Maximum number of entries to return (default 50, max 200)."
 msgstr ""
 
 msgid "Total number of events found."
+msgstr ""
+
+msgid "That date range is too large. Ask for at most about a year, ending within ten years from now."
 msgstr ""
 
 msgid "Failed to list events: "
@@ -948,6 +951,9 @@ msgid "Removed %d migrated events."
 msgstr ""
 
 msgid "Upload failed."
+msgstr ""
+
+msgid "The uploaded file could not be stored for the migration."
 msgstr ""
 
 msgid "Map Users and Confirm"
@@ -1894,6 +1900,11 @@ msgstr ""
 msgid "List who has registered for an event, grouped by booking: name, email, how many places, whether the booking is still active or was cancelled, and whether each person has been checked in. Requires permission to manage bookings, because this is the one calendar tool that returns the personal details of people who are not site users. Admission tokens are never returned — a token is also the guest's own cancellation link."
 msgstr ""
 
+#. translators: 1: The Events Calendar post id, 2: maximum title length
+#, php-format
+msgid "Event %1$d has a title longer than %2$d characters; it was shortened."
+msgstr ""
+
 msgid "(Untitled event)"
 msgstr ""
 
@@ -1930,6 +1941,11 @@ msgstr ""
 #. translators: %s: an event status from The Events Calendar, e.g. "postponed".
 #, php-format
 msgid "Event status \"%s\" has no WebCalendar equivalent and was not carried across; the event was imported as going ahead."
+msgstr ""
+
+#. translators: 1: TEC event uid, 2: database error
+#, php-format
+msgid "Skipped The Events Calendar event %1$s: %2$s"
 msgstr ""
 
 msgid "TEC sync disabled itself: no The Events Calendar data was found. Re-enable it from the Import screen if TEC comes back."
@@ -2039,6 +2055,9 @@ msgstr ""
 msgid "You must be logged in to export calendar data."
 msgstr ""
 
+msgid "That date range is too large."
+msgstr ""
+
 msgid "Scheduling conflict detected for one or more participants."
 msgstr ""
 
@@ -2060,6 +2079,9 @@ msgid "layerUser is required."
 msgstr ""
 
 msgid "You cannot subscribe to your own calendar."
+msgstr ""
+
+msgid "You do not have permission to subscribe to this calendar."
 msgstr ""
 
 msgid "You are already subscribed to this calendar."
@@ -2355,6 +2377,9 @@ msgstr ""
 msgid "Awaiting confirmation"
 msgstr ""
 
+msgid "Admission for"
+msgstr ""
+
 msgid "Deleted"
 msgstr ""
 
@@ -2376,6 +2401,11 @@ msgstr ""
 msgid "This event filled up before your registration was confirmed."
 msgstr ""
 
+#. translators: %d: most places one registration may hold
+#, php-format
+msgid "You can register for at most %d places at once."
+msgstr ""
+
 msgid "This cancellation link is no longer valid."
 msgstr ""
 
@@ -2389,6 +2419,9 @@ msgid "Unknown check-in code."
 msgstr ""
 
 msgid "That code has already been checked in."
+msgstr ""
+
+msgid "That registration was cancelled."
 msgstr ""
 
 msgid "Map not available for this location."

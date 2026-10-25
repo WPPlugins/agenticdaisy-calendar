@@ -4,16 +4,13 @@
     "type": "wordpress-plugin",
     "require": {
         "php": ">=8.1",
-        "craigk5n/webcalendar-core": "^4.17.0",
+        "craigk5n/webcalendar-core": "4.17.2",
         "psr/log": "^3.0"
     },
     "repositories": [
         {
-            "type": "path",
-            "url": "/var/www/html/webcalendar-core",
-            "options": {
-                "symlink": false
-            }
+            "type": "vcs",
+            "url": "https://github.com/craigk5n/webcalendar-core"
         }
     ],
     "autoload": {

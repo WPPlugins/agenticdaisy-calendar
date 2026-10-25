@@ -28,6 +28,22 @@ final class LegacyMigrationTab {
 
 	private const TRANSIENT = 'webcal_legacy_migration_file_';
 
+	/**
+	 * Where an uploaded dump waits between upload and run, under uploads/.
+	 */
+	private const STAGING_DIR = 'webcal-migration';
+
+	/**
+	 * How long a staged dump is kept: the transient that points at it
+	 * lives this long, so after it nothing can use the file.
+	 */
+	private const STAGE_TTL = 3600;
+
+	/**
+	 * One-off cron event that removes a dump left after its TTL.
+	 */
+	public const CLEANUP_HOOK = 'webcal_legacy_migration_cleanup';
+
 	public function __construct(
 		private readonly \PDO $pdo,
 		private readonly string $table_prefix
@@ -35,6 +51,7 @@ final class LegacyMigrationTab {
 	}
 
 	public function render(): void {
+		self::purge_stale_staged_files();
 		$this->render_double_submit_guard();
 
 		// A POST body larger than post_max_size makes PHP discard $_POST and
@@ -328,8 +345,86 @@ final class LegacyMigrationTab {
 			return;
 		}
 
-		set_transient( self::TRANSIENT . get_current_user_id(), $upload['file'], HOUR_IN_SECONDS );
-		$this->render_mapping_form( $upload['file'] );
+		$staged = $this->stage_upload( $upload['file'] );
+		if ( null === $staged ) {
+			wp_delete_file( $upload['file'] );
+			$this->render_upload_form( __( 'The uploaded file could not be stored for the migration.', 'agenticdaisy-calendar' ) );
+			return;
+		}
+
+		set_transient( self::TRANSIENT . get_current_user_id(), $staged, self::STAGE_TTL );
+		// An abandoned or failed migration leaves the file; this removes it.
+		wp_schedule_single_event( time() + self::STAGE_TTL + MINUTE_IN_SECONDS, self::CLEANUP_HOOK );
+		$this->render_mapping_form( $staged );
+	}
+
+	/**
+	 * Move an uploaded dump out of the public uploads folder's dated
+	 * directories into a private staging directory, under a random name.
+	 *
+	 * wp_handle_upload() leaves the file web-readable under its original
+	 * name, and a 1.9 dump carries users' emails and password hashes. The
+	 * staging directory denies web access where the server honours
+	 * .htaccess, and the 128-bit name keeps it unguessable where it does not.
+	 *
+	 * @param string $uploaded Path wp_handle_upload() returned.
+	 * @return string|null The staged path, or null when it could not be moved.
+	 */
+	public function stage_upload( string $uploaded ): ?string {
+		$dir = self::staging_dir();
+		if ( null === $dir ) {
+			return null;
+		}
+
+		$target = $dir . '/' . bin2hex( random_bytes( 16 ) ) . '.sql';
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- a same-filesystem move within uploads; WP_Filesystem would need credentials here.
+		if ( ! @rename( $uploaded, $target ) ) {
+			return null;
+		}
+
+		return $target;
+	}
+
+	/**
+	 * Delete staged dumps older than their TTL.
+	 *
+	 * Runs from the one-off cleanup event and on every visit to the tab.
+	 */
+	public static function purge_stale_staged_files(): void {
+		$uploads = wp_upload_dir();
+		$dir     = trailingslashit( $uploads['basedir'] ) . self::STAGING_DIR;
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+
+		foreach ( (array) glob( $dir . '/*.sql' ) as $path ) {
+			if ( is_string( $path ) && is_file( $path ) && filemtime( $path ) < time() - self::STAGE_TTL ) {
+				wp_delete_file( $path );
+			}
+		}
+	}
+
+	/**
+	 * The staging directory, created with deny files if missing.
+	 */
+	private static function staging_dir(): ?string {
+		$uploads = wp_upload_dir();
+		$dir     = trailingslashit( $uploads['basedir'] ) . self::STAGING_DIR;
+
+		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
+			return null;
+		}
+
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- tiny guard files in our own directory.
+		if ( ! file_exists( $dir . '/.htaccess' ) ) {
+			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" );
+		}
+		if ( ! file_exists( $dir . '/index.php' ) ) {
+			file_put_contents( $dir . '/index.php', "<?php\n// Silence is golden.\n" );
+		}
+		// phpcs:enable
+
+		return $dir;
 	}
 
 	private function render_mapping_form( string $path ): void {

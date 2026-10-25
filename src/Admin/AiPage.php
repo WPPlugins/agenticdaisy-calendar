@@ -477,12 +477,14 @@ final class AiPage {
 				$now->modify( '+30 days' )
 			);
 
-			// A count for the diagnostics panel, behind webcal_mcp_capability.
+			// A count for the diagnostics panel. webcal_mcp_capability() can
+			// be as low as webcal_can_view, so count what this caller may see,
+			// not the whole calendar (the 1.4.0 calendar-info fix, here too).
 			$events     = $event_service->getEventsInDateRange(
 				$range,
-				\WebCalendar\Core\Domain\ValueObject\EventScope::administrative()
+				\WebCalendar\WP\Security\EventVisibility::scope_for_viewer()
 			);
-			$total      = count( iterator_to_array( $events ) );
+			$total      = count( \WebCalendar\WP\Security\EventVisibility::filter( $events ) );
 			$categories = $category_svc->getCategoriesForUser( $user_login );
 
 			wp_send_json_success(

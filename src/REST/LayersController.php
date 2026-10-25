@@ -9,6 +9,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
 use WebCalendar\Core\Domain\Entity\Layer;
+use WebCalendar\WP\Security\EventVisibility;
 
 /**
  * Controller for user layer subscriptions via REST API.
@@ -135,6 +136,17 @@ class LayersController extends Controller {
 			);
 		}
 
+		// A non-public shared calendar is only offered to the people entitled
+		// to it (get_available), so refuse a subscription built by hand.
+		$shared = $this->container->get_resource_repository()->findByLogin( $layer_user );
+		if ( $shared !== null && $shared->url() === null && ! EventVisibility::entitled_to_shared_calendar( $shared ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You do not have permission to subscribe to this calendar.', 'agenticdaisy-calendar' ),
+				[ 'status' => 403 ]
+			);
+		}
+
 		// Duplicate?
 		$layer_service = $this->container->get_layer_service();
 		$existing      = $layer_service->getLayersForUser( $login );
@@ -252,7 +264,7 @@ class LayersController extends Controller {
 			if ( $resource->url() !== null ) {
 				continue;
 			}
-			if ( ! $resource->isPublic() && $resource->admin() !== $login && ! current_user_can( 'webcal_can_manage_shared_calendars' ) ) {
+			if ( ! EventVisibility::entitled_to_shared_calendar( $resource ) ) {
 				continue;
 			}
 			$available[] = [

@@ -29,6 +29,11 @@ defined( 'ABSPATH' ) || exit;
 final class TecEventMapper {
 
 	/**
+	 * Width of webcal_entry.cal_name and cal_location.
+	 */
+	private const NAME_MAX = 255;
+
+	/**
 	 * The Events Calendar meta key => this site's custom field name.
 	 *
 	 * @var array<string, string>
@@ -88,6 +93,16 @@ final class TecEventMapper {
 		}
 
 		$name = trim( $tec_event->title );
+		if ( mb_strlen( $name ) > self::NAME_MAX ) {
+			// webcal_entry.cal_name is VARCHAR(255); TEC's post_title is TEXT.
+			$name       = mb_substr( $name, 0, self::NAME_MAX );
+			$warnings[] = sprintf(
+				/* translators: 1: The Events Calendar post id, 2: maximum title length */
+				__( 'Event %1$d has a title longer than %2$d characters; it was shortened.', 'agenticdaisy-calendar' ),
+				$tec_event->id,
+				self::NAME_MAX
+			);
+		}
 		if ( '' === $name ) {
 			$name       = __( '(Untitled event)', 'agenticdaisy-calendar' );
 			$warnings[] = sprintf(
@@ -111,7 +126,7 @@ final class TecEventMapper {
 			uid: sprintf( 'tec-%d@%s', $tec_event->id, $this->uid_host ),
 			name: $name,
 			description: $description,
-			location: null !== $venue ? $this->format_location( $venue ) : '',
+			location: null !== $venue ? mb_substr( $this->format_location( $venue ), 0, self::NAME_MAX ) : '',
 			start: $start,
 			duration: $duration,
 			createdBy: $creator_login,

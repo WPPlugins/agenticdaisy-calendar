@@ -7,6 +7,8 @@ defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\ValueObject\EventId;
+use WebCalendar\WP\Security\EventVisibility;
+use WebCalendar\WP\Security\ExpansionWindow;
 
 /**
  * Renders virtual single event pages at /webcalendar/event/{id}-{slug}/.
@@ -68,6 +70,22 @@ class SingleEventPage {
 		}
 
 		return 'physical';
+	}
+
+	/**
+	 * The event name as safe HTML text, for every place WordPress prints a
+	 * title without escaping it.
+	 *
+	 * Names typed in the editor were sanitize_text_field'd on the way in, but
+	 * iCal imports and remote feeds store SUMMARY verbatim. The
+	 * pre_get_document_title short-circuit and a post's post_title both reach
+	 * the page unescaped (themes print the_title() as HTML), so an imported
+	 * '</title><script>' would otherwise run for every visitor.
+	 *
+	 * @param Event $event The event entity.
+	 */
+	public static function html_title( Event $event ): string {
+		return esc_html( wp_strip_all_tags( $event->name() ) );
 	}
 
 	/**
@@ -150,6 +168,12 @@ class SingleEventPage {
 		}
 
 		if ( self::creator_opted_out( $event->createdBy() ) ) {
+			return $posts;
+		}
+
+		// Pending submissions are Public by construction, so the access
+		// checks below would publish them before a moderator has looked.
+		if ( 'TENTATIVE' === $event->status() && ! EventVisibility::can_view( $event ) ) {
 			return $posts;
 		}
 
@@ -309,7 +333,7 @@ class SingleEventPage {
 		add_filter(
 			'pre_get_document_title',
 			function () use ( $event ): string {
-				return $event->name() . ' - ' . get_bloginfo( 'name' );
+				return self::html_title( $event ) . ' - ' . get_bloginfo( 'name' );
 			}
 		);
 
@@ -336,7 +360,7 @@ class SingleEventPage {
 				'post_date'             => $event->start()->format( 'Y-m-d H:i:s' ),
 				'post_date_gmt'         => gmdate( 'Y-m-d H:i:s', $event->start()->getTimestamp() ),
 				'post_content'          => $post_content,
-				'post_title'            => $event->name(),
+				'post_title'            => self::html_title( $event ),
 				'post_excerpt'          => wp_trim_words( wp_strip_all_tags( $event->description() ), 30, '...' ),
 				'post_status'           => 'publish',
 				'comment_status'        => 'closed',
@@ -618,7 +642,7 @@ class SingleEventPage {
 		<?php if ( $event->description() !== '' ) : ?>
 	<div class="webcal-single-event__description">
 			<?php
-			$desc = do_shortcode( $event->description() );
+			$desc = \WebCalendar\WP\REST\EventTransformer::render_description( $event );
 			if ( $desc !== wp_strip_all_tags( $desc ) ) {
 				echo wp_kses_post( $desc );
 			} else {
@@ -1110,14 +1134,19 @@ class SingleEventPage {
 			return null;
 		}
 
+		// Expansion walks from DTSTART to the requested day, so a day before
+		// the series or beyond the horizon is refused before any of it runs.
+		$day_start = $requested->setTime( 0, 0, 0 );
+		$day_end   = $requested->setTime( 23, 59, 59 );
+		if ( $day_end < $event->start() || ! ExpansionWindow::allows( $day_start, $day_end ) ) {
+			return null;
+		}
+
 		// Validate that the requested date is an actual occurrence by expanding
 		// the recurrence around that date (single-day window).
 		try {
 			$recurrence_svc = Container::get_instance()->get_recurrence_service();
-			$range          = new \WebCalendar\Core\Domain\ValueObject\DateRange(
-				$requested->setTime( 0, 0, 0 ),
-				$requested->setTime( 23, 59, 59 )
-			);
+			$range          = new \WebCalendar\Core\Domain\ValueObject\DateRange( $day_start, $day_end );
 			$occurrences    = $recurrence_svc->expand( $event, $range );
 			if ( empty( $occurrences ) ) {
 				return null;

@@ -361,6 +361,7 @@ class HolidaysController extends Controller {
 		try {
 			$event_service = $this->container->get_event_service();
 			$event_service->deleteEvent( new EventId( $id ), $this->get_current_actor() );
+			\WebCalendar\WP\Database\EventSideData::purge( $id );
 
 			return new WP_REST_Response( null, 204 );
 		} catch ( \Exception $e ) {

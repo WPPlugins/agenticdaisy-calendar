@@ -74,25 +74,35 @@ class Plugin {
      * @return bool True if served (prevents default JSON output), false otherwise.
      */
     public function serve_raw_file_response( bool $served, \WP_HTTP_Response $result, \WP_REST_Request $request ) : bool {
-        $route = $request->get_route();
+        if ( !self::is_raw_file_route( $request->get_route() ) ) {
+            return $served;
+        }
+        foreach ( $result->get_headers() as $name => $value ) {
+            header( sprintf( '%s: %s', $name, $value ) );
+        }
+        $data = $result->get_data();
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- raw file download (CSV/ICS), escaping would corrupt binary content
+        echo ( is_string( $data ) ? $data : '' );
+        return true;
+    }
+
+    /**
+     * Whether a REST route answers with a file rather than JSON.
+     */
+    public static function is_raw_file_route( string $route ) : bool {
         $raw_routes = [
             '/webcal/v1/events/export/csv',
             '/webcal/v1/events/export',
             '/webcal/v1/events/[0-9]+/export',
+            '/webcal/v1/events/[0-9]+/attendees/export/csv',
             '/webcal/v1/feed'
         ];
         foreach ( $raw_routes as $pattern ) {
             if ( preg_match( '#^' . $pattern . '$#', $route ) ) {
-                foreach ( $result->get_headers() as $name => $value ) {
-                    header( sprintf( '%s: %s', $name, $value ) );
-                }
-                $data = $result->get_data();
-                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- raw file download (CSV/ICS), escaping would corrupt binary content
-                echo ( is_string( $data ) ? $data : '' );
                 return true;
             }
         }
-        return $served;
+        return false;
     }
 
     /**
@@ -147,6 +157,18 @@ class Plugin {
         $container = Container::get_instance();
         $shortcode = new \WebCalendar\WP\Shortcode();
         $shortcode->register();
+        // Hands a deleted user's calendar rows on, so a reused login does
+        // not inherit them. Runs wherever users are deleted, admin or not.
+        ( new \WebCalendar\WP\UserLifecycle() )->register();
+        // Removes a legacy dump left staged by an abandoned or failed
+        // migration. Cron runs outside wp-admin, so this cannot wait for it.
+        /** @psalm-suppress HookNotFound -- Plugin-owned cron hook, scheduled by LegacyMigrationTab::handle_upload(). */
+        add_action(
+            'webcal_legacy_migration_cleanup',
+            [\WebCalendar\WP\Admin\LegacyMigrationTab::class, 'purge_stale_staged_files'],
+            10,
+            0
+        );
         if ( class_exists( \WebCalendar\WP\SubmitEventShortcode::class ) ) {
             $submit_shortcode = new \WebCalendar\WP\SubmitEventShortcode();
             $submit_shortcode->register();
@@ -260,15 +282,19 @@ class Plugin {
         }
         // Configurable rate limit from Settings.
         /** @psalm-suppress HookNotFound -- Applied in Controller::check_rate_limit(). */
-        add_filter( 'webcal_rate_limit', function ( int $default ) : int {
-            $raw = get_option( 'webcal_rate_limit' );
-            return ( is_scalar( $raw ) && (int) $raw > 0 ? (int) $raw : $default );
-        } );
+        add_filter(
+            'webcal_rate_limit',
+            [self::class, 'configured_rate_limit'],
+            10,
+            2
+        );
         /** @psalm-suppress HookNotFound -- Applied in Controller::check_rate_limit(). */
-        add_filter( 'webcal_rate_limit_period', function ( int $default ) : int {
-            $raw = get_option( 'webcal_rate_limit_period' );
-            return ( is_scalar( $raw ) && (int) $raw > 0 ? (int) $raw : $default );
-        } );
+        add_filter(
+            'webcal_rate_limit_period',
+            [self::class, 'configured_rate_limit_period'],
+            10,
+            2
+        );
         // Query Monitor integration — expose PDO queries in QM panel
         \WebCalendar\WP\Integrations\QueryMonitor\QueryMonitorCollector::register();
         // Elementor integration — register widgets when Elementor is active
@@ -584,6 +610,33 @@ class Plugin {
     public function run() : void {
         $database = new \WebCalendar\WP\Database\Database();
         $database->init();
+    }
+
+    /**
+     * The Settings page's request limit, for the shared bucket only.
+     *
+     * A route with its own bucket (RSVP: 10 a minute) keeps its allowance;
+     * the setting used to replace it with the site-wide value. A named
+     * bucket can still be changed on purpose, through its own option
+     * webcal_rate_limit_<bucket> (the test site raises them all).
+     *
+     * @param int    $default Limit the route asked for.
+     * @param string $bucket  Rate-limit bucket.
+     */
+    public static function configured_rate_limit( int $default, string $bucket = 'default' ) : int {
+        $raw = get_option( ( 'default' === $bucket ? 'webcal_rate_limit' : 'webcal_rate_limit_' . $bucket ) );
+        return ( is_scalar( $raw ) && (int) $raw > 0 ? (int) $raw : $default );
+    }
+
+    /**
+     * The Settings page's rate-limit window, for the shared bucket only.
+     *
+     * @param int    $default Period the route asked for.
+     * @param string $bucket  Rate-limit bucket.
+     */
+    public static function configured_rate_limit_period( int $default, string $bucket = 'default' ) : int {
+        $raw = get_option( 'webcal_rate_limit_period' );
+        return ( 'default' === $bucket && is_scalar( $raw ) && (int) $raw > 0 ? (int) $raw : $default );
     }
 
 }

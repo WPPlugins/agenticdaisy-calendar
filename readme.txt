@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,32 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.4 =
+This is a security release. It follows a full security review of the plugin; please update.
+
+* Security: **Imported calendars could change or delete other users' events.** An iCal file or a subscribed remote calendar that reused another event's ID could overwrite that event, take it over, or delete it. An import now only touches events on the calendar it imports into.
+* Security: **Event titles from imported files and remote calendars could run script** on the event's page and in site search results. Titles are now shown as plain text, and markup is removed on import.
+* Security: **Events awaiting approval were visible before approval** through the iCal feed, a direct link to the event, its single event page and the sitemap. They now stay hidden until approved, everywhere.
+* Security: **A shared calendar not marked public showed its private events to any logged-in user** who asked for it. Its Private and Confidential events are now shown only to the calendar's admin and to users who manage shared calendars.
+* Security: **The user search let Subscribers work out anyone's email address.** It now searches email addresses only for users allowed to list users.
+* Security: **Deleting an event left its registrations behind for the next new event.** That event could open for sign-ups by itself, and a guest's name and email could be sent to its author. Deleting an event now removes everything that belonged to it.
+* Security: **A new account with a deleted user's username took over that user's events.** Calendar data now goes to whoever you choose when deleting the user, or is kept under a placeholder no one can sign up as.
+* Security: **Single requests could tie up the server.** Asking for events far in the future, or opening an event's page for a date centuries away, made WebCalendar work out every repeat in between. The event list, event pages and the AI tools now refuse such dates.
+* Security: **Venue and organizer contact details** (address, phone, email) were readable by anyone. Full records are now limited to the users who manage them; the public list still shows names.
+* Security: **Event descriptions written by Subscribers or remote calendars could run any shortcode on your site.** Shortcodes now run only in descriptions written by Authors and up.
+* Security: **CSV exports could carry spreadsheet formulas** typed into an event or a registration. Such cells are now written as text.
+* Security: **Password-protected events from The Events Calendar were imported as public events.** They are now skipped.
+* Security: **An uploaded WebCalendar 1.9 export stayed in the public uploads folder** if a migration was abandoned. It is now kept privately and removed after an hour.
+* Security: The AI settings page's test showed how many private events other users had, the RSVP limit could be exceeded by sending requests at the same time, and other pages' traffic could use up the RSVP limit. All fixed.
+* Fix: **Exporting events that have tags failed** in 1.4.3 (single-event export, bulk export and subscription feeds). Fixed.
+* Fix: **Imported calendars now hide every occurrence they mark as deleted.** iCal files can list several deleted dates of a repeating event on a single line. WebCalendar used to ignore that line when importing or syncing a calendar, so those occurrences came back.
+* Fix: **RSVP:** one registration can hold at most 10 places; a cancelled or refunded registration no longer checks in at the door; someone who registers twice is emailed about it at most once a day; and the privacy eraser now removes the guest from the attendee list and the activity log too.
+* Fix: **Undoing an import, or ending a trial of The Events Calendar sync, could delete a later event of another user.** It now removes only events the import created.
+* Fix: **One unusual event in The Events Calendar could stop the sync for everyone**, leaving events that had been removed there still showing here. That event is now skipped and reported, and the rest sync.
+* Fix: **Queued email could be lost** when two messages were sent at the same moment.
+* Fix: **"Delete Data on Uninstall" now removes everything**, including subscription links and queued email.
+* Requires craigk5n/webcalendar-core 4.17.2, which carries the import fixes.
+
 = 1.4.3 =
 * Fix: **You can now delete just one occurrence of a repeating event.** Deleting an occurrence from the calendar popup used to remove the entire series. It now asks whether you mean only this occurrence or the entire series, the same way editing does, with the single occurrence chosen by default. Editing one occurrence also gives you a "Delete This Occurrence" button.
 * Fix: **Editing only one occurrence of a repeating event left the original in place.** The edited copy appeared next to the unchanged original instead of replacing it. Now it replaces it.
@@ -416,6 +442,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.4 =
+Security release: fixes event takeover through imports, script in imported titles, pending submissions and private shared calendars being visible, and more. Also fixes exporting events with tags. Please update.
 
 = 1.4.3 =
 Delete a single occurrence of a repeating event without losing the series, edit one occurrence without leaving a duplicate, and keep deleted and moved occurrences in iCal export, import and subscriptions.

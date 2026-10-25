@@ -44,13 +44,18 @@ abstract class Controller extends WP_REST_Controller {
 	/**
 	 * Check if the rate limit has been exceeded.
 	 *
-	 * @param int $limit  Max requests.
-	 * @param int $period Period in seconds.
+	 * Routes with a tighter allowance of their own (the anonymous RSVP,
+	 * frontend submission, the feed) name a bucket, so the shared default
+	 * cannot use it up and the site-wide limit setting does not replace it.
+	 *
+	 * @param int    $limit  Max requests.
+	 * @param int    $period Period in seconds.
+	 * @param string $bucket Which counter to use; 'default' is shared by every other route.
 	 * @return bool|\WP_Error
 	 */
-	protected function check_rate_limit( int $limit = 100, int $period = 60 ): bool|\WP_Error {
-		$limit   = (int) apply_filters( 'webcal_rate_limit', $limit );
-		$period  = (int) apply_filters( 'webcal_rate_limit_period', $period );
+	protected function check_rate_limit( int $limit = 100, int $period = 60, string $bucket = 'default' ): bool|\WP_Error {
+		$limit   = (int) apply_filters( 'webcal_rate_limit', $limit, $bucket );
+		$period  = (int) apply_filters( 'webcal_rate_limit_period', $period, $bucket );
 		$limiter = $this->container->get_rate_limiter();
 		/** @psalm-suppress RedundantCastGivenDocblockType -- $_SERVER may be non-string at runtime */
 		$remote_addr = isset( $_SERVER['REMOTE_ADDR'] )
@@ -65,13 +70,17 @@ abstract class Controller extends WP_REST_Controller {
 			$identifier = is_scalar( $raw_uid ) ? (string) $raw_uid : '0';
 		}
 
+		if ( 'default' !== $bucket ) {
+			$identifier = $bucket . ':' . $identifier;
+		}
+
 		if ( $limiter->is_exceeded( $identifier, $limit, $period ) ) {
 			return new \WP_Error(
 				'rest_throttle',
 				__( 'Too many requests. Please try again later.', 'agenticdaisy-calendar' ),
 				[
 					'status' => 429,
-					'reset'  => $limiter->get_reset_time( $identifier ),
+					'reset'  => $limiter->get_reset_time( $period ),
 				]
 			);
 		}
@@ -159,6 +168,30 @@ abstract class Controller extends WP_REST_Controller {
 			return (string) $value;
 		}
 		return '';
+	}
+
+	/**
+	 * Write one CSV row with every cell made safe to open in a spreadsheet.
+	 *
+	 * Excel, LibreOffice and Sheets evaluate a cell that starts with =, +, -,
+	 * @, tab or CR as a formula, and event titles, locations and RSVP guest
+	 * names are typed by Authors and anonymous visitors. A leading quote
+	 * makes the cell plain text (the OWASP CSV-injection mitigation).
+	 *
+	 * @param resource              $handle Stream from fopen().
+	 * @param array<int, string|null> $row  Cells.
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called only from REST route callbacks, which Psalm cannot see registered.
+	 */
+	protected function put_csv_row( $handle, array $row ): void {
+		$safe = array_map(
+			static function ( ?string $cell ): string {
+				$cell = (string) $cell;
+				return ( '' !== $cell && false !== strpbrk( $cell[0], "=+-@\t\r" ) ) ? "'" . $cell : $cell;
+			},
+			$row
+		);
+		fputcsv( $handle, $safe );
 	}
 
 	/**

@@ -246,6 +246,7 @@ class SharedCalendarsController extends Controller {
 		);
 		foreach ( $events as $event ) {
 			$event_service->deleteEvent( $event->id(), $this->get_current_actor() );
+			\WebCalendar\WP\Database\EventSideData::purge( $event->id()->value() );
 		}
 
 		$repo->delete( $login );

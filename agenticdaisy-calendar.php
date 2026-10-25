@@ -4,7 +4,7 @@ declare(strict_types=1);
 /**
  * Plugin Name:       WebCalendar
  * Description:       A modern, multiuser calendar plugin for WordPress built on Clean Architecture principles and the webcalendar-core business logic engine.
- * Version:           1.4.3
+ * Version:           1.4.4
  * Requires at least: 6.6
  * Requires PHP:      8.1
  * Author:            Agentic Daisy
@@ -24,7 +24,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Currently plugin version.
  */
-define( 'WEBCALENDAR_WP_VERSION', '1.4.3' );
+define( 'WEBCALENDAR_WP_VERSION', '1.4.4' );
 
 /**
  * Path to the plugin root directory.
@@ -139,14 +139,23 @@ if ( function_exists( 'webcal_fs' ) ) {
 		delete_option( 'webcal_google_maps_api_key' );
 		delete_option( 'webcal_delete_data_on_uninstall' );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_config\_%' ) );
+		// Every option, transient and user meta key the plugin writes starts
+		// with webcal_ or webcalendar_ (DeactivatorTest scans src/ to keep it
+		// so). Deleting by prefix rather than by a list is what reaches the
+		// feed tokens, which otherwise resolved again after a reinstall, and
+		// the email queue, which holds guests' names and cancel links.
+		$option_prefixes = [ 'webcal\_%', 'webcalendar\_%', '\_transient\_webcal\_%', '\_transient\_timeout\_webcal\_%' ];
+		foreach ( $option_prefixes as $prefix ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $prefix ) );
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_featured\_image\_%' ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", 'webcal\_%' ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 'webcal\_attachments\_%' ) );
+		// Deleted behind the options API's back, so drop its cached copies.
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
 	}
 
 	// Hook uninstall cleanup to Freemius (runs after uninstall tracking).

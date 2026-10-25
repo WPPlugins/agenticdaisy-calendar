@@ -26,6 +26,7 @@ class Deactivator {
 	 * the source and fails if any hook is missing from this list.
 	 */
 	public const CRON_HOOKS = [
+		'webcal_legacy_migration_cleanup',
 		'webcal_process_email_queue',
 		'webcal_process_reminders',
 		'webcal_purge_pending_rsvps',

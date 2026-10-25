@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "craigk5n/php-icalendar-core",
-            "version": "1.2.0",
-            "version_normalized": "1.2.0.0",
+            "version": "1.2.1",
+            "version_normalized": "1.2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/craigk5n/php-icalendar-core.git",
-                "reference": "9babd271a785ad85bf6d80352703b34f2447ec7d"
+                "reference": "e89720105441e1222fd1535dcb61065b55b1b81d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/craigk5n/php-icalendar-core/zipball/9babd271a785ad85bf6d80352703b34f2447ec7d",
-                "reference": "9babd271a785ad85bf6d80352703b34f2447ec7d",
+                "url": "https://api.github.com/repos/craigk5n/php-icalendar-core/zipball/e89720105441e1222fd1535dcb61065b55b1b81d",
+                "reference": "e89720105441e1222fd1535dcb61065b55b1b81d",
                 "shasum": ""
             },
             "require": {
@@ -24,7 +24,7 @@
                 "phpunit/phpunit": "^10.0",
                 "vimeo/psalm": "^5.0 || ^6.0"
             },
-            "time": "2026-07-19T11:07:26+00:00",
+            "time": "2026-10-24T01:15:44+00:00",
             "type": "library",
             "installation-source": "dist",
             "autoload": {
@@ -54,15 +54,21 @@
         },
         {
             "name": "craigk5n/webcalendar-core",
-            "version": "v4.17.0",
-            "version_normalized": "4.17.0.0",
+            "version": "v4.17.2",
+            "version_normalized": "4.17.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/craigk5n/webcalendar-core.git",
+                "reference": "5c91297b6567ae7aa926acfae05ff5f3907c4ec5"
+            },
             "dist": {
-                "type": "path",
-                "url": "/var/www/html/webcalendar-core",
-                "reference": "723d6e38037c10a1f351a9a12be71392dac7ef5e"
+                "type": "zip",
+                "url": "https://api.github.com/repos/craigk5n/webcalendar-core/zipball/5c91297b6567ae7aa926acfae05ff5f3907c4ec5",
+                "reference": "5c91297b6567ae7aa926acfae05ff5f3907c4ec5",
+                "shasum": ""
             },
             "require": {
-                "craigk5n/php-icalendar-core": "^1.2.0",
+                "craigk5n/php-icalendar-core": "^1.2.1",
                 "php": ">=8.1",
                 "psr/log": "^3.0"
             },
@@ -74,6 +80,7 @@
                 "squizlabs/php_codesniffer": "^3.7",
                 "vimeo/psalm": "^6.15"
             },
+            "time": "2026-10-24T07:29:25+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -134,9 +141,9 @@
                 "scheduling",
                 "webcalendar"
             ],
-            "transport-options": {
-                "symlink": false,
-                "relative": false
+            "support": {
+                "source": "https://github.com/craigk5n/webcalendar-core/tree/v4.17.2",
+                "issues": "https://github.com/craigk5n/webcalendar-core/issues"
             },
             "install-path": "../craigk5n/webcalendar-core"
         },

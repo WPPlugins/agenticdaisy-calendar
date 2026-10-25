@@ -50,6 +50,11 @@ class EventSitemapProvider extends \WP_Sitemaps_Provider {
 
 		$urls = [];
 		foreach ( $events as $event ) {
+			// A pending submission is never advertised, whoever is asking.
+			if ( 'TENTATIVE' === $event->status() ) {
+				continue;
+			}
+
 			// Skip events whose creator opted out of single event pages
 			if ( SingleEventPage::creator_opted_out( $event->createdBy() ) ) {
 				continue;
