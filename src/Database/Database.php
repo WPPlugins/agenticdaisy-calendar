@@ -17,19 +17,100 @@ class Database {
 
 	/**
 	 * Current database version.
+	 *
+	 * 1.6.1: webcal_entry.cal_uid and webcal_import_data.cal_external_id are
+	 * indexed on their first 191 characters, so both tables create where
+	 * InnoDB caps keys at 767 bytes. The bump sends sites that never got those
+	 * tables back through dbDelta.
 	 */
-	const DB_VERSION = '1.6.0';
+	const DB_VERSION = '1.6.1';
+
+	/**
+	 * Option holding tables the database refused, by name, with its error.
+	 */
+	const SCHEMA_ERRORS_OPTION = 'webcal_schema_errors';
+
+	/**
+	 * Transient that spaces out retries while tables are missing.
+	 */
+	const RETRY_TRANSIENT = 'webcal_schema_retry';
+
+	/**
+	 * Errors $wpdb reported for each table during the last migrate().
+	 *
+	 * @var array<string, string>
+	 */
+	private array $create_errors = [];
 
 	/**
 	 * Initialize the database.
+	 *
+	 * The version is stamped only once every table exists. dbDelta swallows a
+	 * failed CREATE TABLE, so stamping regardless left a site permanently
+	 * without the table, failing later with a bare SQLSTATE; now the failure is
+	 * recorded for an admin notice, and the migration is retried hourly.
 	 */
 	public function init(): void {
 		$installed_version = get_option( self::VERSION_OPTION );
 
-		if ( $installed_version !== self::DB_VERSION ) {
-			$this->migrate( is_string( $installed_version ) ? $installed_version : '0.0.0' );
-			update_option( self::VERSION_OPTION, self::DB_VERSION );
+		if ( $installed_version === self::DB_VERSION || false !== get_transient( self::RETRY_TRANSIENT ) ) {
+			return;
 		}
+
+		$this->migrate( is_string( $installed_version ) ? $installed_version : '0.0.0' );
+
+		$missing = $this->missing_tables();
+		if ( [] !== $missing ) {
+			$errors = [];
+			foreach ( $missing as $table ) {
+				$errors[ $table ] = $this->create_errors[ $table ] ?? __( 'The table was not created.', 'agenticdaisy-calendar' );
+			}
+			update_option( self::SCHEMA_ERRORS_OPTION, $errors, false );
+			set_transient( self::RETRY_TRANSIENT, 1, HOUR_IN_SECONDS );
+			return;
+		}
+
+		delete_option( self::SCHEMA_ERRORS_OPTION );
+		update_option( self::VERSION_OPTION, self::DB_VERSION );
+	}
+
+	/**
+	 * Tables the schema defines that the database does not have.
+	 *
+	 * @return list<string>
+	 */
+	public function missing_tables(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema check; must see the live table list.
+		$present = $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'webcal_' ) . '%' ) );
+		$present = is_array( $present ) ? $present : [];
+
+		$missing = [];
+		foreach ( Schema::get_mvp_tables( $wpdb->prefix ) as $sql ) {
+			if ( preg_match( '/CREATE TABLE (\S+)/', $sql, $m ) && ! in_array( $m[1], $present, true ) ) {
+				$missing[] = $m[1];
+			}
+		}
+
+		return $missing;
+	}
+
+	/**
+	 * Tell administrators which tables the database refused, and why.
+	 */
+	public function render_schema_notice(): void {
+		$errors = get_option( self::SCHEMA_ERRORS_OPTION );
+		if ( ! is_array( $errors ) || [] === $errors || ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+
+		echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'WebCalendar could not create all of its database tables.', 'agenticdaisy-calendar' ) . '</strong> ';
+		echo esc_html__( 'Events cannot be saved until it can. It retries automatically every hour; if this persists, send this message to your host or to the plugin\'s support forum.', 'agenticdaisy-calendar' ) . '</p><ul>';
+		foreach ( $errors as $table => $error ) {
+			echo '<li><code>' . esc_html( (string) $table ) . '</code>: ' . esc_html( is_scalar( $error ) ? (string) $error : '' ) . '</li>';
+		}
+		echo '</ul></div>';
 	}
 
 	/**
@@ -44,8 +125,14 @@ class Database {
 
 		$tables = Schema::get_mvp_tables( $wpdb->prefix );
 
+		$this->create_errors = [];
 		foreach ( $tables as $sql ) {
+			$wpdb->flush(); // Clears last_error, so what follows is this table's.
 			dbDelta( $sql );
+			$error = (string) $wpdb->last_error;
+			if ( '' !== $error && preg_match( '/CREATE TABLE (\S+)/', $sql, $m ) ) {
+				$this->create_errors[ $m[1] ] = $error;
+			}
 		}
 
 		if ( version_compare( $from_version, '1.0.0', '<' ) ) {

@@ -13,6 +13,12 @@ class Schema {
 	/**
 	 * Get the schema for the MVP tables.
 	 *
+	 * An index on a VARCHAR wider than 191 characters indexes only its first
+	 * 191, as WordPress core does: in utf8mb4 a full VARCHAR(255) key is 1020
+	 * bytes, and InnoDB refuses anything over 767 under COMPACT/REDUNDANT row
+	 * formats and on MySQL 5.6 / older MariaDB. dbDelta hides that refusal,
+	 * so the table is silently missing (SchemaTest guards every index).
+	 *
 	 * @param string $prefix Table prefix.
 	 * @return array<string> List of CREATE TABLE statements.
 	 */
@@ -67,7 +73,7 @@ class Schema {
 				KEY cal_date (cal_date),
 				KEY cal_create_by (cal_create_by),
 				KEY cal_access (cal_access),
-				UNIQUE KEY cal_uid (cal_uid)
+				UNIQUE KEY cal_uid (cal_uid(191))
 			) $charset_collate;",
 
 			"CREATE TABLE {$prefix}webcal_entry_repeats (
@@ -208,7 +214,7 @@ class Schema {
 				cal_external_id VARCHAR(200) NULL,
 				PRIMARY KEY (cal_id, cal_login),
 				KEY cal_import_type (cal_import_type),
-				KEY cal_external_id (cal_external_id)
+				KEY cal_external_id (cal_external_id(191))
 			) $charset_collate;",
 
 			"CREATE TABLE {$prefix}webcal_nonuser_cals (

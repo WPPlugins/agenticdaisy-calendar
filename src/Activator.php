@@ -23,6 +23,9 @@ class Activator {
 	 * and runs lazily on first use rather than aborting activation.
 	 */
 	public static function activate(): void {
+		// Reactivating is how an admin asks for another go at a refused
+		// table, so it does not wait out the hourly retry throttle.
+		delete_transient( \WebCalendar\WP\Database\Database::RETRY_TRANSIENT );
 		$database = new \WebCalendar\WP\Database\Database();
 		$database->init();
 

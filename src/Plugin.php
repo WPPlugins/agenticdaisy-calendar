@@ -610,6 +610,12 @@ class Plugin {
     public function run() : void {
         $database = new \WebCalendar\WP\Database\Database();
         $database->init();
+        add_action(
+            'admin_notices',
+            [$database, 'render_schema_notice'],
+            10,
+            0
+        );
     }
 
     /**

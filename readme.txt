@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.4
+Stable tag: 1.4.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,12 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.5 =
+* Fix: **On some hosts no event could be saved** ("Table … webcal_entry doesn't exist"). Some database servers limit how long an index can be, and the table events are stored in used one that was too long, so it was never created. Updating now creates the missing table automatically; your categories and settings are kept.
+* Fix: **If WebCalendar cannot create one of its database tables, it now says so.** Administrators see a notice naming the table and the database's reason, and WebCalendar retries every hour, instead of failing later when you save an event.
+* Fix: **`wp webcal event list` could print events out of date order** on some databases (seen on MariaDB 10.4). Events are now always returned sorted by date and time.
+* Requires craigk5n/webcalendar-core 4.17.3, which carries the date-order fix.
+
 = 1.4.4 =
 This is a security release. It follows a full security review of the plugin; please update.
 
@@ -442,6 +448,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.5 =
+Fixes "Table webcal_entry doesn't exist" on hosts that limit database index length: updating creates the missing table, so events can be saved.
 
 = 1.4.4 =
 Security release: fixes event takeover through imports, script in imported titles, pending submissions and private shared calendars being visible, and more. Also fixes exporting events with tags. Please update.
