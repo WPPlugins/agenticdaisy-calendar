@@ -287,7 +287,9 @@ final class WebCalCommand {
 			// option, the command line did not.
 			$update_existing = isset( $assoc_args['update-existing'] );
 
-			$result = $import_service->importIcal( $content, $user, $update_existing );
+			$result = \WebCalendar\WP\Admin\ImportUidCollisions::fold(
+				$import_service->importIcal( $content, $user, $update_existing )
+			);
 			\WP_CLI::success(
 				sprintf(
 				// translators: 1: imported count, 2: updated count, 3: skipped count

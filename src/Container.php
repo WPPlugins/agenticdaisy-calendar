@@ -511,7 +511,13 @@ class Container {
 				return new PermissionService( $this->get_permission_repository() );
 
 			case 'category_service':
-				return new CategoryService( $this->get_category_repository() );
+				// The event repository lets core check that a non-admin
+				// assigning categories created or attends the event.
+				return new CategoryService(
+					$this->get_category_repository(),
+					$this->get_logger(),
+					$this->get_event_repository()
+				);
 
 			case 'recurrence_service':
 				return new RecurrenceService();

@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,7 @@ WebCalendar gives your WordPress site a clean, responsive calendar with the feat
 
 * Recurring events — daily, weekly, monthly, and yearly patterns with RRULE support
 * Edit a single instance or the entire series
+* Featured images for events, shown in list view, popups, Upcoming Events, the event page and social previews
 * File attachments via the WordPress Media Library
 * Public, Private, and Confidential visibility levels
 * Filter the calendar by tag, and jump straight to what visitors are looking for
@@ -243,6 +244,14 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.6 =
+* New: **List view can start today.** In the WebCalendar block, set **List View Starts** to **Today** (or add `list_start="today"` to the `[webcalendar]` shortcode) to show the next 30 days from today, with Next and Previous moving 30 days at a time. Visitors keep the category and tag filters. Existing calendars still start on the 1st of the month.
+* New: **Show several categories on one calendar.** Tick any number of categories in the WebCalendar and Upcoming Events blocks, or list them in the shortcode by number or name: `[webcalendar category="Meetings, Workshops"]`. On the calendar, visitors can then switch between just those categories.
+* Fix: **A category name in the shortcode showed every event.** `category="meetings"` was ignored, so the whole calendar appeared. Names now work; one that matches no category shows no events, and editors see a note saying which name was not found.
+* Fix: **List view could include a day from the month next to it,** depending on your time zone.
+* Fix: **Deleting an event, rejecting a submitted event, or deleting a holiday or shared calendar** no longer fails with a server error when it cannot be done (for example, an event someone else has just deleted); WebCalendar returns the reason instead.
+* Security: Requires craigk5n/webcalendar-core 4.18.1, a security release of the calendar library underneath WebCalendar.
+
 = 1.4.5 =
 * Fix: **On some hosts no event could be saved** ("Table … webcal_entry doesn't exist"). Some database servers limit how long an index can be, and the table events are stored in used one that was too long, so it was never created. Updating now creates the missing table automatically; your categories and settings are kept.
 * Fix: **If WebCalendar cannot create one of its database tables, it now says so.** Administrators see a notice naming the table and the database's reason, and WebCalendar retries every hour, instead of failing later when you save an event.
@@ -448,6 +457,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.6 =
+List view can start today, one calendar can show several chosen categories, and the calendar library gets a security update. Also fixes the shortcode showing every event for an unknown category name.
 
 = 1.4.5 =
 Fixes "Table webcal_entry doesn't exist" on hosts that limit database index length: updating creates the missing table, so events can be saved.

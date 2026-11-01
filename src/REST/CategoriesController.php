@@ -4,6 +4,7 @@ declare (strict_types = 1);
 namespace WebCalendar\WP\REST;
 
 defined( 'ABSPATH' ) || exit;
+use WebCalendar\Core\Domain\Entity\User;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
@@ -197,7 +198,7 @@ class CategoriesController extends Controller {
                 name: $name,
                 color: $color
             );
-            $category_service->createCategory( $category, $this->get_current_actor() );
+            $category_service->createCategory( $category, $this->category_manager() );
             $this->invalidate_cache();
             return new WP_REST_Response([
                 'id'          => $id,
@@ -241,7 +242,7 @@ class CategoriesController extends Controller {
                 color: ( $color ?: $existing->color() ),
                 enabled: $existing->isEnabled()
             );
-            $category_service->updateCategory( $category, $this->get_current_actor() );
+            $category_service->updateCategory( $category, $this->category_manager() );
             $this->invalidate_cache();
             return new WP_REST_Response([
                 'id'          => $category->id(),
@@ -302,6 +303,35 @@ class CategoriesController extends Controller {
      */
     private function find_category_by_composite_key( int $id, string $owner ) : ?\WebCalendar\Core\Domain\Entity\Category {
         return $this->container->get_category_repository()->findByCompositeKey( $id, $owner );
+    }
+
+    /**
+     * The actor for category writes.
+     *
+     * Categories here are global, and core lets only its admins change a
+     * global category. In this plugin webcal_can_manage_categories is what
+     * grants that (editors hold it without manage_options), so a holder acts
+     * as a core admin for these writes. The route's permission callback has
+     * already checked the capability; it is checked again here so the
+     * elevation can never outlive it.
+     *
+     * @return User
+     *
+     * @psalm-suppress UnusedMethod -- Invoked via $this-> within this file; Psalm misses some self-calls.
+     */
+    private function category_manager() : User {
+        $actor = $this->get_current_actor();
+        if ( $actor->isAdmin() || !current_user_can( 'webcal_can_manage_categories' ) ) {
+            return $actor;
+        }
+        return new User(
+            login: $actor->login(),
+            firstName: $actor->firstName(),
+            lastName: $actor->lastName(),
+            email: $actor->email(),
+            isAdmin: true,
+            isEnabled: $actor->isEnabled()
+        );
     }
 
     /**

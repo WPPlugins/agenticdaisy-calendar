@@ -33,6 +33,7 @@ class Shortcode {
 				'show_categories' => 'true',
 				'show_filters'    => 'true',
 				'initial_month'   => '',
+				'list_start'      => 'month',
 			],
 			$atts,
 			'webcalendar'
@@ -46,13 +47,18 @@ class Shortcode {
 			? $atts['initial_month']
 			: '';
 
+		// Where List view begins: the 1st of the month (default) or today.
+		$list_start = 'today' === $atts['list_start'] ? 'today' : 'month';
+
+		[ $category, $unknown_categories ] = $this->resolve_categories( $atts['category'] );
+
 		// Pass attributes to JS
 		wp_localize_script(
 			'webcal-frontend',
 			'webcalData',
 			[
 				'view'             => $atts['view'],
-				'category'         => $atts['category'],
+				'category'         => $category,
 				'user'             => $atts['user'],
 				'users'            => sanitize_text_field( $atts['users'] ),
 				'showCategories'   => $atts['show_categories'] !== 'false',
@@ -62,6 +68,7 @@ class Shortcode {
 				// whether the controls are worth rendering at all.
 				'canFilterByPlace' => \webcal_feature_available( 'filter_by_place' ),
 				'initialMonth'     => $initial_month,
+				'listStart'        => $list_start,
 				'nonce'            => wp_create_nonce( 'wp_rest' ),
 				'apiUrl'           => get_rest_url( null, 'webcal/v1' ),
 			]
@@ -70,17 +77,32 @@ class Shortcode {
 		// Every substituted value is esc_attr()'d; wp_kses() is a defensive
 		// boundary on the returned markup so the shortcode contract is
 		// verifiably safe even if a future edit forgets an inner escape (WPORG-13.2).
+		$notice = '';
+		if ( [] !== $unknown_categories && current_user_can( 'edit_posts' ) ) {
+			$notice = '<p class="webcal-shortcode-notice">' . esc_html(
+				sprintf(
+					/* translators: %s: comma-separated category names from the shortcode. */
+					__( 'WebCalendar: no category named %s. Only editors see this message.', 'agenticdaisy-calendar' ),
+					implode( ', ', $unknown_categories )
+				)
+			) . '</p>';
+		}
+
 		return wp_kses(
-			sprintf(
-				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s"></div>',
+			$notice . sprintf(
+				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-list-start="%s"></div>',
 				esc_attr( $atts['view'] ),
-				esc_attr( $atts['category'] ),
+				esc_attr( $category ),
 				esc_attr( $initial_month ),
 				esc_attr( sanitize_text_field( $atts['users'] ) ),
 				esc_attr( $atts['show_categories'] !== 'false' ? 'true' : 'false' ),
-				esc_attr( $atts['show_filters'] !== 'false' ? 'true' : 'false' )
+				esc_attr( $atts['show_filters'] !== 'false' ? 'true' : 'false' ),
+				esc_attr( $list_start )
 			),
 			[
+				'p'   => [
+					'class' => [],
+				],
 				'div' => [
 					'class'                => [],
 					'data-view'            => [],
@@ -89,8 +111,68 @@ class Shortcode {
 					'data-users'           => [],
 					'data-show-categories' => [],
 					'data-show-filters'    => [],
+					'data-list-start'      => [],
 				],
 			]
 		);
+	}
+
+	/**
+	 * Turn the category attribute into the id list the REST API takes.
+	 *
+	 * Each comma-separated entry is a category id or a category name. Names
+	 * match the site's global categories, ignoring case and slug form, so
+	 * "team-training" finds "Team Training". Tags share the categories table
+	 * and are skipped. Personal categories are not considered: a page is the
+	 * same for every visitor, and those differ per viewer.
+	 *
+	 * When entries were given but none resolved, the result is "0", which
+	 * the API reads as a filter matching nothing. An empty result would mean
+	 * "every category" and turn a typo into the whole calendar.
+	 *
+	 * @param string $raw The shortcode's category attribute.
+	 * @return array{0: string, 1: list<string>} The id list, and the names that matched nothing.
+	 */
+	private function resolve_categories( string $raw ): array {
+		$entries = array_values( array_filter( array_map( 'trim', explode( ',', $raw ) ), static fn( string $e ): bool => '' !== $e ) );
+		if ( [] === $entries ) {
+			return [ '', [] ];
+		}
+
+		$ids     = [];
+		$unknown = [];
+		$by_name = null;
+		foreach ( $entries as $entry ) {
+			if ( ctype_digit( $entry ) ) {
+				$ids[] = (int) $entry;
+				continue;
+			}
+			$by_name ??= $this->global_categories_by_name();
+			$key       = sanitize_title( $entry );
+			if ( isset( $by_name[ $key ] ) ) {
+				$ids[] = $by_name[ $key ];
+			} else {
+				$unknown[] = $entry;
+			}
+		}
+
+		$ids = array_values( array_unique( array_filter( $ids, static fn( int $id ): bool => $id > 0 ) ) );
+		return [ [] === $ids ? '0' : implode( ',', $ids ), $unknown ];
+	}
+
+	/**
+	 * Global (non-tag) categories keyed by the slug form of their name.
+	 *
+	 * @return array<string, int>
+	 */
+	private function global_categories_by_name(): array {
+		$map = [];
+		foreach ( Container::get_instance()->get_category_repository()->findAllGlobal() as $cat ) {
+			if ( $cat->isTag() ) {
+				continue;
+			}
+			$map[ sanitize_title( $cat->name() ) ] ??= $cat->id();
+		}
+		return $map;
 	}
 }

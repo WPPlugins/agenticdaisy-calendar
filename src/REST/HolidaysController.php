@@ -243,7 +243,11 @@ class HolidaysController extends Controller {
 				allDay: true
 			);
 
-			$event_service->createEvent( $event, $this->get_current_actor() );
+			// Holidays belong to the system user, not to whoever adds them.
+			// Core refuses a non-admin creating an event owned by someone
+			// else, which would fail a custom role granted
+			// webcal_can_manage_holidays; the route has checked that already.
+			$event_service->createEvent( $event, $this->holiday_system_user() );
 
 			// Find it back to get ID
 			$event_repo  = $this->container->get_event_repository();
@@ -304,15 +308,7 @@ class HolidaysController extends Controller {
 			$action_svc = $this->container->get_event_action_service();
 			$event_repo = $this->container->get_event_repository();
 
-			// Virtual system user for global holidays
-			$system_user = new \WebCalendar\Core\Domain\Entity\User(
-				login: self::GLOBAL_CREATOR,
-				firstName: 'System',
-				lastName: 'Calendar',
-				email: 'system@example.com',
-				isAdmin: true,
-				isEnabled: true
-			);
+			$system_user = $this->holiday_system_user();
 
 			foreach ( $ics_list as $ics ) {
 				$import_svc->importIcal( $ics, $system_user );
@@ -353,6 +349,24 @@ class HolidaysController extends Controller {
 	}
 
 	/**
+	 * Virtual system user that owns global holidays.
+	 *
+	 * @return \WebCalendar\Core\Domain\Entity\User
+	 *
+	 * @psalm-suppress UnusedMethod -- Invoked via $this-> within this file; Psalm misses some self-calls.
+	 */
+	private function holiday_system_user(): \WebCalendar\Core\Domain\Entity\User {
+		return new \WebCalendar\Core\Domain\Entity\User(
+			login: self::GLOBAL_CREATOR,
+			firstName: 'System',
+			lastName: 'Calendar',
+			email: 'system@example.com',
+			isAdmin: true,
+			isEnabled: true
+		);
+	}
+
+	/**
 	 * Delete a holiday.
 	 */
 	public function delete_holiday( WP_REST_Request $request ): WP_REST_Response|WP_Error {
@@ -364,6 +378,8 @@ class HolidaysController extends Controller {
 			\WebCalendar\WP\Database\EventSideData::purge( $id );
 
 			return new WP_REST_Response( null, 204 );
+		} catch ( \DomainException $e ) {
+			return $this->delete_refused( $e );
 		} catch ( \Exception $e ) {
 			$this->get_logger()->error( 'REST Error in HolidaysController (delete_holiday): ' . $e->getMessage() );
 			return new WP_Error( 'webcal_error', $e->getMessage(), [ 'status' => 500 ] );

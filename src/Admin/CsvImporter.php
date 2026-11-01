@@ -415,8 +415,13 @@ class CsvImporter {
 			}
 
 			if ( $category !== null ) {
-				$category_service = $this->container->get_category_service();
-				$category_service->assignToEvent( $event->id(), $login, [ $category->id() ], $user );
+				// createEvent() leaves the entity at id 0; the category goes
+				// on the stored row.
+				$saved = $this->container->get_event_repository()->findByUidAndCreator( $event->uid(), $login );
+				if ( $saved !== null ) {
+					$category_service = $this->container->get_category_service();
+					$category_service->assignToEvent( $saved->id(), $login, [ $category->id() ], $user );
+				}
 			}
 		} catch ( \Exception $e ) {
 			$this->warnings[] = [

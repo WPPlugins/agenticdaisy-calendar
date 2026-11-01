@@ -564,7 +564,7 @@ final class WpdbTecReader implements TecReaderInterface {
 	 * shape yields nothing rather than a guess — a select whose choices we
 	 * invented would refuse the values the events actually hold.
 	 *
-	 * @param array<string, mixed> $field One definition from TEC's options.
+	 * @param array<mixed> $field One definition from TEC's options, unvalidated.
 	 * @return list<string>
 	 */
 	private static function field_options( array $field ): array {

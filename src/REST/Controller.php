@@ -122,6 +122,27 @@ abstract class Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * The response for a delete core refused.
+	 *
+	 * Core throws DomainException when an entry cannot go: it is missing
+	 * (EventNotFoundException), or it still has a ticket order holding
+	 * money, which must be cancelled or refunded first. Neither is a server
+	 * error.
+	 *
+	 * @param \DomainException $e The refusal.
+	 * @return \WP_Error
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- Called from subclasses via $this->.
+	 */
+	protected function delete_refused( \DomainException $e ): \WP_Error {
+		if ( $e instanceof \WebCalendar\Core\Domain\Exception\EventNotFoundException ) {
+			return new \WP_Error( 'webcal_not_found', $e->getMessage(), [ 'status' => 404 ] );
+		}
+
+		return new \WP_Error( 'webcal_conflict', $e->getMessage(), [ 'status' => 409 ] );
+	}
+
+	/**
 	 * Get the current WordPress user as a core User entity.
 	 *
 	 * @return User

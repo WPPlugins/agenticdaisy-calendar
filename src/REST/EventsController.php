@@ -267,7 +267,7 @@ class EventsController extends Controller {
                 ],
                 'category'   => [
                     'required'          => false,
-                    'sanitize_callback' => 'absint',
+                    'sanitize_callback' => 'sanitize_text_field',
                 ],
                 'search'     => [
                     'required'          => false,
@@ -1037,6 +1037,8 @@ class EventsController extends Controller {
             // an id the next new event will be handed; see EventSideData.
             \WebCalendar\WP\Database\EventSideData::purge( $id );
             return new WP_REST_Response(null, 204);
+        } catch ( \DomainException $e ) {
+            return $this->delete_refused( $e );
         } catch ( \Exception $e ) {
             $this->get_logger()->error( 'REST Error in EventsController (delete_event): ' . $e->getMessage() );
             return new WP_Error('webcal_error', $e->getMessage(), [
@@ -1212,10 +1214,14 @@ class EventsController extends Controller {
     private function apply_filter_bar( WP_REST_Request $request, array $events ) : array {
         $keyword = trim( $this->str( $request->get_param( 'search' ) ) );
         $tag_ids = $this->id_list( $request->get_param( 'tags' ) );
-        $category_ids = [];
         $category = $request->get_param( 'category' );
-        if ( !empty( $category ) && is_scalar( $category ) ) {
-            $category_ids[] = $this->int( $category );
+        $category_ids = $this->id_list( $category );
+        // Asked for categories but named none that exist: that is a filter
+        // matching nothing, not the absence of a filter. Read the other way,
+        // a shortcode naming a missing category showed the whole calendar.
+        $category_given = is_scalar( $category ) && '' !== trim( (string) $category );
+        if ( $category_given && [] === $category_ids ) {
+            return [];
         }
         // Venue and organizer filtering is a Starter+ feature. On the free
         // tier the controls are not rendered and the parameters are ignored,

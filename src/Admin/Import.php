@@ -833,7 +833,7 @@ class Import {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- nonce verified in render_ical_tab()
 			$update_existing = isset( $_POST['update_existing'] ) && '1' === $_POST['update_existing'];
 
-			$result = $import_svc->importIcal( $content, $user, $update_existing );
+			$result = ImportUidCollisions::fold( $import_svc->importIcal( $content, $user, $update_existing ) );
 
 			// Pro: sideload RFC 7986 IMAGE URLs into the WordPress Media Library.
 			// Gated as a Starter+ feature; free tier keeps the hotlinked URL fallback.

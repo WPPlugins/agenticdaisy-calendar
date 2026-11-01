@@ -2,7 +2,7 @@
 /**
  * @license MIT
  *
- * Modified by webcalendar on 28-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
+ * Modified by webcalendar on 31-October-2026 using {@see https://github.com/BrianHenryIE/strauss}.
  */
 
 declare(strict_types=1);

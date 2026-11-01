@@ -55,6 +55,43 @@ final class EventService
     }
 
     /**
+     * Entries that make $user busy within a range: the ones on their own
+     * calendar at every access level, plus other users' entries they are a
+     * participant on and have not rejected or deleted.
+     *
+     * Meant for free/busy answers such as booking slots, which reveal only
+     * that the time is taken. Never return these events to a viewer as-is:
+     * they include private entries.
+     */
+    public function getBusyEventsForUser(DateRange $range, User $user): EventCollection
+    {
+        $login = $user->login();
+        $busy = [];
+        $invited = [];
+        foreach ($this->eventRepository->findByDateRange($range, EventScope::administrative()) as $event) {
+            if ($event->createdBy() === $login) {
+                $busy[] = $event;
+            } else {
+                $invited[$event->id()->value()] = $event;
+            }
+        }
+
+        $declined = [ParticipantStatus::REJECTED->value, ParticipantStatus::DELETED->value];
+        $ids = array_map(static fn (Event $e): EventId => $e->id(), array_values($invited));
+        foreach ($this->eventRepository->getParticipantsBatch($ids) as $id => $logins) {
+            if (!in_array($login, $logins, true) || !isset($invited[$id])) {
+                continue;
+            }
+            $status = $this->eventRepository->getParticipantsWithStatus(new EventId($id))[$login] ?? null;
+            if (!in_array($status, $declined, true)) {
+                $busy[] = $invited[$id];
+            }
+        }
+
+        return new EventCollection($busy);
+    }
+
+    /**
      * Finds a single event by ID.
      */
     public function getEventById(EventId $id): ?Event
@@ -64,9 +101,29 @@ final class EventService
 
     /**
      * Persists a new event.
+     *
+     * The event must be new (id 0); changes to an existing event go through
+     * updateEvent(). Non-admins may only create events they own.
+     *
+     * @throws \InvalidArgumentException if the event already has an id.
+     * @throws AuthorizationException if a non-admin creates an event for
+     *   another user.
      */
     public function createEvent(Event $event, User $actor): void
     {
+        if ($event->id()->value() !== 0) {
+            throw new \InvalidArgumentException(
+                'createEvent requires a new event (id 0); use updateEvent'
+            );
+        }
+        if (!$actor->isAdmin() && $event->createdBy() !== $actor->login()) {
+            throw AuthorizationException::notSelf(
+                'create event',
+                $event->createdBy(),
+                $actor->login()
+            );
+        }
+
         $this->logger->info('Creating new event', [
             'uid' => $event->uid(),
             'name' => $event->name(),
@@ -89,6 +146,16 @@ final class EventService
         }
 
         $this->assertCanModify($existing, $actor, 'update event');
+        if (
+            !$actor->isAdmin()
+            && $event->createdBy() !== $existing->createdBy()
+        ) {
+            throw AuthorizationException::notOwner(
+                'reassign event',
+                $event->id()->value(),
+                $actor->login()
+            );
+        }
 
         $this->logger->info('Updating event', [
             'id' => $event->id()->value(),
@@ -103,6 +170,9 @@ final class EventService
      *
      * @throws EventNotFoundException if the event does not exist.
      * @throws AuthorizationException if the actor is not authorized.
+     * @throws \DomainException if the event still has a PENDING order or a
+     *         PAID order that took money; cancel or refund it first. Free
+     *         RSVPs do not block and are deleted with the event.
      */
     public function deleteEvent(EventId $id, User $actor): void
     {
@@ -262,6 +332,10 @@ final class EventService
     /**
      * Sets the status of a specific participant on an event.
      *
+     * Only the participant themself or an admin may change it, the same
+     * rule approveEvent() and rejectEvent() apply.
+     *
+     * @throws AuthorizationException if the actor is not the participant or admin.
      * @throws EventNotFoundException if the event does not exist.
      * @throws \InvalidArgumentException if the participant is not on the event.
      */
@@ -271,6 +345,9 @@ final class EventService
         ParticipantStatus $status,
         User $actor
     ): void {
+        // Checked first so the participant lookup below is not an oracle for
+        // callers who may not act for $login anyway.
+        $this->assertCanApproveForParticipant($login, $actor);
         $this->findEventOrFail($id);
 
         $existing = $this->eventRepository->getParticipantsWithStatus($id);

@@ -54,17 +54,17 @@
         },
         {
             "name": "craigk5n/webcalendar-core",
-            "version": "v4.17.3",
-            "version_normalized": "4.17.3.0",
+            "version": "v4.18.1",
+            "version_normalized": "4.18.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/craigk5n/webcalendar-core.git",
-                "reference": "2c92c14b611d4395f53de3923ee067d2343bb29e"
+                "reference": "64b1cd43ecaffb6723607dd69f55f21295b7e2ee"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/craigk5n/webcalendar-core/zipball/2c92c14b611d4395f53de3923ee067d2343bb29e",
-                "reference": "2c92c14b611d4395f53de3923ee067d2343bb29e",
+                "url": "https://api.github.com/repos/craigk5n/webcalendar-core/zipball/64b1cd43ecaffb6723607dd69f55f21295b7e2ee",
+                "reference": "64b1cd43ecaffb6723607dd69f55f21295b7e2ee",
                 "shasum": ""
             },
             "require": {
@@ -80,7 +80,7 @@
                 "squizlabs/php_codesniffer": "^3.7",
                 "vimeo/psalm": "^6.15"
             },
-            "time": "2026-10-27T23:28:47+00:00",
+            "time": "2026-10-30T18:28:39+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -142,7 +142,7 @@
                 "webcalendar"
             ],
             "support": {
-                "source": "https://github.com/craigk5n/webcalendar-core/tree/v4.17.3",
+                "source": "https://github.com/craigk5n/webcalendar-core/tree/v4.18.1",
                 "issues": "https://github.com/craigk5n/webcalendar-core/issues"
             },
             "install-path": "../craigk5n/webcalendar-core"

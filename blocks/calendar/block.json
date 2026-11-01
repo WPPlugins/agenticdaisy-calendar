@@ -19,6 +19,14 @@
       "type": "string",
       "default": "month"
     },
+    "listStart": {
+      "type": "string",
+      "enum": [
+        "month",
+        "today"
+      ],
+      "default": "month"
+    },
     "category": {
       "type": "string",
       "default": ""

@@ -115,7 +115,41 @@ const formatCalendarTime = (date) => {
 
 import { registerBlockType } from '@wordpress/blocks';
 import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
-import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField } from '@wordpress/components';
+import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField, CheckboxControl, BaseControl } from '@wordpress/components';
+import { parseCategoryIds, toggleCategoryId, inCategories } from './categoryList';
+
+/**
+ * Pick any number of categories; none ticked shows every category. The
+ * value is the blocks' comma-separated `category` attribute, so a block
+ * saved with one id from the old dropdown reads as that one box ticked.
+ */
+const CategoryChecklist = ({ categories, value, onChange }) => {
+    const selected = parseCategoryIds(value);
+    return (
+        <BaseControl
+            label={__('Categories', 'agenticdaisy-calendar')}
+            help={__('Leave all unticked to show every category.', 'agenticdaisy-calendar')}
+            __nextHasNoMarginBottom
+        >
+            {categories.length === 0 ? (
+                <p>{__('No categories yet.', 'agenticdaisy-calendar')}</p>
+            ) : categories.map((c) => (
+                <CheckboxControl
+                    key={c.id}
+                    label={c.name}
+                    checked={selected.includes(c.id)}
+                    onChange={() => onChange(toggleCategoryId(value, c.id))}
+                    __nextHasNoMarginBottom
+                />
+            ))}
+        </BaseControl>
+    );
+};
+
+/** The chosen categories' names, for the editor placeholder. */
+const categoryNames = (categories, value) => parseCategoryIds(value)
+    .map((id) => categories.find((c) => c.id === id)?.name || String(id))
+    .join(', ');
 import { __ } from '@wordpress/i18n';
 import metadata from '../blocks/calendar/block.json';
 import upcomingMetadata from '../blocks/upcoming-events/block.json';
@@ -138,10 +172,6 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
             .catch(() => {});
     }, []);
 
-    const categoryOptions = [
-        { label: __('All Categories', 'agenticdaisy-calendar'), value: '' },
-        ...categories.map(c => ({ label: c.name, value: String(c.id) })),
-    ];
 
     const formatMonthLabel = (val) => {
         if (!val) return __('Current month', 'agenticdaisy-calendar');
@@ -166,9 +196,18 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         onChange={(view) => setAttributes({ view })}
                     />
                     <SelectControl
-                        label={__('Category', 'agenticdaisy-calendar')}
+                        label={__('List View Starts', 'agenticdaisy-calendar')}
+                        help={__('Where the List view begins. "Today" shows the next 30 days and pages forward from there.', 'agenticdaisy-calendar')}
+                        value={attributes.listStart || 'month'}
+                        options={[
+                            { label: __('On the 1st of the month', 'agenticdaisy-calendar'), value: 'month' },
+                            { label: __('Today', 'agenticdaisy-calendar'), value: 'today' },
+                        ]}
+                        onChange={(listStart) => setAttributes({ listStart })}
+                    />
+                    <CategoryChecklist
+                        categories={categories}
                         value={attributes.category}
-                        options={categoryOptions}
                         onChange={(val) => setAttributes({ category: val })}
                     />
                     <TextControl
@@ -214,7 +253,7 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                 </div>
                 {attributes.category && (
                     <div style={{ marginTop: '6px', color: '#666' }}>
-                        {__('Category: ', 'agenticdaisy-calendar')} {categoryOptions.find(c => c.value === attributes.category)?.label || attributes.category}
+                        {__('Categories: ', 'agenticdaisy-calendar')} {categoryNames(categories, attributes.category)}
                     </div>
                 )}
                 <div style={{ marginTop: '6px', color: '#666' }}>
@@ -239,6 +278,10 @@ registerBlockType(metadata.name, {
         const filterAttr = attributes.showFilters === false
             ? { 'data-show-filters': 'false' }
             : {};
+        // Same rule: only a non-default list start is written.
+        const listStartAttr = attributes.listStart === 'today'
+            ? { 'data-list-start': 'today' }
+            : {};
         return (
             <div
                 {...blockProps}
@@ -249,6 +292,7 @@ registerBlockType(metadata.name, {
                 data-users={attributes.users}
                 data-show-categories={attributes.showCategories !== false ? 'true' : 'false'}
                 {...filterAttr}
+                {...listStartAttr}
             >
             </div>
         );
@@ -297,10 +341,8 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
             path: `/webcal/v1/events?start_date=${now.toISOString()}&end_date=${end.toISOString()}`
         }).then((data) => {
             let filtered = data;
-            if (attributes.category) {
-                const catId = parseInt(attributes.category, 10);
-                filtered = filtered.filter(e => e.category_id === catId);
-            }
+            const catIds = parseCategoryIds(attributes.category);
+            filtered = filtered.filter(e => inCategories(catIds, e));
             filtered.sort((a, b) => new Date(a.start) - new Date(b.start));
             filtered = filtered.slice(0, attributes.numberOfEvents);
             setEvents(filtered);
@@ -311,10 +353,6 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
         });
     }, [attributes.numberOfEvents, attributes.category, attributes.dateRange]);
 
-    const categoryOptions = [
-        { label: __('All Categories', 'agenticdaisy-calendar'), value: '' },
-        ...categories.map(c => ({ label: c.name, value: String(c.id) })),
-    ];
 
     const formatDate = (dateStr) => {
         const date = new Date(dateStr);
@@ -420,10 +458,9 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
                         ]}
                         onChange={(val) => setAttributes({ dateRange: val })}
                     />
-                    <SelectControl
-                        label={__('Category', 'agenticdaisy-calendar')}
+                    <CategoryChecklist
+                        categories={categories}
                         value={attributes.category}
-                        options={categoryOptions}
                         onChange={(val) => setAttributes({ category: val })}
                     />
                     <SelectControl

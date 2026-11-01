@@ -244,9 +244,16 @@ class SharedCalendarsController extends Controller {
 			$range,
 			\WebCalendar\Core\Domain\ValueObject\EventScope::administrative()->limitedToUsers( [ $login ] )
 		);
-		foreach ( $events as $event ) {
-			$event_service->deleteEvent( $event->id(), $this->get_current_actor() );
-			\WebCalendar\WP\Database\EventSideData::purge( $event->id()->value() );
+		// An entry with a ticket order holding money cannot go until it is
+		// cancelled or refunded; the calendar stays until then. Entries
+		// already deleted stay deleted.
+		try {
+			foreach ( $events as $event ) {
+				$event_service->deleteEvent( $event->id(), $this->get_current_actor() );
+				\WebCalendar\WP\Database\EventSideData::purge( $event->id()->value() );
+			}
+		} catch ( \DomainException $e ) {
+			return $this->delete_refused( $e );
 		}
 
 		$repo->delete( $login );

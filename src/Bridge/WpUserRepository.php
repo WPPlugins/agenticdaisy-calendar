@@ -66,13 +66,30 @@ class WpUserRepository implements UserRepositoryInterface {
 	/**
 	 * Deletes a user by their login.
 	 *
-	 * @param string $login User login.
+	 * The successor becomes WordPress's reassign target, so UserLifecycle
+	 * moves the deleted user's calendar rows to them. Without one (or when
+	 * it names no user, or the deleted user), the rows go to the tombstone
+	 * login as before.
+	 *
+	 * @param string      $login     User login.
+	 * @param string|null $successor Login to take over the user's calendar data.
 	 */
-	public function delete( string $login ): void {
+	#[\Override]
+	public function delete( string $login, ?string $successor = null ): void {
 		$wp_user = get_user_by( 'login', $login );
-		if ( $wp_user ) {
-			wp_delete_user( $wp_user->ID );
+		if ( ! $wp_user ) {
+			return;
 		}
+
+		$reassign = null;
+		if ( null !== $successor && $successor !== $login ) {
+			$heir = get_user_by( 'login', $successor );
+			if ( $heir ) {
+				$reassign = $heir->ID;
+			}
+		}
+
+		wp_delete_user( $wp_user->ID, $reassign );
 	}
 
 	/**

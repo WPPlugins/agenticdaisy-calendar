@@ -1,4 +1,4 @@
-import { render, useState, useEffect, useRef, useCallback } from '@wordpress/element';
+import { render, useState, useEffect, useRef, useCallback, useMemo } from '@wordpress/element';
 import Calendar from '@toast-ui/calendar';
 import '@toast-ui/calendar/dist/toastui-calendar.min.css';
 import './frontend.css';
@@ -6,6 +6,8 @@ import apiFetch from '@wordpress/api-fetch';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { formatPopupDetailDate } from './popupDate';
 import { buildAddEventUrl } from './addEventLink';
+import { normalizeListStart, listAnchor, stepListAnchor, listRangeParams, listTitle } from './listWindow';
+import { parseCategoryIds, inCategories } from './categoryList';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -444,7 +446,11 @@ const AgendaView = ({ events, loading }) => {
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters }) => {
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp }) => {
+    const listStart = normalizeListStart(listStartProp);
+    // The page's own category restriction (block attribute / shortcode),
+    // distinct from the legend, which the visitor toggles within it.
+    const categoryIds = useMemo(() => parseCategoryIds(category), [category]);
     const calendarRef = useRef(null);
     const containerRef = useRef(null);
     const allEventsRef = useRef([]);
@@ -488,13 +494,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             : new Date()
     );
     // For list view navigation (independent of Toast UI)
-    const [listDate, setListDate] = useState(() => {
-        if (initialMonth && /^\d{4}-\d{2}$/.test(initialMonth)) {
-            const [y, m] = initialMonth.split('-').map(Number);
-            return new Date(y, m - 1, 1);
-        }
-        return new Date();
-    });
+    const [listDate, setListDate] = useState(() => listAnchor(initialMonth, listStart));
 
     // Fetch categories once on mount (only if legend is enabled)
     useEffect(() => {
@@ -582,7 +582,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const updateTitle = (calendarOrDate, viewName) => {
         if (viewName === 'list') {
             const d = calendarOrDate instanceof Date ? calendarOrDate : new Date();
-            setTitle(new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(d));
+            setTitle(listTitle(d, listStart));
             return;
         }
         const calendar = calendarOrDate;
@@ -676,10 +676,9 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     }, [fetchEvents]);
 
     const fetchEventsForList = useCallback((date) => {
-        const start = new Date(date.getFullYear(), date.getMonth(), 1);
-        const end = new Date(date.getFullYear(), date.getMonth() + 1, 0, 23, 59, 59);
-        fetchEvents(start.toISOString(), end.toISOString());
-    }, [fetchEvents]);
+        const { start, end } = listRangeParams(date, listStart);
+        fetchEvents(start, end);
+    }, [fetchEvents, listStart]);
 
     /**
      * Apply Filter Bar facets and reload the visible range.
@@ -1050,7 +1049,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
     const handlePrev = useCallback(() => {
         if (currentView === 'list') {
-            const prev = new Date(listDate.getFullYear(), listDate.getMonth() - 1, 1);
+            const prev = stepListAnchor(listDate, listStart, -1);
             setListDate(prev);
             navigatedDateRef.current = prev;
             updateTitle(prev, 'list');
@@ -1061,11 +1060,11 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             updateTitle(calendarRef.current);
             fetchEventsFromCalendar(calendarRef.current);
         }
-    }, [currentView, listDate, fetchEventsForList, fetchEventsFromCalendar]);
+    }, [currentView, listDate, listStart, fetchEventsForList, fetchEventsFromCalendar]);
 
     const handleNext = useCallback(() => {
         if (currentView === 'list') {
-            const next = new Date(listDate.getFullYear(), listDate.getMonth() + 1, 1);
+            const next = stepListAnchor(listDate, listStart, 1);
             setListDate(next);
             navigatedDateRef.current = next;
             updateTitle(next, 'list');
@@ -1076,7 +1075,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             updateTitle(calendarRef.current);
             fetchEventsFromCalendar(calendarRef.current);
         }
-    }, [currentView, listDate, fetchEventsForList, fetchEventsFromCalendar]);
+    }, [currentView, listDate, listStart, fetchEventsForList, fetchEventsFromCalendar]);
 
     const handleToday = useCallback(() => {
         if (currentView === 'list') {
@@ -1216,9 +1215,11 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     canFilterByPlace={window.webcalData?.canFilterByPlace !== false}
                 />
             )}
-            {showCategories && !category && (
+            {/* One chosen category leaves nothing to toggle; several keep the
+                legend, offering only those. */}
+            {showCategories && categoryIds.length !== 1 && (
                 <CategoryLegend
-                    categories={categories}
+                    categories={categoryIds.length ? categories.filter(c => categoryIds.includes(c.id)) : categories}
                     hiddenCategories={hiddenCategories}
                     hasUncategorized={hasUncategorized}
                     hiddenLayers={hiddenLayers}
@@ -1299,10 +1300,8 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
 
         apiFetch({ path }).then((data) => {
             let filtered = data;
-            if (category) {
-                const catId = parseInt(category, 10);
-                filtered = filtered.filter(e => e.category_id === catId);
-            }
+            const catIds = parseCategoryIds(category);
+            filtered = filtered.filter(e => inCategories(catIds, e));
             filtered.sort((a, b) => new Date(a.start) - new Date(b.start));
             filtered = filtered.slice(0, numberOfEvents);
             setEvents(filtered);
@@ -1411,6 +1410,7 @@ const initCalendarElement = (el) => {
     const view = el.dataset.view || data.view || 'month';
     const category = el.dataset.category || data.category || '';
     const initialMonth = el.dataset.initialMonth || '';
+    const listStart = el.dataset.listStart || data.listStart || 'month';
     const users = el.dataset.users || data.users || '';
     const showCategories = el.dataset.showCategories !== 'false'
         && data.showCategories !== 'false'
@@ -1425,6 +1425,7 @@ const initCalendarElement = (el) => {
             category={category}
             user={data.user}
             initialMonth={initialMonth}
+            listStart={listStart}
             users={users}
             showCategories={showCategories}
             showFilters={showFilters}
