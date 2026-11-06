@@ -27,6 +27,18 @@
       ],
       "default": "month"
     },
+    "listMode": {
+      "type": "string",
+      "enum": [
+        "pages",
+        "continuous"
+      ],
+      "default": "pages"
+    },
+    "listHeight": {
+      "type": "string",
+      "default": ""
+    },
     "category": {
       "type": "string",
       "default": ""

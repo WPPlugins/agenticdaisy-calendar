@@ -8,6 +8,7 @@ import { formatPopupDetailDate } from './popupDate';
 import { buildAddEventUrl } from './addEventLink';
 import { normalizeListStart, listAnchor, stepListAnchor, listRangeParams, listTitle } from './listWindow';
 import { parseCategoryIds, inCategories } from './categoryList';
+import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } from './listFeed';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -359,8 +360,48 @@ const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hidden
     );
 };
 
+/**
+ * The end of a continuous list: loads the next window when it scrolls into
+ * view, or says the feed is complete.
+ *
+ * The trigger is a real button, so the feed works from the keyboard and
+ * where IntersectionObserver is missing; the observer just presses it for
+ * the visitor as they scroll. It watches the list's own scroll box when the
+ * list has a height limit, and the page otherwise.
+ */
+const FeedFooter = ({ status, onMore, scrollRootRef, endText }) => {
+    const sentinelRef = useRef(null);
+
+    useEffect(() => {
+        if (!status.hasMore || status.loadingMore || !sentinelRef.current
+            || typeof window.IntersectionObserver === 'undefined') {
+            return undefined;
+        }
+        const observer = new window.IntersectionObserver(
+            (entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) onMore();
+            },
+            { root: scrollRootRef.current || null, rootMargin: '200px 0px' }
+        );
+        observer.observe(sentinelRef.current);
+        return () => observer.disconnect();
+    }, [status.hasMore, status.loadingMore, onMore, scrollRootRef]);
+
+    if (status.loadingMore) {
+        return <div className="webcal-agenda__more" role="status">{__('Loading more events…', 'agenticdaisy-calendar')}</div>;
+    }
+    if (status.hasMore) {
+        return (
+            <div ref={sentinelRef} className="webcal-agenda__more">
+                <button type="button" className="button" onClick={onMore}>{__('Load more events', 'agenticdaisy-calendar')}</button>
+            </div>
+        );
+    }
+    return <div className="webcal-agenda__end">{endText}</div>;
+};
+
 /** Agenda/list view — chronological event list grouped by date. */
-const AgendaView = ({ events, loading }) => {
+const AgendaView = ({ events, loading, footer = null, emptyText }) => {
     const [expandedId, setExpandedId] = useState(null);
 
     if (loading) {
@@ -373,7 +414,14 @@ const AgendaView = ({ events, loading }) => {
     }
 
     if (!events || events.length === 0) {
-        return <div className="webcal-agenda__empty">{__('No events in this period.', 'agenticdaisy-calendar')}</div>;
+        return (
+            <>
+                {emptyText !== '' && (
+                    <div className="webcal-agenda__empty">{emptyText || __('No events in this period.', 'agenticdaisy-calendar')}</div>
+                )}
+                {footer}
+            </>
+        );
     }
 
     // Sort events chronologically
@@ -442,12 +490,22 @@ const AgendaView = ({ events, loading }) => {
                     })}
                 </div>
             ))}
+            {footer}
         </div>
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp }) => {
-    const listStart = normalizeListStart(listStartProp);
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp }) => {
+    // A continuous list starts today and appends 30-day windows; a paged one
+    // shows one window (a month, or 30 days) at a time.
+    const continuous = normalizeListMode(listModeProp) === 'continuous';
+    const listStart = continuous ? 'today' : normalizeListStart(listStartProp);
+    const listHeight = normalizeListHeight(listHeightProp);
+    const listScrollRef = useRef(null);
+    // Where the feed began and the anchor of the next window to load.
+    const feedRef = useRef({ start: null, next: null });
+    const loadingMoreRef = useRef(false);
+    const [feedStatus, setFeedStatus] = useState({ hasMore: false, loadingMore: false });
     // The page's own category restriction (block attribute / shortcode),
     // distinct from the legend, which the visitor toggles within it.
     const categoryIds = useMemo(() => parseCategoryIds(category), [category]);
@@ -582,7 +640,10 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const updateTitle = (calendarOrDate, viewName) => {
         if (viewName === 'list') {
             const d = calendarOrDate instanceof Date ? calendarOrDate : new Date();
-            setTitle(listTitle(d, listStart));
+            setTitle(continuous
+                /* translators: %s: the date a continuous event list starts from. */
+                ? sprintf(__('From %s', 'agenticdaisy-calendar'), new Intl.DateTimeFormat(undefined, { month: 'long', day: 'numeric', year: 'numeric' }).format(d))
+                : listTitle(d, listStart));
             return;
         }
         const calendar = calendarOrDate;
@@ -593,9 +654,12 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         setTitle(new Intl.DateTimeFormat(undefined, options).format(date.toDate()));
     };
 
-    const fetchEvents = useCallback((startISO, endISO) => {
+    const fetchEvents = useCallback((startISO, endISO, { append = false } = {}) => {
         const seq = ++fetchSeqRef.current;
-        currentRangeRef.current = { start: startISO, end: endISO };
+        // An appended window extends the range the list covers (exports use it).
+        currentRangeRef.current = append
+            ? { start: currentRangeRef.current.start, end: endISO }
+            : { start: startISO, end: endISO };
         let basePath = `/webcal/v1/events?start_date=${startISO}&end_date=${endISO}`;
         if (users) {
             basePath += `&users=${encodeURIComponent(users)}`;
@@ -614,7 +678,16 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             basePath += `&organizer=${encodeURIComponent(active.organizer)}`;
         }
 
-        setLoading(true);
+        if (append) {
+            setFeedStatus((prev) => ({ ...prev, loadingMore: true }));
+        } else {
+            setLoading(true);
+        }
+        const finishFeed = () => {
+            loadingMoreRef.current = false;
+            const { start, next } = feedRef.current;
+            setFeedStatus({ hasMore: continuous && start !== null && feedHasMore(start, next), loadingMore: false });
+        };
 
         // Fetch with parse:false to access pagination headers, then auto-fetch remaining pages.
         apiFetch({ path: basePath, parse: false }).then(async (response) => {
@@ -640,22 +713,31 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             if (seq !== fetchSeqRef.current) {
                 return;
             }
-            allEventsRef.current = data;
-            setListEvents(data);
-            setHasUncategorized(data.some(e => e.category_id == null));
+            const shown = append ? mergeFeedEvents(allEventsRef.current, data) : data;
+            allEventsRef.current = shown;
+            setListEvents(shown);
+            setHasUncategorized(shown.some(e => e.category_id == null));
             if (calendarRef.current && currentView !== 'list') {
-                renderFilteredEvents(data, hiddenCategoriesRef.current, searchTermRef.current);
+                renderFilteredEvents(shown, hiddenCategoriesRef.current, searchTermRef.current);
             }
             setLoading(false);
+            finishFeed();
         }).catch(() => {
             if (seq !== fetchSeqRef.current) {
+                return;
+            }
+            if (append) {
+                // Keep what is shown; the Load more button stays to retry.
+                loadingMoreRef.current = false;
+                setFeedStatus((prev) => ({ ...prev, loadingMore: false }));
                 return;
             }
             allEventsRef.current = [];
             setListEvents([]);
             setLoading(false);
+            finishFeed();
         });
-    }, [users, category, currentView, renderFilteredEvents]);
+    }, [users, category, currentView, continuous, renderFilteredEvents]);
 
     const fetchEventsFromCalendar = useCallback((calendar) => {
         // Fetch by the calendar's *local* visible-day boundaries, not UTC
@@ -675,10 +757,28 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         fetchEvents(start, end);
     }, [fetchEvents]);
 
-    const fetchEventsForList = useCallback((date) => {
+    const fetchEventsForList = useCallback((date, { append = false } = {}) => {
         const { start, end } = listRangeParams(date, listStart);
-        fetchEvents(start, end);
-    }, [fetchEvents, listStart]);
+        if (continuous) {
+            if (!append) {
+                feedRef.current.start = date;
+                loadingMoreRef.current = false;
+                if (listScrollRef.current) listScrollRef.current.scrollTop = 0;
+            }
+            feedRef.current.next = stepListAnchor(date, 'today', 1);
+        }
+        fetchEvents(start, end, { append });
+    }, [fetchEvents, listStart, continuous]);
+
+    /** Append the next 30 days to a continuous list, unless one is loading or the horizon is reached. */
+    const loadMoreList = useCallback(() => {
+        const { start, next } = feedRef.current;
+        if (!continuous || loadingMoreRef.current || start === null || !feedHasMore(start, next)) {
+            return;
+        }
+        loadingMoreRef.current = true;
+        fetchEventsForList(next, { append: true });
+    }, [continuous, fetchEventsForList]);
 
     /**
      * Apply Filter Bar facets and reload the visible range.
@@ -690,11 +790,16 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     const applyFilters = useCallback((next) => {
         filtersRef.current = next;
         setFilters(next);
+        // A continuous list starts again from its first window.
+        if (continuous && currentView === 'list' && feedRef.current.start) {
+            fetchEventsForList(feedRef.current.start);
+            return;
+        }
         const { start, end } = currentRangeRef.current;
         if (start && end) {
             fetchEvents(start, end);
         }
-    }, [fetchEvents]);
+    }, [fetchEvents, fetchEventsForList, continuous, currentView]);
 
     // Initialize Toast UI calendar for non-list views
     useEffect(() => {
@@ -1048,6 +1153,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     }, []);
 
     const handlePrev = useCallback(() => {
+        if (currentView === 'list' && continuous) return;
         if (currentView === 'list') {
             const prev = stepListAnchor(listDate, listStart, -1);
             setListDate(prev);
@@ -1060,9 +1166,10 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             updateTitle(calendarRef.current);
             fetchEventsFromCalendar(calendarRef.current);
         }
-    }, [currentView, listDate, listStart, fetchEventsForList, fetchEventsFromCalendar]);
+    }, [currentView, listDate, listStart, continuous, fetchEventsForList, fetchEventsFromCalendar]);
 
     const handleNext = useCallback(() => {
+        if (currentView === 'list' && continuous) return;
         if (currentView === 'list') {
             const next = stepListAnchor(listDate, listStart, 1);
             setListDate(next);
@@ -1075,7 +1182,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             updateTitle(calendarRef.current);
             fetchEventsFromCalendar(calendarRef.current);
         }
-    }, [currentView, listDate, listStart, fetchEventsForList, fetchEventsFromCalendar]);
+    }, [currentView, listDate, listStart, continuous, fetchEventsForList, fetchEventsFromCalendar]);
 
     const handleToday = useCallback(() => {
         if (currentView === 'list') {
@@ -1144,8 +1251,12 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         <div className="webcal-frontend-container">
             <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
                 <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
-                <button className="button" onClick={handlePrev}>&lt;</button>
-                <button className="button" onClick={handleNext}>&gt;</button>
+                {!(continuous && currentView === 'list') && (
+                    <>
+                        <button className="button" onClick={handlePrev}>&lt;</button>
+                        <button className="button" onClick={handleNext}>&gt;</button>
+                    </>
+                )}
                 <h2 className="webcal-frontend-title" style={{ margin: 0 }}>{title}</h2>
                 <div style={{ flexGrow: 1 }}></div>
                 <button
@@ -1232,7 +1343,26 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 />
             )}
             {currentView === 'list' ? (
-                <AgendaView events={filteredListEvents} loading={loading} />
+                <div
+                    ref={listScrollRef}
+                    className={`webcal-agenda-scroll${listHeight ? ' webcal-agenda-scroll--limited' : ''}`}
+                    style={listHeight ? { maxHeight: listHeight, overflowY: 'auto' } : undefined}
+                    {...(listHeight ? { tabIndex: 0, role: 'region', 'aria-label': __('Events', 'agenticdaisy-calendar') } : {})}
+                >
+                    <AgendaView
+                        events={filteredListEvents}
+                        loading={loading}
+                        emptyText={continuous && feedStatus.hasMore ? '' : (continuous ? __('No upcoming events in the next 12 months.', 'agenticdaisy-calendar') : undefined)}
+                        footer={continuous && (feedStatus.hasMore || filteredListEvents.length > 0) ? (
+                            <FeedFooter
+                                status={feedStatus}
+                                onMore={loadMoreList}
+                                scrollRootRef={listScrollRef}
+                                endText={__('That is everything for the next 12 months.', 'agenticdaisy-calendar')}
+                            />
+                        ) : null}
+                    />
+                </div>
             ) : (
                 <div className="webcal-frontend-calendar-wrapper">
                     <div ref={containerRef} style={{ height: '600px' }}></div>
@@ -1283,7 +1413,8 @@ const EventAttachments = ({ attachments }) => {
     );
 };
 
-const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, showTime, showLocation, showDescription, layout, users }) => {
+const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, showTime, showLocation, showDescription, layout, users, maxHeight: maxHeightProp }) => {
+    const maxHeight = normalizeListHeight(maxHeightProp);
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
     const [expandedId, setExpandedId] = useState(null);
@@ -1326,7 +1457,11 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
     };
 
     return (
-        <ul className={`webcal-upcoming-events ${isCompact ? 'webcal-upcoming-events--compact' : ''}`}>
+        <ul
+            className={`webcal-upcoming-events ${isCompact ? 'webcal-upcoming-events--compact' : ''}${maxHeight ? ' webcal-upcoming-events--limited' : ''}`}
+            style={maxHeight ? { maxHeight } : undefined}
+            {...(maxHeight ? { tabIndex: 0, 'aria-label': __('Upcoming events', 'agenticdaisy-calendar') } : {})}
+        >
             {events.map((event) => {
                 const eventKey = `${event.id}-${event.start}`;
                 const isExpanded = expandedId === eventKey;
@@ -1411,6 +1546,8 @@ const initCalendarElement = (el) => {
     const category = el.dataset.category || data.category || '';
     const initialMonth = el.dataset.initialMonth || '';
     const listStart = el.dataset.listStart || data.listStart || 'month';
+    const listMode = el.dataset.listMode || data.listMode || 'pages';
+    const listHeight = el.dataset.listHeight || data.listHeight || '';
     const users = el.dataset.users || data.users || '';
     const showCategories = el.dataset.showCategories !== 'false'
         && data.showCategories !== 'false'
@@ -1426,6 +1563,8 @@ const initCalendarElement = (el) => {
             user={data.user}
             initialMonth={initialMonth}
             listStart={listStart}
+            listMode={listMode}
+            listHeight={listHeight}
             users={users}
             showCategories={showCategories}
             showFilters={showFilters}
@@ -1453,6 +1592,7 @@ const initUpcomingElement = (el) => {
             showDescription={el.dataset.showDescription === 'true'}
             layout={el.dataset.layout || 'list'}
             users={el.dataset.users || ''}
+            maxHeight={el.dataset.maxHeight || ''}
         />,
         el
     );

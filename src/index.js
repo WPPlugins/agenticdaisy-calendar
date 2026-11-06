@@ -117,6 +117,7 @@ import { registerBlockType } from '@wordpress/blocks';
 import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
 import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField, CheckboxControl, BaseControl } from '@wordpress/components';
 import { parseCategoryIds, toggleCategoryId, inCategories } from './categoryList';
+import { normalizeListHeight } from './listFeed';
 
 /**
  * Pick any number of categories; none ticked shows every category. The
@@ -196,6 +197,26 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         onChange={(view) => setAttributes({ view })}
                     />
                     <SelectControl
+                        label={__('List View Loads', 'agenticdaisy-calendar')}
+                        help={__('"Continuously" starts today and keeps loading events as visitors scroll, for up to a year.', 'agenticdaisy-calendar')}
+                        value={attributes.listMode || 'pages'}
+                        options={[
+                            { label: __('One page at a time', 'agenticdaisy-calendar'), value: 'pages' },
+                            { label: __('Continuously as you scroll', 'agenticdaisy-calendar'), value: 'continuous' },
+                        ]}
+                        onChange={(listMode) => setAttributes({ listMode })}
+                    />
+                    <TextControl
+                        label={__('List Height', 'agenticdaisy-calendar')}
+                        help={attributes.listHeight && !normalizeListHeight(attributes.listHeight)
+                            ? __('Use a number with px, em, rem or vh, e.g. 500px. This value is ignored.', 'agenticdaisy-calendar')
+                            : __('Limit the List view to this height, with a scrollbar (e.g. 500px). Leave empty for no limit.', 'agenticdaisy-calendar')}
+                        value={attributes.listHeight || ''}
+                        onChange={(listHeight) => setAttributes({ listHeight })}
+                        placeholder="500px"
+                    />
+                    {attributes.listMode !== 'continuous' && (
+                    <SelectControl
                         label={__('List View Starts', 'agenticdaisy-calendar')}
                         help={__('Where the List view begins. "Today" shows the next 30 days and pages forward from there.', 'agenticdaisy-calendar')}
                         value={attributes.listStart || 'month'}
@@ -205,6 +226,7 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         ]}
                         onChange={(listStart) => setAttributes({ listStart })}
                     />
+                    )}
                     <CategoryChecklist
                         categories={categories}
                         value={attributes.category}
@@ -282,6 +304,11 @@ registerBlockType(metadata.name, {
         const listStartAttr = attributes.listStart === 'today'
             ? { 'data-list-start': 'today' }
             : {};
+        const listModeAttr = attributes.listMode === 'continuous'
+            ? { 'data-list-mode': 'continuous' }
+            : {};
+        const listHeight = normalizeListHeight(attributes.listHeight);
+        const listHeightAttr = listHeight ? { 'data-list-height': listHeight } : {};
         return (
             <div
                 {...blockProps}
@@ -293,6 +320,8 @@ registerBlockType(metadata.name, {
                 data-show-categories={attributes.showCategories !== false ? 'true' : 'false'}
                 {...filterAttr}
                 {...listStartAttr}
+                {...listModeAttr}
+                {...listHeightAttr}
             >
             </div>
         );
@@ -445,7 +474,16 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
                         value={attributes.numberOfEvents}
                         onChange={(val) => setAttributes({ numberOfEvents: val })}
                         min={1}
-                        max={20}
+                        max={50}
+                    />
+                    <TextControl
+                        label={__('Maximum Height', 'agenticdaisy-calendar')}
+                        help={attributes.maxHeight && !normalizeListHeight(attributes.maxHeight)
+                            ? __('Use a number with px, em, rem or vh, e.g. 400px. This value is ignored.', 'agenticdaisy-calendar')
+                            : __('Limit the list to this height, with a scrollbar (e.g. 400px). Leave empty for no limit.', 'agenticdaisy-calendar')}
+                        value={attributes.maxHeight || ''}
+                        onChange={(maxHeight) => setAttributes({ maxHeight })}
+                        placeholder="400px"
                     />
                     <SelectControl
                         label={__('Date Range', 'agenticdaisy-calendar')}
@@ -525,6 +563,10 @@ registerBlockType(upcomingMetadata.name, {
     edit: UpcomingEventsEdit,
     save: ({ attributes }) => {
         const blockProps = useBlockProps.save();
+        // Written only when set, so blocks saved before this attribute keep
+        // their exact stored markup and still validate.
+        const maxHeight = normalizeListHeight(attributes.maxHeight);
+        const maxHeightAttr = maxHeight ? { 'data-max-height': maxHeight } : {};
         return (
             <div
                 {...blockProps}
@@ -538,6 +580,7 @@ registerBlockType(upcomingMetadata.name, {
                 data-show-description={attributes.showDescription}
                 data-layout={attributes.layout}
                 data-users={attributes.users}
+                {...maxHeightAttr}
             >
             </div>
         );

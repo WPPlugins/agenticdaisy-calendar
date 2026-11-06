@@ -745,6 +745,33 @@ div.webcal-upcoming-event__description {
     margin-bottom: 4px;
 }
 
+/* List height limit: the events scroll inside the box; the date headers
+   above stay sticky within it. */
+.webcal-agenda-scroll--limited {
+    border: 1px solid #dcdcde;
+    border-radius: 4px;
+    overscroll-behavior: contain;
+}
+
+.webcal-agenda-scroll--limited:focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 2px;
+}
+
+/* Continuous list: the "Load more" trigger and the end of the feed. */
+.webcal-agenda__more,
+.webcal-agenda__end {
+    padding: 12px;
+    text-align: center;
+    color: #50575e;
+    font-size: 0.875rem;
+}
+
+.webcal-upcoming-events--limited {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 .webcal-agenda__date-header {
     position: sticky;
     top: 0;

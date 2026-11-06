@@ -34,6 +34,8 @@ class Shortcode {
 				'show_filters'    => 'true',
 				'initial_month'   => '',
 				'list_start'      => 'month',
+				'list_mode'       => 'pages',
+				'list_height'     => '',
 			],
 			$atts,
 			'webcalendar'
@@ -49,6 +51,9 @@ class Shortcode {
 
 		// Where List view begins: the 1st of the month (default) or today.
 		$list_start = 'today' === $atts['list_start'] ? 'today' : 'month';
+		// Continuous: List view keeps loading upcoming events as you scroll.
+		$list_mode   = 'continuous' === $atts['list_mode'] ? 'continuous' : 'pages';
+		$list_height = self::list_height( $atts['list_height'] );
 
 		[ $category, $unknown_categories ] = $this->resolve_categories( $atts['category'] );
 
@@ -69,6 +74,8 @@ class Shortcode {
 				'canFilterByPlace' => \webcal_feature_available( 'filter_by_place' ),
 				'initialMonth'     => $initial_month,
 				'listStart'        => $list_start,
+				'listMode'         => $list_mode,
+				'listHeight'       => $list_height,
 				'nonce'            => wp_create_nonce( 'wp_rest' ),
 				'apiUrl'           => get_rest_url( null, 'webcal/v1' ),
 			]
@@ -90,14 +97,16 @@ class Shortcode {
 
 		return wp_kses(
 			$notice . sprintf(
-				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-list-start="%s"></div>',
+				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-list-start="%s" data-list-mode="%s" data-list-height="%s"></div>',
 				esc_attr( $atts['view'] ),
 				esc_attr( $category ),
 				esc_attr( $initial_month ),
 				esc_attr( sanitize_text_field( $atts['users'] ) ),
 				esc_attr( $atts['show_categories'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $atts['show_filters'] !== 'false' ? 'true' : 'false' ),
-				esc_attr( $list_start )
+				esc_attr( $list_start ),
+				esc_attr( $list_mode ),
+				esc_attr( $list_height )
 			),
 			[
 				'p'   => [
@@ -112,6 +121,8 @@ class Shortcode {
 					'data-show-categories' => [],
 					'data-show-filters'    => [],
 					'data-list-start'      => [],
+					'data-list-mode'       => [],
+					'data-list-height'     => [],
 				],
 			]
 		);
@@ -174,5 +185,20 @@ class Shortcode {
 			$map[ sanitize_title( $cat->name() ) ] ??= $cat->id();
 		}
 		return $map;
+	}
+
+	/**
+	 * A list height the browser can use as-is ("500px"), or '' for none.
+	 *
+	 * The value becomes inline CSS, so only a positive number (at most four
+	 * digits, two decimals) with px, em, rem or vh is kept; the same rule as
+	 * src/listFeed.js. Anything else could carry a second declaration.
+	 */
+	private static function list_height( string $raw ): string {
+		$value = strtolower( trim( $raw ) );
+		if ( 1 !== preg_match( '/^(\d{1,4}(?:\.\d{1,2})?)(px|em|rem|vh)$/', $value, $m ) || (float) $m[1] <= 0 ) {
+			return '';
+		}
+		return $value;
 	}
 }

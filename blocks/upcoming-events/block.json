@@ -47,6 +47,10 @@
         "users": {
             "type": "string",
             "default": ""
+        },
+        "maxHeight": {
+            "type": "string",
+            "default": ""
         }
     },
     "textdomain": "agenticdaisy-calendar",

@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -244,6 +244,11 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.7 =
+* New: **A continuous event feed.** In the WebCalendar block, set **List View Loads** to **Continuously as you scroll** (or use `[webcalendar view="list" list_mode="continuous"]`). The list starts today and keeps loading events as visitors scroll, up to a year ahead, with the category and tag filters still available.
+* New: **Keep the list in a box with a scrollbar.** Set **List Height** on the WebCalendar block (or `list_height="500px"` on the shortcode); the toolbar and filters stay above the box. The Upcoming Events block has a **Maximum Height** setting too.
+* Improved: The Upcoming Events block can now show up to 50 events (was 20).
+
 = 1.4.6 =
 * New: **List view can start today.** In the WebCalendar block, set **List View Starts** to **Today** (or add `list_start="today"` to the `[webcalendar]` shortcode) to show the next 30 days from today, with Next and Previous moving 30 days at a time. Visitors keep the category and tag filters. Existing calendars still start on the 1st of the month.
 * New: **Show several categories on one calendar.** Tick any number of categories in the WebCalendar and Upcoming Events blocks, or list them in the shortcode by number or name: `[webcalendar category="Meetings, Workshops"]`. On the calendar, visitors can then switch between just those categories.
@@ -457,6 +462,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.7 =
+Adds a continuous event feed that keeps loading as visitors scroll, and a height limit with a scrollbar for List view and Upcoming Events.
 
 = 1.4.6 =
 List view can start today, one calendar can show several chosen categories, and the calendar library gets a security update. Also fixes the shortcode showing every event for an unknown category name.
