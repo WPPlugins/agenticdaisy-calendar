@@ -256,6 +256,8 @@ class Activator {
 			}
 		}
 
+		self::grant_contributor_capabilities();
+
 		$subscriber = get_role( 'subscriber' );
 		if ( $subscriber ) {
 			$subscriber_caps = [
@@ -266,6 +268,25 @@ class Activator {
 			foreach ( $subscriber_caps as $cap ) {
 				$subscriber->add_cap( $cap );
 			}
+		}
+	}
+
+	/**
+	 * Let contributors view the calendar and submit events for approval.
+	 *
+	 * Contributor is WordPress's own "may submit, may not publish" role, yet
+	 * it was the one standard role left without webcal_can_submit. Separate
+	 * from register_capabilities() so the 1.6.2 migration can grant exactly
+	 * this on existing sites without re-adding capabilities a site owner
+	 * removed from other roles.
+	 */
+	public static function grant_contributor_capabilities(): void {
+		$contributor = get_role( 'contributor' );
+		if ( ! $contributor ) {
+			return;
+		}
+		foreach ( [ 'webcal_can_view', 'webcal_can_view_calendar', 'webcal_can_submit' ] as $cap ) {
+			$contributor->add_cap( $cap );
 		}
 	}
 }

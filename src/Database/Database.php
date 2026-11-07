@@ -22,8 +22,11 @@ class Database {
 	 * indexed on their first 191 characters, so both tables create where
 	 * InnoDB caps keys at 767 bytes. The bump sends sites that never got those
 	 * tables back through dbDelta.
+	 *
+	 * 1.6.2: contributors get webcal_can_view, webcal_can_view_calendar and
+	 * webcal_can_submit, so they can use the front-end submission form.
 	 */
-	const DB_VERSION = '1.6.1';
+	const DB_VERSION = '1.6.2';
 
 	/**
 	 * Option holding tables the database refused, by name, with its error.
@@ -157,6 +160,13 @@ class Database {
 		// them back through costs one SHOW COLUMNS per column.
 		if ( version_compare( $from_version, '1.5.1', '<' ) ) {
 			$this->add_parity_columns( $wpdb );
+		}
+
+		// Contributors could not submit events: the one standard role
+		// register_capabilities() left out. Grants only that role's
+		// capabilities, so nothing removed from other roles comes back.
+		if ( version_compare( $from_version, '1.6.2', '<' ) ) {
+			\WebCalendar\WP\Activator::grant_contributor_capabilities();
 		}
 	}
 

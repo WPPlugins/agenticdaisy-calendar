@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -244,6 +244,9 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.8 =
+* Fix: **Contributors can now submit events** through the front-end Submit Event form (paid plans). They were told "You do not have permission to submit events". Contributors can view the calendar and submit events for an administrator to approve; existing sites get this automatically on update.
+
 = 1.4.7 =
 * New: **A continuous event feed.** In the WebCalendar block, set **List View Loads** to **Continuously as you scroll** (or use `[webcalendar view="list" list_mode="continuous"]`). The list starts today and keeps loading events as visitors scroll, up to a year ahead, with the category and tag filters still available.
 * New: **Keep the list in a box with a scrollbar.** Set **List Height** on the WebCalendar block (or `list_height="500px"` on the shortcode); the toolbar and filters stay above the box. The Upcoming Events block has a **Maximum Height** setting too.
@@ -462,6 +465,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.8 =
+Contributors can now submit events through the front-end Submit Event form.
 
 = 1.4.7 =
 Adds a continuous event feed that keeps loading as visitors scroll, and a height limit with a scrollbar for List view and Upcoming Events.
