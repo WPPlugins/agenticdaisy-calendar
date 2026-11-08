@@ -115,7 +115,8 @@ const buildShareLinks = (event) => {
  */
 const buildMapLink = (event) => {
     const location = event.location || '';
-    if (!location) return '';
+    // Map Provider "None" (Settings): the location is shown as text only.
+    if (!location || window.webcalApiSettings?.mapProvider === 'none') return '';
     const encoded = encodeURIComponent(location);
     if (window.webcalApiSettings?.mapProvider === 'google' && window.webcalApiSettings?.googleMapsApiKey) {
         const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
@@ -495,7 +496,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText }) => {
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp }) => {
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp, showToolbar = true }) => {
     // A continuous list starts today and appends 30-day windows; a paged one
     // shows one window (a month, or 30 days) at a time.
     const continuous = normalizeListMode(listModeProp) === 'continuous';
@@ -1026,7 +1027,10 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             }
             footerHtml += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
             footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: matchedEvent.location || '', title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
-            footerHtml += buildShareLinks({ raw: { eventUrl: matchedEvent.url }, title: matchedEvent.title });
+            // Settings > Share Links in Popups; the event's page keeps them regardless.
+            if (window.webcalApiSettings?.popupShareLinks !== 'no') {
+                footerHtml += buildShareLinks({ raw: { eventUrl: matchedEvent.url }, title: matchedEvent.title });
+            }
             footerHtml += '</div>';
             detailSection.insertAdjacentHTML('afterend', footerHtml);
         };
@@ -1201,6 +1205,9 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
     // Keyboard shortcuts: arrows navigate, T = today
     useEffect(() => {
+        // No toolbar, no navigation: the shortcuts would change a calendar
+        // whose visitor has no buttons to see or undo it with.
+        if (!showToolbar) return undefined;
         const handleKeyDown = (e) => {
             const tag = document.activeElement?.tagName;
             if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
@@ -1225,7 +1232,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         };
         document.addEventListener('keydown', handleKeyDown);
         return () => document.removeEventListener('keydown', handleKeyDown);
-    }, [handlePrev, handleNext, handleToday]);
+    }, [handlePrev, handleNext, handleToday, showToolbar]);
 
     const filteredListEvents = filterEventsForList(listEvents, hiddenCategories, searchTerm);
 
@@ -1249,73 +1256,75 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
     return (
         <div className="webcal-frontend-container">
-            <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
-                <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
-                {!(continuous && currentView === 'list') && (
-                    <>
-                        <button className="button" onClick={handlePrev}>&lt;</button>
-                        <button className="button" onClick={handleNext}>&gt;</button>
-                    </>
-                )}
-                <h2 className="webcal-frontend-title" style={{ margin: 0 }}>{title}</h2>
-                <div style={{ flexGrow: 1 }}></div>
-                <button
-                    className="button webcal-export-button"
-                    onClick={() => handleExport('export')}
-                    title={__('Download visible events as .ics file', 'agenticdaisy-calendar')}
-                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
-                >
-                    <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
-                </button>
-                <button
-                    className="button webcal-print-button"
-                    onClick={() => window.print()}
-                    title={__('Print calendar', 'agenticdaisy-calendar')}
-                    style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
-                >
-                    <PrintIcon />{__('Print', 'agenticdaisy-calendar')}
-                </button>
-                {window.webcalApiSettings?.canEdit && (
-                    <a
-                        className="button button-primary webcal-add-event-button"
-                        href={buildAddEventUrl(window.webcalApiSettings.adminEventsUrl, { returnUrl: window.location.href })}
-                        // Pick up the day in view at the last moment, so the
-                        // form opens on the week or month the editor is
-                        // looking at. Mouse-down and focus both come before
-                        // any click, middle-click or "open in new tab".
-                        onMouseDown={refreshAddEventHref}
-                        onFocus={refreshAddEventHref}
-                        title={__('Add a new event', 'agenticdaisy-calendar')}
-                        style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px', padding: '4px 12px', backgroundColor: '#2271b1', color: '#fff', borderRadius: '3px', textDecoration: 'none', border: '1px solid #2271b1', cursor: 'pointer' }}
+            {showToolbar && (
+                <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
+                    <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
+                    {!(continuous && currentView === 'list') && (
+                        <>
+                            <button className="button" onClick={handlePrev}>&lt;</button>
+                            <button className="button" onClick={handleNext}>&gt;</button>
+                        </>
+                    )}
+                    <h2 className="webcal-frontend-title" style={{ margin: 0 }}>{title}</h2>
+                    <div style={{ flexGrow: 1 }}></div>
+                    <button
+                        className="button webcal-export-button"
+                        onClick={() => handleExport('export')}
+                        title={__('Download visible events as .ics file', 'agenticdaisy-calendar')}
+                        style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
                     >
-                        <PlusIcon />{__('Add Event', 'agenticdaisy-calendar')}
-                    </a>
-                )}
-                <input
-                    type="text"
-                    className="webcal-search-input"
-                    placeholder={__('Search events...', 'agenticdaisy-calendar')}
-                    value={searchTerm}
-                    onChange={(e) => {
-                        setSearchTerm(e.target.value);
-                        searchTermRef.current = e.target.value;
-                        if (currentView !== 'list') {
-                            renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, e.target.value);
-                        }
-                    }}
-                    style={{ padding: '4px 8px', fontSize: '13px', minWidth: '140px' }}
-                />
-                <select
-                    value={currentView}
-                    onChange={(e) => setCurrentView(e.target.value)}
-                    className="webcal-view-selector"
-                >
-                    <option value="month">{__('Month', 'agenticdaisy-calendar')}</option>
-                    <option value="week">{__('Week', 'agenticdaisy-calendar')}</option>
-                    <option value="day">{__('Day', 'agenticdaisy-calendar')}</option>
-                    <option value="list">{__('List', 'agenticdaisy-calendar')}</option>
-                </select>
-            </div>
+                        <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
+                    </button>
+                    <button
+                        className="button webcal-print-button"
+                        onClick={() => window.print()}
+                        title={__('Print calendar', 'agenticdaisy-calendar')}
+                        style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
+                    >
+                        <PrintIcon />{__('Print', 'agenticdaisy-calendar')}
+                    </button>
+                    {window.webcalApiSettings?.canEdit && (
+                        <a
+                            className="button button-primary webcal-add-event-button"
+                            href={buildAddEventUrl(window.webcalApiSettings.adminEventsUrl, { returnUrl: window.location.href })}
+                            // Pick up the day in view at the last moment, so the
+                            // form opens on the week or month the editor is
+                            // looking at. Mouse-down and focus both come before
+                            // any click, middle-click or "open in new tab".
+                            onMouseDown={refreshAddEventHref}
+                            onFocus={refreshAddEventHref}
+                            title={__('Add a new event', 'agenticdaisy-calendar')}
+                            style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px', padding: '4px 12px', backgroundColor: '#2271b1', color: '#fff', borderRadius: '3px', textDecoration: 'none', border: '1px solid #2271b1', cursor: 'pointer' }}
+                        >
+                            <PlusIcon />{__('Add Event', 'agenticdaisy-calendar')}
+                        </a>
+                    )}
+                    <input
+                        type="text"
+                        className="webcal-search-input"
+                        placeholder={__('Search events...', 'agenticdaisy-calendar')}
+                        value={searchTerm}
+                        onChange={(e) => {
+                            setSearchTerm(e.target.value);
+                            searchTermRef.current = e.target.value;
+                            if (currentView !== 'list') {
+                                renderFilteredEvents(allEventsRef.current, hiddenCategoriesRef.current, e.target.value);
+                            }
+                        }}
+                        style={{ padding: '4px 8px', fontSize: '13px', minWidth: '140px' }}
+                    />
+                    <select
+                        value={currentView}
+                        onChange={(e) => setCurrentView(e.target.value)}
+                        className="webcal-view-selector"
+                    >
+                        <option value="month">{__('Month', 'agenticdaisy-calendar')}</option>
+                        <option value="week">{__('Week', 'agenticdaisy-calendar')}</option>
+                        <option value="day">{__('Day', 'agenticdaisy-calendar')}</option>
+                        <option value="list">{__('List', 'agenticdaisy-calendar')}</option>
+                    </select>
+                </div>
+            )}
             {showFilters && (
                 <FilterBar
                     tags={filterOptions.tags}
@@ -1503,7 +1512,7 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
                                                dangerouslySetInnerHTML={{ __html: event.description }} />
                                         : <p className="webcal-upcoming-event__description">{event.description}</p>
                                 )}
-                                {event.location && (
+                                {event.location && window.webcalApiSettings?.mapProvider !== 'none' && (
                                     <div className="webcal-upcoming-event__map-link">
                                         {window.webcalApiSettings?.mapProvider === 'google' && window.webcalApiSettings?.googleMapsApiKey ? (
                                             <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(event.location)}`} target="_blank" rel="noopener noreferrer">
@@ -1555,6 +1564,9 @@ const initCalendarElement = (el) => {
     const showFilters = el.dataset.showFilters !== 'false'
         && data.showFilters !== 'false'
         && data.showFilters !== false;
+    const showToolbar = el.dataset.showToolbar !== 'false'
+        && data.showToolbar !== 'false'
+        && data.showToolbar !== false;
 
     render(
         <FrontendApp
@@ -1568,6 +1580,7 @@ const initCalendarElement = (el) => {
             users={users}
             showCategories={showCategories}
             showFilters={showFilters}
+            showToolbar={showToolbar}
         />,
         el
     );

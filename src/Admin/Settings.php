@@ -344,6 +344,11 @@ class Settings {
             'sanitize_callback' => 'sanitize_text_field',
             'default'           => '',
         ] );
+        register_setting( 'webcalendar_settings', 'webcal_calendar_page', [
+            'type'              => 'integer',
+            'sanitize_callback' => 'absint',
+            'default'           => 0,
+        ] );
         register_setting( 'webcalendar_settings', 'webcal_single_event_pages', [
             'type'              => 'string',
             'sanitize_callback' => [$this, 'sanitize_single_event_pages'],
@@ -390,6 +395,16 @@ class Settings {
             'default'           => 'no',
         ] );
         register_setting( 'webcalendar_settings', 'webcal_submission_requires_approval', [
+            'type'              => 'string',
+            'sanitize_callback' => [$this, 'sanitize_yes_no'],
+            'default'           => 'yes',
+        ] );
+        register_setting( 'webcalendar_settings', 'webcal_submission_show_location', [
+            'type'              => 'string',
+            'sanitize_callback' => [$this, 'sanitize_yes_no'],
+            'default'           => 'yes',
+        ] );
+        register_setting( 'webcalendar_settings', 'webcal_popup_share_links', [
             'type'              => 'string',
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
             'default'           => 'yes',
@@ -458,6 +473,13 @@ class Settings {
             'webcalendar_general'
         );
         add_settings_field(
+            'webcal_calendar_page',
+            __( 'Calendar Page', 'agenticdaisy-calendar' ),
+            [$this, 'render_calendar_page_field'],
+            'webcalendar-settings',
+            'webcalendar_general'
+        );
+        add_settings_field(
             'webcal_import_max_events',
             __( 'Import Event Limit', 'agenticdaisy-calendar' ),
             [$this, 'render_import_max_events_field'],
@@ -518,6 +540,20 @@ class Settings {
             [$this, 'render_submission_approval_field'],
             'webcalendar-settings',
             'webcalendar_submission'
+        );
+        add_settings_field(
+            'webcal_submission_show_location',
+            __( 'Location Field', 'agenticdaisy-calendar' ),
+            [$this, 'render_submission_location_field'],
+            'webcalendar-settings',
+            'webcalendar_submission'
+        );
+        add_settings_field(
+            'webcal_popup_share_links',
+            __( 'Share Links in Popups', 'agenticdaisy-calendar' ),
+            [$this, 'render_popup_share_links_field'],
+            'webcalendar-settings',
+            'webcalendar_general'
         );
         add_settings_field(
             'webcal_map_provider',
@@ -617,10 +653,17 @@ class Settings {
         esc_html_e( 'Google Maps (requires API key)', 'agenticdaisy-calendar' );
         ?>
 			</option>
+			<option value="none" <?php 
+        selected( $value, 'none' );
+        ?>>
+				<?php 
+        esc_html_e( 'None (no maps or map links)', 'agenticdaisy-calendar' );
+        ?>
+			</option>
 		</select>
 		<p class="description">
 			<?php 
-        esc_html_e( 'Choose which map service to embed on event pages. OpenStreetMap works out of the box with no configuration.', 'agenticdaisy-calendar' );
+        esc_html_e( 'Choose which map service to embed on event pages. OpenStreetMap works out of the box with no configuration. None shows the location as text only.', 'agenticdaisy-calendar' );
         ?>
 		</p>
 		<?php 
@@ -670,7 +713,7 @@ class Settings {
      */
     public function sanitize_map_provider( $value ) : string {
         $value = ( is_scalar( $value ) ? (string) $value : 'osm' );
-        return ( in_array( $value, ['osm', 'google'], true ) ? $value : 'osm' );
+        return ( in_array( $value, ['osm', 'google', 'none'], true ) ? $value : 'osm' );
     }
 
     /**
@@ -934,6 +977,71 @@ class Settings {
         ?>>
 		<p class="description"><?php 
         esc_html_e( 'When enabled, submitted events require admin approval before appearing on the calendar. When disabled, events are published immediately.', 'agenticdaisy-calendar' );
+        ?></p>
+		<?php 
+    }
+
+    /**
+     * Render the Calendar Page dropdown: where "Back to Calendar" leads.
+     */
+    public function render_calendar_page_field() : void {
+        $raw = get_option( \WebCalendar\WP\CalendarPageLocator::OPTION, 0 );
+        wp_dropdown_pages( [
+            'name'              => 'webcal_calendar_page',
+            'selected'          => ( is_scalar( $raw ) ? absint( $raw ) : 0 ),
+            'show_option_none'  => esc_html__( 'Automatic (the page showing the calendar)', 'agenticdaisy-calendar' ),
+            'option_none_value' => '0',
+        ] );
+        ?>
+		<p class="description"><?php 
+        esc_html_e( 'Where "Back to Calendar" on an event page leads. Visitors who clicked an event on one of your pages go back to that page either way.', 'agenticdaisy-calendar' );
+        ?></p>
+		<?php 
+    }
+
+    /**
+     * Render the submission form's Location checkbox.
+     */
+    public function render_submission_location_field() : void {
+        $available = webcal_feature_available( 'frontend_submission' );
+        $raw_val = get_option( 'webcal_submission_show_location', 'yes' );
+        $checked = !is_scalar( $raw_val ) || (string) $raw_val !== 'no';
+        ?>
+		<input type="hidden" name="webcal_submission_show_location" value="no">
+		<label>
+			<input type="checkbox" name="webcal_submission_show_location" value="yes" <?php 
+        checked( $checked );
+        ?> <?php 
+        disabled( !$available );
+        ?>>
+			<?php 
+        esc_html_e( 'Ask for a location on the Submit Event form', 'agenticdaisy-calendar' );
+        ?>
+		</label>
+		<p class="description"><?php 
+        esc_html_e( 'Turn off if your events are all in one place; submitters can still mention it in the description.', 'agenticdaisy-calendar' );
+        ?></p>
+		<?php 
+    }
+
+    /**
+     * Render the popup share-links checkbox.
+     */
+    public function render_popup_share_links_field() : void {
+        $raw_val = get_option( 'webcal_popup_share_links', 'yes' );
+        $checked = !is_scalar( $raw_val ) || (string) $raw_val !== 'no';
+        ?>
+		<input type="hidden" name="webcal_popup_share_links" value="no">
+		<label>
+			<input type="checkbox" name="webcal_popup_share_links" value="yes" <?php 
+        checked( $checked );
+        ?>>
+			<?php 
+        esc_html_e( 'Show share links in the event popup on the calendar', 'agenticdaisy-calendar' );
+        ?>
+		</label>
+		<p class="description"><?php 
+        esc_html_e( "The event's own page keeps its share links either way.", 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
     }

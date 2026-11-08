@@ -58,6 +58,10 @@
     "showFilters": {
       "type": "boolean",
       "default": true
+    },
+    "showToolbar": {
+      "type": "boolean",
+      "default": true
     }
   },
   "textdomain": "agenticdaisy-calendar",

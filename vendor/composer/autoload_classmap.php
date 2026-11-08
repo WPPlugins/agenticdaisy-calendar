@@ -297,6 +297,7 @@ return array(
     'WebCalendar\\WP\\CLI\\WebCalCommand' => $baseDir . '/src/CLI/WebCalCommand.php',
     'WebCalendar\\WP\\CLI\\WebCalDoctorCommand' => $baseDir . '/src/CLI/WebCalDoctorCommand.php',
     'WebCalendar\\WP\\CLI\\WebCalEventCommand' => $baseDir . '/src/CLI/WebCalEventCommand.php',
+    'WebCalendar\\WP\\CalendarPageLocator' => $baseDir . '/src/CalendarPageLocator.php',
     'WebCalendar\\WP\\Container' => $baseDir . '/src/Container.php',
     'WebCalendar\\WP\\Database\\Database' => $baseDir . '/src/Database/Database.php',
     'WebCalendar\\WP\\Database\\EventSideData' => $baseDir . '/src/Database/EventSideData.php',

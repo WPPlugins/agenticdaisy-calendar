@@ -19,6 +19,24 @@ use WebCalendar\WP\Security\ExpansionWindow;
  */
 class SingleEventPage {
 
+	/**
+	 * Point "Back to Calendar" at the page the visitor came from, when that
+	 * was a page on this site: the calendar page they clicked the event on,
+	 * keeping its address. Not the dashboard, a search, or another event.
+	 */
+	private const BACK_LINK_SCRIPT = <<<'JS'
+(function () {
+	var link = document.querySelector('.webcal-single-event__back');
+	if (!link || !document.referrer) return;
+	var from;
+	try { from = new URL(document.referrer); } catch (e) { return; }
+	if (from.origin !== window.location.origin) return;
+	if (/\/wp-admin\//.test(from.pathname) || /\/webcalendar\/event\//.test(from.pathname)
+		|| from.searchParams.has('s') || from.searchParams.has('webcal_event_id')) return;
+	link.href = from.href;
+})();
+JS;
+
 	const QUERY_VAR = 'webcal_event_id';
 
 	/**
@@ -211,17 +229,27 @@ class SingleEventPage {
 		$GLOBALS['webcal_current_event']           = $event;
 		$GLOBALS['webcal_current_occurrence_date'] = $occurrence_date;
 
+		// "Back to Calendar" leads to the calendar page (CalendarPageLocator);
+		// this sends a visitor who came from a page on the site back to that
+		// page instead. Done in the browser, so the server's HTML is the same
+		// for everyone and a page cache cannot hand one visitor's way back to
+		// the next.
+		wp_register_script( 'webcal-event-back', false, [], WEBCALENDAR_WP_VERSION, true );
+		wp_enqueue_script( 'webcal-event-back' );
+		wp_add_inline_script( 'webcal-event-back', self::BACK_LINK_SCRIPT );
+
 		// Enqueue Leaflet for OpenStreetMap embed when event has a physical location
 		$location_type = self::classify_location( $event->location() );
 		// A venue that carries coordinates is mappable on its own. Requiring
 		// free text as well meant an event with a proper venue and no
 		// location string — which is what the TEC import produces when the
 		// venue has no address lines — showed no map at all.
-		$mappable = ( $event->location() !== '' && 'physical' === $location_type )
+		$mappable     = ( $event->location() !== '' && 'physical' === $location_type )
 			|| null !== self::venue_for( $event )?->latitude();
-		if ( $mappable ) {
-			$map_prov_raw = get_option( 'webcal_map_provider', 'osm' );
-			$map_prov     = is_scalar( $map_prov_raw ) ? (string) $map_prov_raw : 'osm';
+		$map_prov_raw = get_option( 'webcal_map_provider', 'osm' );
+		$map_prov     = is_scalar( $map_prov_raw ) ? (string) $map_prov_raw : 'osm';
+		// Map Provider "None": the location stays as text, with no map.
+		if ( $mappable && 'none' !== $map_prov ) {
 
 			if ( $map_prov === 'osm' ) {
 				$plugin_url = plugin_dir_url( __DIR__ );
@@ -463,7 +491,7 @@ class SingleEventPage {
 		ob_start();
 		?>
 <div class="webcal-single-event">
-	<a class="webcal-single-event__back" href="<?php echo esc_url( home_url( '/' ) ); ?>">
+	<a class="webcal-single-event__back" href="<?php echo esc_url( ( new CalendarPageLocator() )->url() ); ?>">
 	&larr; <?php esc_html_e( 'Back to Calendar', 'agenticdaisy-calendar' ); ?>
 	</a>
 		<?php if ( $featured_image_id > 0 ) : ?>
@@ -611,8 +639,9 @@ class SingleEventPage {
 		<?php
 		// Mirrors the enqueue-side condition: a venue with coordinates is
 		// mappable whether or not the event carries a location string.
-		$show_map = ( $event->location() !== '' && 'physical' === $loc_type )
-			|| ( null !== $venue && null !== $venue->latitude() );
+		$show_map = 'none' !== $map_provider
+			&& ( ( $event->location() !== '' && 'physical' === $loc_type )
+				|| ( null !== $venue && null !== $venue->latitude() ) );
 		?>
 		<?php if ( $show_map ) : ?>
 			<?php if ( $map_provider === 'google' && is_scalar( $maps_api_key ) && (string) $maps_api_key !== '' ) : ?>
@@ -651,6 +680,44 @@ class SingleEventPage {
 			?>
 	</div>
 	<?php endif; ?>
+
+		<?php
+		// Files attached to the event. The list view and Upcoming Events
+		// always showed them; this page did not (wordpress.org support). One
+		// whose Media Library file is gone has no URL and is left out.
+		$attachments = [];
+		$stored      = get_option( 'webcal_attachments_' . $event->id()->value(), [] );
+		foreach ( \WebCalendar\WP\REST\EventTransformer::resolve_attachments( $stored ) as $attachment ) {
+			if ( ! isset( $attachment['url'] ) || '' === $attachment['url'] ) {
+				continue;
+			}
+			$attachments[] = [
+				'url'  => $attachment['url'],
+				'name' => isset( $attachment['filename'] ) && '' !== $attachment['filename']
+					? $attachment['filename']
+					: basename( (string) wp_parse_url( $attachment['url'], PHP_URL_PATH ) ),
+			];
+		}
+		?>
+		<?php if ( [] !== $attachments ) : ?>
+	<div class="webcal-single-event__attachments">
+		<h3><?php esc_html_e( 'Attachments', 'agenticdaisy-calendar' ); ?></h3>
+		<ul>
+			<?php foreach ( $attachments as $attachment ) : ?>
+				<?php
+				$file_url  = $attachment['url'];
+				$file_name = $attachment['name'];
+				?>
+			<li>
+				<?php if ( 1 === preg_match( '/\.(jpe?g|png|gif|webp)$/i', $file_name ) ) : ?>
+				<a href="<?php echo esc_url( $file_url ); ?>" target="_blank" rel="noopener noreferrer"><img src="<?php echo esc_url( $file_url ); ?>" alt="<?php echo esc_attr( $file_name ); ?>" class="webcal-single-event__attachment-thumb" style="max-width:160px;max-height:120px;display:block;margin-bottom:4px;border-radius:4px" loading="lazy" /></a>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( $file_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $file_name ); ?></a>
+			</li>
+			<?php endforeach; ?>
+		</ul>
+	</div>
+		<?php endif; ?>
 
 		<?php if ( ! empty( $participants ) ) : ?>
 	<div class="webcal-single-event__participants">

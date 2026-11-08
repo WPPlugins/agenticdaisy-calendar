@@ -53,24 +53,7 @@ class EventTransformer {
 			}
 		}
 
-		// Resolve attachment IDs to fresh URLs and ensure filenames are present
-		$resolved_attachments = [];
-		if ( ! empty( $attachments ) && is_array( $attachments ) ) {
-			foreach ( $attachments as $attachment ) {
-				if ( is_array( $attachment ) && ! empty( $attachment['id'] ) ) {
-					$aid = is_scalar( $attachment['id'] ) ? (int) $attachment['id'] : 0;
-					$url = \wp_get_attachment_url( $aid );
-					if ( $url ) {
-						$attachment['url'] = $url;
-						if ( empty( $attachment['filename'] ) ) {
-							$attachment['filename'] = \basename( $url );
-						}
-					}
-				}
-				/** @var array{id?: int|string, url?: string, filename?: string} $attachment */
-				$resolved_attachments[] = $attachment;
-			}
-		}
+		$resolved_attachments = self::resolve_attachments( $attachments );
 
 		// All-day events use date-only format
 		$date_format = $event->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i:s';
@@ -112,6 +95,39 @@ class EventTransformer {
 			'organizer'          => $this->organizer_payload( $event ),
 			'extras'             => $this->extras_payload( $event ),
 		];
+	}
+
+	/**
+	 * Stored attachments with Media Library ids resolved to their current
+	 * URLs, and a filename filled in from the URL where none was stored.
+	 *
+	 * Shared by the REST output and the event page, so both list the same
+	 * files. Entries are returned as stored otherwise; one whose file is
+	 * gone keeps its id and has no URL.
+	 *
+	 * @param mixed $attachments The webcal_attachments_{id} option value.
+	 * @return list<array{id?: int|string, url?: string, filename?: string}>
+	 */
+	public static function resolve_attachments( mixed $attachments ): array {
+		$resolved = [];
+		if ( empty( $attachments ) || ! is_array( $attachments ) ) {
+			return $resolved;
+		}
+		foreach ( $attachments as $attachment ) {
+			if ( is_array( $attachment ) && ! empty( $attachment['id'] ) ) {
+				$aid = is_scalar( $attachment['id'] ) ? (int) $attachment['id'] : 0;
+				$url = \wp_get_attachment_url( $aid );
+				if ( $url ) {
+					$attachment['url'] = $url;
+					if ( empty( $attachment['filename'] ) ) {
+						$attachment['filename'] = \basename( $url );
+					}
+				}
+			}
+			/** @var array{id?: int|string, url?: string, filename?: string} $attachment */
+			$resolved[] = $attachment;
+		}
+		return $resolved;
 	}
 
 	/**

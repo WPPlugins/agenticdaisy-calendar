@@ -98,7 +98,8 @@ const buildShareLinks = (event) => {
  */
 const buildMapLink = (event) => {
     const location = event.location || '';
-    if (!location) return '';
+    // Map Provider "None" (Settings): the location is shown as text only.
+    if (!location || window.webcalApiSettings?.mapProvider === 'none') return '';
     const encoded = encodeURIComponent(location);
     if (window.webcalApiSettings?.mapProvider === 'google' && window.webcalApiSettings?.googleMapsApiKey) {
         const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encoded}`;
@@ -258,6 +259,14 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showFilters !== false}
                         onChange={(val) => setAttributes({ showFilters: val })}
                     />
+                    <ToggleControl
+                        label={__('Show Toolbar', 'agenticdaisy-calendar')}
+                        help={attributes.showToolbar === false
+                            ? __('Hidden: visitors cannot page, search or switch views. Best with List view loading continuously.', 'agenticdaisy-calendar')
+                            : __('The Today and paging buttons, title, search, view switcher, export and print above the calendar.', 'agenticdaisy-calendar')}
+                        checked={attributes.showToolbar !== false}
+                        onChange={(val) => setAttributes({ showToolbar: val })}
+                    />
                 </PanelBody>
             </InspectorControls>
             <div style={{
@@ -304,6 +313,9 @@ registerBlockType(metadata.name, {
         const listStartAttr = attributes.listStart === 'today'
             ? { 'data-list-start': 'today' }
             : {};
+        const toolbarAttr = attributes.showToolbar === false
+            ? { 'data-show-toolbar': 'false' }
+            : {};
         const listModeAttr = attributes.listMode === 'continuous'
             ? { 'data-list-mode': 'continuous' }
             : {};
@@ -319,6 +331,7 @@ registerBlockType(metadata.name, {
                 data-users={attributes.users}
                 data-show-categories={attributes.showCategories !== false ? 'true' : 'false'}
                 {...filterAttr}
+                {...toolbarAttr}
                 {...listStartAttr}
                 {...listModeAttr}
                 {...listHeightAttr}

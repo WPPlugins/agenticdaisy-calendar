@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -244,6 +244,14 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.4.9 =
+* New: **Show just the list.** Turn off **Show Toolbar** in the WebCalendar block (or add `show_toolbar="false"` to the shortcode) to hide the buttons, title and search above the calendar. With the category and filter bars also off, only the list of events remains.
+* New: **No maps, if you don't need them.** Choose **None** as the Map Provider under WebCalendar → Settings: event pages show no map and there are no "view on map" links; locations are still shown as text.
+* New: **Leave share links out of the event popup.** Untick **Share Links in Popups** in Settings; the event's own page keeps them.
+* New: **Leave Location off the Submit Event form** (Starter plan and up), for calendars whose events are all in one place.
+* Fix: **Back to Calendar on an event page went to the home page.** It now returns to the calendar page you came from. For visitors who arrive from elsewhere, it goes to the page showing your calendar, or the page you choose under Settings → Calendar Page.
+* Fix: **Files attached to an event now appear on its page,** in a new Attachments section, with a small preview for images.
+
 = 1.4.8 =
 * Fix: **Contributors can now submit events** through the front-end Submit Event form (paid plans). They were told "You do not have permission to submit events". Contributors can view the calendar and submit events for an administrator to approve; existing sites get this automatically on update.
 
@@ -465,6 +473,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.4.9 =
+Fixes Back to Calendar and shows attachments on event pages. Adds options to hide the calendar toolbar, maps and popup share links, and Location on the Submit Event form.
 
 = 1.4.8 =
 Contributors can now submit events through the front-end Submit Event form.

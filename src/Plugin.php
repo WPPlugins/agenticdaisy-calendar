@@ -211,6 +211,21 @@ class Plugin {
         }
         $single_event = new \WebCalendar\WP\SingleEventPage();
         $single_event->init();
+        // "Back to Calendar" finds the page showing the calendar once and
+        // caches it; any post saved or deleted may change the answer.
+        $calendar_page = new \WebCalendar\WP\CalendarPageLocator();
+        add_action(
+            'save_post',
+            [$calendar_page, 'forget_detected'],
+            10,
+            0
+        );
+        add_action(
+            'deleted_post',
+            [$calendar_page, 'forget_detected'],
+            10,
+            0
+        );
         $event_search = new \WebCalendar\WP\EventSearchIntegration();
         $event_search->init();
         /** @var \WebCalendar\WP\ReminderProcessor */
@@ -454,20 +469,22 @@ class Plugin {
         $stored_offset = get_option( 'gmt_offset', 0 );
         $gmt_offset = ( is_numeric( $stored_offset ) ? (float) $stored_offset : 0.0 );
         $api_settings = [
-            'root'             => esc_url_raw( rest_url() ),
-            'nonce'            => wp_create_nonce( 'wp_rest' ),
-            'timeFormat'       => webcal_time_format(),
-            'dateFormat'       => webcal_date_format(),
-            'startOfWeek'      => $start_of_week,
-            'gmtOffset'        => $gmt_offset,
-            'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
-            'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
-            'defaultAccess'    => $user_default_access,
-            'layers'           => $layers_data,
-            'canEdit'          => is_user_logged_in() && current_user_can( 'webcal_can_edit' ),
-            'canSubmit'        => is_user_logged_in() && current_user_can( 'webcal_can_submit' ),
-            'adminEventsUrl'   => admin_url( 'admin.php?page=webcalendar' ),
-            'features'         => webcal_feature_flags(),
+            'root'               => esc_url_raw( rest_url() ),
+            'nonce'              => wp_create_nonce( 'wp_rest' ),
+            'timeFormat'         => webcal_time_format(),
+            'dateFormat'         => webcal_date_format(),
+            'startOfWeek'        => $start_of_week,
+            'gmtOffset'          => $gmt_offset,
+            'mapProvider'        => get_option( 'webcal_map_provider', 'osm' ),
+            'popupShareLinks'    => ( 'no' === get_option( 'webcal_popup_share_links', 'yes' ) ? 'no' : 'yes' ),
+            'submitShowLocation' => ( 'no' === get_option( 'webcal_submission_show_location', 'yes' ) ? 'no' : 'yes' ),
+            'googleMapsApiKey'   => get_option( 'webcal_google_maps_api_key', '' ),
+            'defaultAccess'      => $user_default_access,
+            'layers'             => $layers_data,
+            'canEdit'            => is_user_logged_in() && current_user_can( 'webcal_can_edit' ),
+            'canSubmit'          => is_user_logged_in() && current_user_can( 'webcal_can_submit' ),
+            'adminEventsUrl'     => admin_url( 'admin.php?page=webcalendar' ),
+            'features'           => webcal_feature_flags(),
         ];
         // Localize for shortcode handle and block view script handles.
         // Blocks auto-generate handles from block.json viewScript; the
