@@ -126,7 +126,7 @@ abstract class Controller extends WP_REST_Controller {
 	 *
 	 * Core throws DomainException when an entry cannot go: it is missing
 	 * (EventNotFoundException), or it still has a ticket order holding
-	 * money, which must be cancelled or refunded first. Neither is a server
+	 * money, which must be canceled or refunded first. Neither is a server
 	 * error.
 	 *
 	 * @param \DomainException $e The refusal.

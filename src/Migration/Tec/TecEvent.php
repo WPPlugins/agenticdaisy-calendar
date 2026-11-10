@@ -37,7 +37,7 @@ final class TecEvent {
 	 *        because WebCalendar tags are flat and matched by name.
 	 * @param ?string                   $status       The Events Calendar's own
 	 *        Event Status ('canceled' / 'postponed'), verbatim and untrimmed,
-	 *        or null when the event carries none. A cancelled event stays
+	 *        or null when the event carries none. A canceled event stays
 	 *        published in TEC, so this is the only signal that it is off.
 	 */
 	public function __construct(

@@ -15,7 +15,7 @@ const pad = (n) => String(n).padStart(2, '0');
  * @param {string} adminUrl   The admin calendar URL (webcalApiSettings.adminEventsUrl).
  * @param {Object} options
  * @param {Date}   [options.date]      Day to preset in the form, local time.
- * @param {string} [options.returnUrl] Where to send the editor afterwards.
+ * @param {string} [options.returnUrl] Where to send the editor afterward.
  * @return {string} The deep link.
  */
 export const buildAddEventUrl = (adminUrl, { date, returnUrl } = {}) => {
@@ -34,7 +34,7 @@ export const buildAddEventUrl = (adminUrl, { date, returnUrl } = {}) => {
  * Read a deep link on the admin calendar.
  *
  * The return address comes from the query string, so anyone can craft one:
- * only an address on this site's own origin is honoured, or the link would be
+ * only an address on this site's own origin is honored, or the link would be
  * an open redirect behind a trusted admin URL.
  *
  * @param {string} search Query string, e.g. window.location.search.

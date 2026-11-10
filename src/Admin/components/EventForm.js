@@ -55,7 +55,7 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
     const [participants, setParticipants] = useState([]);
     const [attachments, setAttachments] = useState([]);
     const [access, setAccess] = useState(window.webcalApiSettings?.defaultAccess || 'P');
-    // Primary first: the first category sets the event's colour.
+    // Primary first: the first category sets the event's color.
     const [categoryIds, setCategoryIds] = useState([]);
     const [tags, setTags] = useState([]);
     const [conferenceUrl, setConferenceUrl] = useState('');

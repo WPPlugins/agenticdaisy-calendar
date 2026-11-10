@@ -21,7 +21,7 @@ use WebCalendar\Core\Domain\ValueObject\EventScope;
  * abilities, site search), each returning Private and Confidential events in
  * full to viewers who had no claim on them.
  *
- * Routing every serialising path through here makes the filter the default
+ * Routing every serializing path through here makes the filter the default
  * rather than something each new caller has to remember. Callers that
  * genuinely need the unfiltered set — an administrative export, a migration —
  * must say so explicitly by not calling this.
@@ -54,7 +54,7 @@ final class EventVisibility {
 	 *
 	 * So the rule that makes this safe is a caller obligation: every caller
 	 * that passes this scope to core MUST pass the result through filter()
-	 * before serialising it. EventExposureTest is what holds them to it.
+	 * before serializing it. EventExposureTest is what holds them to it.
 	 */
 	public static function scope_for_viewer(): EventScope {
 		return is_user_logged_in() ? EventScope::administrative() : EventScope::publicOnly();

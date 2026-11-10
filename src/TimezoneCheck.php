@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * timezone-naive webcal_* tables. With a fixed offset, every event in the
  * DST half of the year is stored an hour off, silently and permanently:
  * the wall-clock is baked in at import time, so correcting the setting
- * afterwards does not repair existing rows.
+ * afterward does not repair existing rows.
  *
  * We warn rather than correct, because the offset alone cannot identify the
  * intended zone: UTC-5 is America/New_York in winter, but also America/Bogota

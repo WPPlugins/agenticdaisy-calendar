@@ -1806,7 +1806,7 @@ final class Abilities {
      * if it also knows the tier ladder.
      *
      * This is the plugin's own tier answer. On a real site it matches what is
-     * registered, because a licence satisfies both gates. On a development
+     * registered, because a license satisfies both gates. On a development
      * stack using the tier override it can read true for a feature whose tools
      * are absent, since Freemius is the gate that decides registration and no
      * local setting satisfies it — so treat the tool list, not this map, as

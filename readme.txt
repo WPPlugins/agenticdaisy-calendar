@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,7 +103,7 @@ Yes. Export your Google Calendar as an `.ics` file and use **WebCalendar > Impor
 
 = How do I migrate from another calendar plugin? =
 
-Coming from **The Events Calendar**? Use **WebCalendar > Import > The Events Calendar** — the tab appears automatically when TEC data is found (even if the plugin is already deactivated). It imports published events with their venues, organizers, categories, featured images and recurring rules, never modifies The Events Calendar's own data, skips duplicates on re-runs, and can be undone afterwards.
+Coming from **The Events Calendar**? Use **WebCalendar > Import > The Events Calendar** — the tab appears automatically when TEC data is found (even if the plugin is already deactivated). It imports published events with their venues, organizers, categories, featured images and recurring rules, never modifies The Events Calendar's own data, skips duplicates on re-runs, and can be undone afterward.
 
 = Can I try WebCalendar next to The Events Calendar before switching? =
 
@@ -244,8 +244,11 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.5.1 =
+* Fix: **US English throughout.** A few labels and messages used British spellings, among them the new **Use for color** button in the event editor and "canceled" on registration pages. Every screen, message and help text now uses US spelling.
+
 = 1.5.0 =
-* New: **One event in several categories.** Tick more than one category in the event editor and the event appears on every calendar showing any of them, without duplicating it. The first category ticked sets its colour on the calendar; **Use for colour** picks another. The event's page lists all of its categories.
+* New: **One event in several categories.** Tick more than one category in the event editor and the event appears on every calendar showing any of them, without duplicating it. The first category ticked sets its color on the calendar; **Use for color** picks another. The event's page lists all of its categories.
 * New: **Hide the Print button** with **Show Print Button** in the WebCalendar block (or `show_print="false"` on the shortcode).
 * Fix: **Print now prints just the calendar,** not the whole page, and a list with a height limit prints in full.
 * Improved: Events imported from The Events Calendar with several categories now show all of them, not just the first.
@@ -300,7 +303,7 @@ This is a security release. It follows a full security review of the plugin; ple
 * Security: The AI settings page's test showed how many private events other users had, the RSVP limit could be exceeded by sending requests at the same time, and other pages' traffic could use up the RSVP limit. All fixed.
 * Fix: **Exporting events that have tags failed** in 1.4.3 (single-event export, bulk export and subscription feeds). Fixed.
 * Fix: **Imported calendars now hide every occurrence they mark as deleted.** iCal files can list several deleted dates of a repeating event on a single line. WebCalendar used to ignore that line when importing or syncing a calendar, so those occurrences came back.
-* Fix: **RSVP:** one registration can hold at most 10 places; a cancelled or refunded registration no longer checks in at the door; someone who registers twice is emailed about it at most once a day; and the privacy eraser now removes the guest from the attendee list and the activity log too.
+* Fix: **RSVP:** one registration can hold at most 10 places; a canceled or refunded registration no longer checks in at the door; someone who registers twice is emailed about it at most once a day; and the privacy eraser now removes the guest from the attendee list and the activity log too.
 * Fix: **Undoing an import, or ending a trial of The Events Calendar sync, could delete a later event of another user.** It now removes only events the import created.
 * Fix: **One unusual event in The Events Calendar could stop the sync for everyone**, leaving events that had been removed there still showing here. That event is now skipped and reported, and the rest sync.
 * Fix: **Queued email could be lost** when two messages were sent at the same moment.
@@ -310,18 +313,18 @@ This is a security release. It follows a full security review of the plugin; ple
 = 1.4.3 =
 * Fix: **You can now delete just one occurrence of a repeating event.** Deleting an occurrence from the calendar popup used to remove the entire series. It now asks whether you mean only this occurrence or the entire series, the same way editing does, with the single occurrence chosen by default. Editing one occurrence also gives you a "Delete This Occurrence" button.
 * Fix: **Editing only one occurrence of a repeating event left the original in place.** The edited copy appeared next to the unchanged original instead of replacing it. Now it replaces it.
-* Fix: **Deleted and moved occurrences now carry over through iCal export, import and subscriptions.** Exported .ics files and calendar subscriptions used to leave out deleted occurrences, so they still showed up in Google Calendar, Outlook and Apple Calendar, and the repeat rule was written in a form those apps could not read. Importing a calendar now honours deleted, moved and cancelled occurrences too. Syncing a remote calendar in which one occurrence had been moved could also overwrite the whole series with that single event; it no longer does.
+* Fix: **Deleted and moved occurrences now carry over through iCal export, import and subscriptions.** Exported .ics files and calendar subscriptions used to leave out deleted occurrences, so they still showed up in Google Calendar, Outlook and Apple Calendar, and the repeat rule was written in a form those apps could not read. Importing a calendar now honors deleted, moved and canceled occurrences too. Syncing a remote calendar in which one occurrence had been moved could also overwrite the whole series with that single event; it no longer does.
 * Bumped craigk5n/webcalendar-core to ^4.17.0, which carries the repeating-event fixes.
 
 = 1.4.2 =
 * Fix: **Starting a free trial now unlocks the plan you are trying.** A trial gave you the paid plugin, but its paid features stayed switched off for the whole 14 days, as if you had not started one. A Starter, Business or Agency trial now gets exactly that plan's features.
 * Fix: **Upgrade links no longer lead to a missing page.** When the plugin could not get a checkout link from Freemius, its "Upgrade" links pointed at a page that does not exist. They now open the WebCalendar product page with the plans and prices.
-* Security: **A paid plan can no longer be switched on by editing a setting.** On the paid edition, paid features could be turned on without a licence by changing a database option, and the developer testing switch worked on any site with debugging enabled. Both now require a real licence, or a local development site for the testing switch.
+* Security: **A paid plan can no longer be switched on by editing a setting.** On the paid edition, paid features could be turned on without a license by changing a database option, and the developer testing switch worked on any site with debugging enabled. Both now require a real license, or a local development site for the testing switch.
 
 = 1.4.1 =
-* Fix: **Category colours were missing from the admin calendar, and the Quick View popup said "Default" for every event.** An event assigned to a category showed in the default blue rather than its category's colour, and clicking it named the category "Default". The admin calendar had stopped loading your category list — a call dropped in a February 2026 change — so nothing could match an event to its category. The Edit Event screen fetches categories separately and was always correct, which is why the problem looked confined to the popup. Both are fixed: events show their category colour again, and Quick View names the right category. Thanks to @hanswilli for the report and for narrowing it down so precisely.
+* Fix: **Category colors were missing from the admin calendar, and the Quick View popup said "Default" for every event.** An event assigned to a category showed in the default blue rather than its category's color, and clicking it named the category "Default". The admin calendar had stopped loading your category list — a call dropped in a February 2026 change — so nothing could match an event to its category. The Edit Event screen fetches categories separately and was always correct, which is why the problem looked confined to the popup. Both are fixed: events show their category color again, and Quick View names the right category. Thanks to @hanswilli for the report and for narrowing it down so precisely.
 * Fix: **The Quick View popup and the event page ignored your Date Format and Time Format settings.** The popup always showed dates like "2026.09.26 03:00 pm", and the event page always used English 12-hour times, whatever you had chosen. Both now follow your settings, in the public and admin calendars, and month names follow your site language. Leaving Date Format blank now uses your WordPress date format (Settings → General). Thanks to @hanswilli.
-* Fix: **"+ Add Event" on the public calendar now opens the event form straight away.** It used to drop you on the admin calendar, where you had to press "+ Add Event" again and then find your way back. The form now opens on the day you were looking at, and saving or cancelling returns you to the calendar page you started from. Thanks to @hanswilli.
+* Fix: **"+ Add Event" on the public calendar now opens the event form straight away.** It used to drop you on the admin calendar, where you had to press "+ Add Event" again and then find your way back. The form now opens on the day you were looking at, and saving or canceling returns you to the calendar page you started from. Thanks to @hanswilli.
 * Fix: **The free edition no longer writes "Failed to open stream" warnings to your error log on every page load.** It was looking for paid-only files that are not part of the wordpress.org download. Nothing was broken and visitors never saw it. Thanks to @hanswilli.
 
 = 1.4.0 =
@@ -346,16 +349,16 @@ This is a security release. It follows a full security review of the plugin; ple
 = 1.2.1 =
 * **Security: A calendar subscription link belonging to a deleted WordPress user returned everyone's private events.** Subscription links carry a personal token instead of a login, because calendar apps cannot sign in. If the WordPress account behind a link had since been deleted, the feed stopped limiting itself to public events and served every user's Private and Confidential events — full titles, descriptions and locations — to anyone holding that address. Fixed: a link whose account no longer exists now returns public events only. Present in 1.1.x and 1.2.0. If you have ever deleted a WordPress user who had generated a calendar subscription link, update — and revoke the subscription links of people who have left, since updating does not invalidate a link already saved in someone's calendar app.
 * **Security: A scheduling conflict no longer reveals what the other person's appointment is.** Saving an event that clashed with someone else's returned that event in full — title, description, location — whatever its privacy setting, so trying to book a colleague's time disclosed the contents of their private appointments. The clash is still reported, with the same times, but an appointment you have no permission to see now shows only as "Busy". Public events, your own, shared calendars you subscribe to, and administrators with full visibility are unchanged.
-* Fix: An event cancelled in The Events Calendar no longer stays on the mirrored calendar as though it were going ahead. Cancelling in The Events Calendar keeps the event published, so the sync had nothing to react to; it now carries the cancelled status across.
+* Fix: An event canceled in The Events Calendar no longer stays on the mirrored calendar as though it were going ahead. Canceling in The Events Calendar keeps the event published, so the sync had nothing to react to; it now carries the canceled status across.
 * Bumped craigk5n/webcalendar-core to ^4.15.0. Required, not optional — the plugin will not run on older versions. Nothing about what your calendar displays changes.
 
 = 1.2.0 =
 * **Security: Private and Confidential events could be read by people who should not see them.** Anyone visiting a public calendar page could download every private event — titles, descriptions and locations — through the iCal export link, and any Subscriber-level account could export the whole calendar as a spreadsheet. The AI assistant's "get event" tool returned any event by number with no permission check, and WordPress site search listed private event titles and description excerpts to logged-in visitors when single event pages were set to "all". All are fixed, and the permission check now runs in one shared place that every path returning events goes through. Update if your calendar holds private events and is publicly visible or allows registration.
-* **Security: Event attachments are now validated before being saved.** An attachment could previously carry a hand-crafted web address that was stored as-is and turned into a link on the public event page, which allowed a "javascript:" address from anyone able to edit an event. Addresses are now restricted to ordinary http/https links and anything unrecognised is discarded.
+* **Security: Event attachments are now validated before being saved.** An attachment could previously carry a hand-crafted web address that was stored as-is and turned into a link on the public event page, which allowed a "javascript:" address from anyone able to edit an event. Addresses are now restricted to ordinary http/https links and anything unrecognized is discarded.
 * New: Move your calendar over from **The Events Calendar** in one confirmed step — events, venues, organizers, categories, tags, featured images and recurring rules. The Events Calendar's own data is never modified, re-runs never duplicate, and every import can be undone. WP-CLI: "wp webcal migrate tec".
 * New: Not ready to switch? Run WebCalendar **side by side** with The Events Calendar on a schedule and compare with live data. Strictly one-way; end the trial by switching over, or remove everything in one click. WP-CLI: "wp webcal sync tec".
 * New: **Filter Bar** on the calendar — visitors can narrow events by tag, and by venue or organizer (Starter+). Each control only appears when your site has something to pick. Hide it with [webcalendar show_filters="false"].
-* New: **Tags on events** — any number of free-text, site-wide labels alongside the single colour-coded category. Suggestions as you type, and matching ignores case so "Outdoors" and "outdoors" stay one tag.
+* New: **Tags on events** — any number of free-text, site-wide labels alongside the single color-coded category. Suggestions as you type, and matching ignores case so "Outdoors" and "outdoors" stay one tag.
 * New: **Online and hybrid events** — add a meeting URL and platform name ("Zoom", "Google Meet"). Separate from Location, so an event can be in person, online, or both, and its page shows a "Join online" link.
 * Improved: **Duplicate** now copies the whole event immediately — repeat pattern, participants and their responses, category, reminder, location, venue, organizer, attachments, featured image and custom field values. Previously it only pre-filled the form and quietly lost everything not shown on screen.
 * New: **Custom event fields** — define your own fields under Calendar → Custom Fields and fill them in on every event. Text, long text, link, email, number, date, yes/no, or a drop-down of your own choices. Two fields whose labels boil down to the same stored name are kept apart automatically. Migrated from WebCalendar 1.9? "Find fields in existing data" reads your old field definitions back out of the data that came across.
@@ -368,7 +371,7 @@ This is a security release. It follows a full security review of the plugin; ple
 * Fix: The map on the event page renders again — the script that drew it was never loaded. It also pins the venue's exact coordinates instead of looking up the location text.
 * Fix: The category legend on the calendar no longer breaks for visitors who are not logged in — the request that loads it was failing outright for them.
 * Fix: Deactivating the plugin now stops its scheduled background jobs (reminders, email queue, calendar sync). They previously kept running on a schedule after deactivation with nothing listening for them.
-* Fix: The calendar interface can now actually be translated. Every string in the admin screens, the frontend calendar and the block controls was listed in the translation catalogue but could never load in the browser, so translations had no effect and nothing reported a problem.
+* Fix: The calendar interface can now actually be translated. Every string in the admin screens, the frontend calendar and the block controls was listed in the translation catalog but could never load in the browser, so translations had no effect and nothing reported a problem.
 * Fix: Editing an event no longer erases its venue, organizer, online meeting link or featured image. Renaming an event imported from The Events Calendar used to drop the venue it came with, and editing one occurrence of an all-day repeating event turned the whole series into a timed one.
 * Fix: Editing an event that was awaiting approval no longer publishes it. The "awaiting approval" flag was cleared by any edit, putting submissions on the public calendar with nobody approving them.
 * Fix: The month view's day-of-week headings no longer misalign on sites whose week starts on a day other than Sunday — the dates were always correct, but the labels above them were shifted. The admin calendar now follows your "Week Starts On" setting too.
@@ -416,7 +419,7 @@ This is a security release. It follows a full security review of the plugin; ple
 * Compatibility: tested up to WordPress 7.0.
 
 = 1.1.2 =
-* Feat: Import page now shows collapsible "Supported fields" reference tables for both iCal and CSV tabs, so users can see which properties are recognised without leaving the page.
+* Feat: Import page now shows collapsible "Supported fields" reference tables for both iCal and CSV tabs, so users can see which properties are recognized without leaving the page.
 * Fix: Global holiday import (Nager.Date) now imports the current year plus the next two years in a single operation, instead of only importing the current year.
 * Fix: Thunderbird holiday provider URLs corrected — files are now fetched from the correct GitHub location with the correct filename prefixes.
 * Fix: Calendar now respects the WordPress "Week Starts On" setting (Settings → General) for month and week views.
@@ -481,6 +484,9 @@ This is a security release. It follows a full security review of the plugin; ple
 
 == Upgrade Notice ==
 
+= 1.5.1 =
+Uses US English spelling throughout the plugin's screens and messages.
+
 = 1.5.0 =
 Put one event in several categories, so it appears on every calendar showing any of them without being duplicated. Print now prints just the calendar.
 
@@ -506,10 +512,10 @@ Security release: fixes event takeover through imports, script in imported title
 Delete a single occurrence of a repeating event without losing the series, edit one occurrence without leaving a duplicate, and keep deleted and moved occurrences in iCal export, import and subscriptions.
 
 = 1.4.2 =
-Free trials now unlock the plan you are trying, upgrade links open the real pricing page, and paid features can no longer be switched on without a licence.
+Free trials now unlock the plan you are trying, upgrade links open the real pricing page, and paid features can no longer be switched on without a license.
 
 = 1.4.1 =
-Fixes category colours and names in Quick View, makes the popup and event page follow your Date and Time Format settings, opens the event form directly from "+ Add Event", and stops the free edition's error-log warnings.
+Fixes category colors and names in Quick View, makes the popup and event page follow your Date and Time Format settings, opens the event form directly from "+ Add Event", and stops the free edition's error-log warnings.
 
 = 1.4.0 =
 Adds command-line event management, a wp webcal doctor health check, and AI tools for venues, organizers and registration. Includes a security fix: the AI calendar-info tool revealed how many private events other people had.

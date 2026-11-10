@@ -456,7 +456,7 @@ final class LegacyMigrationImporter {
 
 	/**
 	 * Nonuser calendars (rows with cal_url are remote subscriptions; the
-	 * caller should trigger a sync afterwards rather than importing stale
+	 * caller should trigger a sync afterward rather than importing stale
 	 * webcal_import history).
 	 *
 	 * @param array<string, string> $user_map Login map.

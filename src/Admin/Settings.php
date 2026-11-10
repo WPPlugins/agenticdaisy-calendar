@@ -76,7 +76,7 @@ class Settings {
             true
         );
         // The admin bundle carries the bulk of the plugin's translatable JS.
-        // Without this, WordPress never loads the JSON catalogue for it and
+        // Without this, WordPress never loads the JSON catalog for it and
         // every __() in the React admin stays in English.
         wp_set_script_translations( 'webcalendar-admin', 'agenticdaisy-calendar', WEBCALENDAR_WP_PATH . 'languages' );
         // Build layer data for admin color matching (mirrors Plugin.php frontend logic)

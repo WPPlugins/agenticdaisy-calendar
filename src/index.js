@@ -615,7 +615,7 @@ registerBlockType(upcomingMetadata.name, {
 // The calendar an event falls back to when it has no category, or has one this
 // user cannot see. '0' rather than a category id, so it can never collide with
 // a real one.
-const UNCATEGORISED_CALENDAR_ID = '0';
+const UNCATEGORIZED_CALENDAR_ID = '0';
 
 const App = () => {
     const [isFormOpen, setIsFormOpen] = useState(false);
@@ -658,13 +658,13 @@ const App = () => {
     };
 
     // One Toast UI calendar per category, because that registry is the only
-    // thing the detail popup reads for its name and colour dot. Rebuilt when
-    // the categories change; a category renamed or recoloured in the admin is
+    // thing the detail popup reads for its name and color dot. Rebuilt when
+    // the categories change; a category renamed or recolored in the admin is
     // then correct in the popup without a reload.
     const calendarRegistry = useMemo(
         () => [
             {
-                id: UNCATEGORISED_CALENDAR_ID,
+                id: UNCATEGORIZED_CALENDAR_ID,
                 name: __('Default', 'agenticdaisy-calendar'),
                 backgroundColor: '#0073aa',
                 borderColor: '#0073aa',
@@ -702,7 +702,7 @@ const App = () => {
     // Load them. The call was dropped in 95a34c7 (Feb 2026) and the function
     // has been dead since, so `categories` stayed empty for the life of this
     // component: every event's category lookup missed, the grid fell back to
-    // the layer or default colour, and the detail popup had nothing but the
+    // the layer or default color, and the detail popup had nothing but the
     // "Default" calendar to name. The edit modal fetches its own categories,
     // which is why it alone was right.
     useEffect(() => {
@@ -746,14 +746,14 @@ const App = () => {
                     ...event,
                     id: String(event.id),
                     // Toast UI renders the detail popup's calendar name and
-                    // colour dot from the `calendars` registry below, matched
+                    // color dot from the `calendars` registry below, matched
                     // on this id — it does not read the event. Pinning every
                     // event to one entry is why Quick View said "Default" for
-                    // a categorised event while the grid block, the edit modal
+                    // a categorized event while the grid block, the edit modal
                     // and the REST response were all correct. Fall back only
                     // when the category is not one this user can see, so the
                     // id always names a registered calendar.
-                    calendarId: category ? String(category.id) : UNCATEGORISED_CALENDAR_ID,
+                    calendarId: category ? String(category.id) : UNCATEGORIZED_CALENDAR_ID,
                     body: event.description || '',
                     isReadOnly,
                     raw: {
@@ -1222,7 +1222,7 @@ const App = () => {
                 useDetailPopup={true}
                 useFormPopup={false}
                 isReadOnly={false}
-                // Honour WordPress' "week starts on" setting, as the frontend
+                // Honor WordPress' "week starts on" setting, as the frontend
                 // does. Number(), not `|| 0`: wp_localize_script() casts every
                 // scalar it passes to a string, and handing Toast UI "1"
                 // rotates the day-name header out of step with the grid.

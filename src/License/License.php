@@ -57,7 +57,7 @@ class License {
 
 		// 3. Otherwise free. The tier option used to be the fallback here, so
 		//    `wp option update webcal_license_tier agency` unlocked every
-		//    paid gate on the premium build without a licence. It is read
+		//    paid gate on the premium build without a license. It is read
 		//    only through the dev override now.
 		return self::FREE;
 	}

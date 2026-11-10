@@ -23,7 +23,7 @@ class SharedCalendarsController extends Controller {
 	 */
 	public function register_routes(): void {
 		// Slug schema shape for the `login` field: 1–60 chars of
-		// [a-zA-Z0-9_-], normalised to lowercase. Used both in the path
+		// [a-zA-Z0-9_-], normalized to lowercase. Used both in the path
 		// pattern and the route args so rest_do_request() sanitizes
 		// consistently.
 		$slug_arg = [
@@ -135,7 +135,7 @@ class SharedCalendarsController extends Controller {
 		// Schema (see register_routes(), WPORG-7.8) has already sanitized
 		// the slug (lowercase alphanumeric/_- only), sanitize_text_field'd
 		// the name, and coerced isPublic to a real boolean. The slug-format
-		// guard below becomes defence-in-depth for tests that bypass the
+		// guard below becomes defense-in-depth for tests that bypass the
 		// schema; $this->str stays for PHPStan Level 9 mixed→string coercion.
 		$login  = $this->str( $request->get_param( 'login' ) );
 		$name   = $this->str( $request->get_param( 'name' ) );
@@ -245,7 +245,7 @@ class SharedCalendarsController extends Controller {
 			\WebCalendar\Core\Domain\ValueObject\EventScope::administrative()->limitedToUsers( [ $login ] )
 		);
 		// An entry with a ticket order holding money cannot go until it is
-		// cancelled or refunded; the calendar stays until then. Entries
+		// canceled or refunded; the calendar stays until then. Entries
 		// already deleted stay deleted.
 		try {
 			foreach ( $events as $event ) {

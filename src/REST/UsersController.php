@@ -199,7 +199,7 @@ class UsersController extends Controller {
 			// Schema (see register_routes(), WPORG-7.10) has already
 			// sanitize_text_field'd and enum-validated the value;
 			// $this->str() stays for the PHPStan Level 9 mixed→string
-			// coercion. The in_array below is defence-in-depth for unit
+			// coercion. The in_array below is defense-in-depth for unit
 			// tests that bypass the schema.
 			$str_value = $this->str( $value );
 			if ( ! in_array( $str_value, self::ALLOWED_PREFS[ $key ], true ) ) {

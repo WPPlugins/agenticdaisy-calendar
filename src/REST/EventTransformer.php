@@ -56,7 +56,7 @@ class EventTransformer {
 		$date_format = $event->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i:s';
 
 		// Several categories per event; the first is the primary, whose
-		// colour the event takes and which category_id has always reported.
+		// color the event takes and which category_id has always reported.
 		$primary = $categories[0] ?? null;
 
 		$desc = self::render_description( $event );
@@ -189,7 +189,7 @@ class EventTransformer {
 	 *
 	 * Read as the event's creator: the assignments are stored per
 	 * assigning user, so reading as the viewer would show the event
-	 * uncategorised to everyone else.
+	 * uncategorized to everyone else.
 	 *
 	 * @param Event $event Event entity.
 	 * @return list<array{id: int, name: string, color: string|null}>
@@ -210,7 +210,7 @@ class EventTransformer {
 			}
 			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- category lookup is non-critical
 		} catch ( \Exception $e ) {
-			// Categories unavailable; show the event uncategorised.
+			// Categories unavailable; show the event uncategorized.
 		}
 		return $list;
 	}
@@ -479,7 +479,7 @@ class EventTransformer {
 	/**
 	 * The event's organizer, or null when it has none or the row is gone.
 	 *
-	 * Contact details are included. They describe an organisation, the site
+	 * Contact details are included. They describe an organization, the site
 	 * owner typed them in for publication, and the event page shows them —
 	 * withholding them here while printing them there would be theatre. The
 	 * /organizers list endpoint stays id-and-name, because it only feeds a

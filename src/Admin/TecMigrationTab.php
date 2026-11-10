@@ -259,7 +259,7 @@ final class TecMigrationTab {
 	/**
 	 * The Events Calendar's field types onto ours.
 	 *
-	 * Anything unrecognised becomes text, which renders every value legibly
+	 * Anything unrecognized becomes text, which renders every value legibly
 	 * even when it loses a little meaning — the alternative is dropping the
 	 * field, and a checkbox shown as text is better than a checkbox lost.
 	 */
@@ -536,7 +536,7 @@ final class TecMigrationTab {
 			}
 		}
 		?>
-		<p><?php esc_html_e( 'Imports published events — with venues, organizers, categories, featured images and recurrence — into WebCalendar. The Events Calendar\'s own data is not changed. Nothing is written until you confirm below, and the import can be undone afterwards.', 'agenticdaisy-calendar' ); ?></p>
+		<p><?php esc_html_e( 'Imports published events — with venues, organizers, categories, featured images and recurrence — into WebCalendar. The Events Calendar\'s own data is not changed. Nothing is written until you confirm below, and the import can be undone afterward.', 'agenticdaisy-calendar' ); ?></p>
 		<table class="widefat striped" style="max-width:420px;">
 			<tbody>
 				<tr><td><?php esc_html_e( 'Published events', 'agenticdaisy-calendar' ); ?></td><td><?php echo esc_html( (string) $publish ); ?></td></tr>
@@ -555,7 +555,7 @@ final class TecMigrationTab {
 					<?php
 					// Follow the sync setting rather than a fixed default. On a
 					// fresh site that is off, which is the intended new
-					// behaviour; on a site already syncing with it on, this
+					// behavior; on a site already syncing with it on, this
 					// keeps the two in step. They must agree: an import that
 					// writes descriptions one way and a sync that maps them the
 					// other rewrites the same events on every cycle forever.

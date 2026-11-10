@@ -32,7 +32,7 @@ final class WpdbTecReader implements TecReaderInterface {
 		'_EventRecurrence',
 		'_thumbnail_id',
 		// The Events Calendar's Event Status feature. Absent on every event
-		// that has never been cancelled or postponed, which is most of them.
+		// that has never been canceled or postponed, which is most of them.
 		'_tec_event_status',
 	);
 
@@ -560,7 +560,7 @@ final class WpdbTecReader implements TecReaderInterface {
 	 *
 	 * The Events Calendar Pro's own UI asks for these "one option per line",
 	 * so a stored value may be either a newline-delimited string or an array
-	 * depending on how it was saved. Both are accepted, and an unrecognised
+	 * depending on how it was saved. Both are accepted, and an unrecognized
 	 * shape yields nothing rather than a guess — a select whose choices we
 	 * invented would refuse the values the events actually hold.
 	 *

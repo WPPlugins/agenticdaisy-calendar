@@ -139,7 +139,7 @@ final class LegacyTransformer {
 	 * (SU/MO/TU/WE/TH/FR/SA); anything else is dropped.
 	 *
 	 * @param string $byday Comma-separated legacy BYDAY value.
-	 * @return string Sanitised comma-separated BYDAY value ('' if none valid).
+	 * @return string Sanitized comma-separated BYDAY value ('' if none valid).
 	 */
 	public static function sanitize_byday( string $byday ): string {
 		$valid = array();
@@ -156,7 +156,7 @@ final class LegacyTransformer {
 	 * Keep only integer tokens from a legacy cal_bysetpos value.
 	 *
 	 * @param string $bysetpos Comma-separated legacy BYSETPOS value.
-	 * @return string Sanitised comma-separated integer list ('' if none valid).
+	 * @return string Sanitized comma-separated integer list ('' if none valid).
 	 */
 	public static function sanitize_bysetpos( string $bysetpos ): string {
 		$valid = array();

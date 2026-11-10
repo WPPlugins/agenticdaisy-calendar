@@ -83,7 +83,7 @@ final class SiteExtraDiscovery {
 			$definition = array(
 				'name'  => $name,
 				// The label lived in 1.9's PHP file, so the best available
-				// answer is the name. An administrator renaming it afterwards
+				// answer is the name. An administrator renaming it afterward
 				// costs a moment; inventing a prettier label risks inventing
 				// the wrong one.
 				'label' => $name,

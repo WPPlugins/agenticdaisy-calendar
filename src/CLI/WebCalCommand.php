@@ -209,7 +209,7 @@ final class WebCalCommand {
 	 * ---
 	 *
 	 * [--map=<json>]
-	 * : Column mapping for a CSV whose headers are not recognised as Google or
+	 * : Column mapping for a CSV whose headers are not recognized as Google or
 	 *   Outlook, as a JSON object of field name => zero-based column index,
 	 *   e.g. '{"title":0,"start_date":1}'. Required for such files; ignored for
 	 *   ICS. "title" and "start_date" must both be mapped.
@@ -341,7 +341,7 @@ final class WebCalCommand {
 			$raw = $assoc_args['map'] ?? '';
 			if ( $raw === '' ) {
 				\WP_CLI::error(
-					'CSV headers were not recognised as Google or Outlook. '
+					'CSV headers were not recognized as Google or Outlook. '
 					. 'Supply a column mapping with --map, e.g. '
 					. '--map=\'{"title":0,"start_date":1}\'. '
 					. 'Headers found: ' . implode( ', ', $rows[0] )
@@ -903,7 +903,7 @@ final class WebCalCommand {
 	}
 
 	/**
-	 * Initialise WP_Filesystem and return the global instance.
+	 * Initialize WP_Filesystem and return the global instance.
 	 *
 	 * Provides a thin seam so unit tests can substitute a test double
 	 * without requiring a real WordPress filesystem. In WP-CLI context

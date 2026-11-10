@@ -6,7 +6,7 @@ import apiFetch from '@wordpress/api-fetch';
 /**
  * Free-text tags for an event.
  *
- * Tags differ from categories on purpose: they are global, flat, colourless
+ * Tags differ from categories on purpose: they are global, flat, colorless
  * labels, an event can carry many, and users type them rather than pick from
  * a managed list. FormTokenField is the WordPress control for exactly that —
  * it accepts new values while suggesting existing ones.

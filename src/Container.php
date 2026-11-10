@@ -454,7 +454,7 @@ class Container {
 				// price of 0 is an RSVP, and TicketService::purchase() only
 				// reaches PaymentProviderInterface when the type is not
 				// free, so the RSVP path never needs one. Passing a provider
-				// here would be the first step towards paid ticketing, which
+				// here would be the first step toward paid ticketing, which
 				// is off the roadmap by an explicit decision.
 				return new \WebCalendar\Core\Application\Service\TicketService(
 					$this->get_ticket_repository(),

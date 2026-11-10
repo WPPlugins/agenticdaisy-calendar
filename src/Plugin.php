@@ -499,7 +499,7 @@ class Plugin {
             wp_localize_script( $handle, 'webcalApiSettings', $api_settings );
         }
         // Without this the __() calls in the bundles are never translated,
-        // however complete the catalogue is: WordPress only loads the JSON
+        // however complete the catalog is: WordPress only loads the JSON
         // translations for a handle that has been told which domain and which
         // directory to look in. The strings were in the .pot either way, so a
         // translator's work on them simply had no effect.

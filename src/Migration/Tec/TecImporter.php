@@ -464,7 +464,7 @@ final class TecImporter {
 			|| $existing->type() !== $incoming->type()
 			|| $existing->access() !== $incoming->access()
 			// A cancellation changes nothing else about the event, so without
-			// this a cancelled event reads as unchanged and never reaches the
+			// this a canceled event reads as unchanged and never reaches the
 			// mirror.
 			|| $existing->status() !== $incoming->status()
 			|| $existing->isAllDay() !== $incoming->isAllDay()
@@ -722,7 +722,7 @@ final class TecImporter {
 	 *   hands a TEC category the id of a same-named tag, and the event ends
 	 *   up carrying the wrong kind of label. The cache is keyed by kind for
 	 *   the same reason.
-	 * - Categories are written first, so the colour-bearing label keeps
+	 * - Categories are written first, so the color-bearing label keeps
 	 *   cat_order 0 and stays the event's primary category.
 	 *
 	 * @param int                $event_id       Target cal_id.

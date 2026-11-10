@@ -73,7 +73,7 @@ class Shortcode {
 				'showToolbar'      => $atts['show_toolbar'] !== 'false',
 				'showPrint'        => $atts['show_print'] !== 'false',
 				// Venue and organizer filtering is Starter+. The server ignores
-				// those parameters without a licence, so this only decides
+				// those parameters without a license, so this only decides
 				// whether the controls are worth rendering at all.
 				'canFilterByPlace' => \webcal_feature_available( 'filter_by_place' ),
 				'initialMonth'     => $initial_month,

@@ -9,7 +9,7 @@ import apiFetch from '@wordpress/api-fetch';
  * An event in several categories shows on every calendar limited to any of
  * them (wordpress.org support: offering one event on several calendars
  * without duplicating it). The value is the list of IDs, primary first; the
- * primary category sets the event's colour, so the control says which one
+ * primary category sets the event's color, so the control says which one
  * that is and lets another be moved to the front.
  *
  * @param {Object}   props
@@ -55,11 +55,11 @@ const CategoriesSelector = ({ value, onChange }) => {
                                     onClick={() => makePrimary(c.id)}
                                     aria-label={sprintf(
                                         /* translators: %s: category name. */
-                                        __('Use %s for the colour', 'agenticdaisy-calendar'),
+                                        __('Use %s for the color', 'agenticdaisy-calendar'),
                                         c.name
                                     )}
                                 >
-                                    {__('Use for colour', 'agenticdaisy-calendar')}
+                                    {__('Use for color', 'agenticdaisy-calendar')}
                                 </Button>
                             )}
                         </div>
@@ -70,7 +70,7 @@ const CategoriesSelector = ({ value, onChange }) => {
                 <p className="description" style={{ marginTop: '4px' }}>
                     {sprintf(
                         /* translators: %s: category name. */
-                        __('%s sets the colour on the calendar.', 'agenticdaisy-calendar'),
+                        __('%s sets the color on the calendar.', 'agenticdaisy-calendar'),
                         nameOf(chosen[0])
                     )}
                 </p>

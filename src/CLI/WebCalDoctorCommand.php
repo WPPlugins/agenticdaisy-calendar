@@ -299,7 +299,7 @@ final class WebCalDoctorCommand {
 		if ( function_exists( 'webcal_fs' ) ) {
 			$fs       = webcal_fs();
 			$freemius = $fs->is_registered()
-				? ( $fs->can_use_premium_code() ? 'premium code enabled' : 'registered, no paid licence' )
+				? ( $fs->can_use_premium_code() ? 'premium code enabled' : 'registered, no paid license' )
 				: 'not registered';
 		}
 

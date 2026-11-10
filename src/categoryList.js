@@ -46,7 +46,7 @@ export const inCategories = (ids, event) => ids.length === 0
 /**
  * Whether the category legend hides an event: only when every one of its
  * categories is hidden, so an event in two categories stays while either is
- * shown. An uncategorised event follows the legend's Uncategorized entry,
+ * shown. An uncategorized event follows the legend's Uncategorized entry,
  * whose key is null.
  */
 export const hiddenByLegend = (event, hidden) => {

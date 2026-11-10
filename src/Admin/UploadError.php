@@ -94,7 +94,7 @@ final class UploadError {
 	}
 
 	/**
-	 * Read a PHP size directive as a string, normalising the `false` that
+	 * Read a PHP size directive as a string, normalizing the `false` that
 	 * `ini_get()` returns for unknown directives to an empty string.
 	 *
 	 * @param string $directive e.g. "upload_max_filesize".

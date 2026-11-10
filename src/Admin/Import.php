@@ -305,7 +305,7 @@ class Import {
 								</thead>
 								<tbody>
 									<tr><td><?php esc_html_e( 'Title', 'agenticdaisy-calendar' ); ?> <span style="color:#d63638;">*</span></td><td><?php esc_html_e( 'Event title / subject (required)', 'agenticdaisy-calendar' ); ?></td></tr>
-									<tr><td><?php esc_html_e( 'Start Date', 'agenticdaisy-calendar' ); ?> <span style="color:#d63638;">*</span></td><td><?php esc_html_e( 'Start date in any recognisable format, e.g. 2025-06-15 or 06/15/2025 (required)', 'agenticdaisy-calendar' ); ?></td></tr>
+									<tr><td><?php esc_html_e( 'Start Date', 'agenticdaisy-calendar' ); ?> <span style="color:#d63638;">*</span></td><td><?php esc_html_e( 'Start date in any recognizable format, e.g. 2025-06-15 or 06/15/2025 (required)', 'agenticdaisy-calendar' ); ?></td></tr>
 									<tr><td><?php esc_html_e( 'Start Time', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'e.g. 09:00 or 9:00 AM', 'agenticdaisy-calendar' ); ?></td></tr>
 									<tr><td><?php esc_html_e( 'End Date', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'Defaults to Start Date if omitted', 'agenticdaisy-calendar' ); ?></td></tr>
 									<tr><td><?php esc_html_e( 'End Time', 'agenticdaisy-calendar' ); ?></td><td><?php esc_html_e( 'e.g. 10:30 or 10:30 AM', 'agenticdaisy-calendar' ); ?></td></tr>
@@ -900,7 +900,7 @@ class Import {
 	 *                                      On failure, `[null, $error_message]`.
 	 */
 	protected function process_upload( string $field_name, array $mimes ): array {
-		// Defence-in-depth guard: callers check this too, but narrowing
+		// Defense-in-depth guard: callers check this too, but narrowing
 		// here keeps PHPStan Level 9 happy and gives a sane fallback if a
 		// future caller forgets. Psalm's WP plugin knows $_FILES is always
 		// an array shape so it flags the second clause as TypeDoesNotContainType;

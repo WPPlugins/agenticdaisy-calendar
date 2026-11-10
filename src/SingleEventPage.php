@@ -313,8 +313,8 @@ JS;
 				// The handle here was 'leaflet', which is not the handle the
 				// script is registered under. wp_add_inline_script() returns
 				// false for an unknown handle without saying anything, so the
-				// initialiser was never printed and the OpenStreetMap embed
-				// has been an empty grey box the whole time.
+				// initializer was never printed and the OpenStreetMap embed
+				// has been an empty gray box the whole time.
 				wp_add_inline_script( 'webcal-leaflet', $map_init );
 			}
 		}

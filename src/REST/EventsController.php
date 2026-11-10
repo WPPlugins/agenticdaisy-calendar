@@ -64,7 +64,7 @@ class EventsController extends Controller {
     /**
      * A conflicting event, reported without disclosing what it is.
      *
-     * Every other serialising path answers "may this viewer see it?" by
+     * Every other serializing path answers "may this viewer see it?" by
      * dropping what fails, through EventVisibility::filter(). That is wrong
      * here, and wrongly *safe*: a conflict the viewer may not read would be
      * dropped, no clash would be reported, and the double-booking it exists to
@@ -602,7 +602,7 @@ class EventsController extends Controller {
     public function export_events( WP_REST_Request $request ) : WP_Error|\WP_REST_Response {
         // WPORG-11.1: wrap the REST input in the canonical
         // sanitize_text_field( wp_unslash() ) chain so static scanners
-        // see a recognised WP sanitizer on the path from user input to
+        // see a recognized WP sanitizer on the path from user input to
         // wp_verify_nonce().
         $nonce = sanitize_text_field( wp_unslash( $this->str( $request->get_param( '_wpnonce' ) ) ) );
         if ( !wp_verify_nonce( $nonce, 'wp_rest' ) ) {
@@ -1155,7 +1155,7 @@ class EventsController extends Controller {
      * and Confidential event. Both routes now declare the permission model at
      * registration, and both handlers additionally scope their results
      * through EventVisibility so authentication alone is not the whole
-     * defence — webcal_can_view reaches as far as Subscriber.
+     * defense — webcal_can_view reaches as far as Subscriber.
      *
      * @psalm-suppress PossiblyUnusedParam -- REST framework passes $request.
      * @psalm-suppress PossiblyUnusedMethod -- Called by WP REST API callback.
@@ -1444,7 +1444,7 @@ class EventsController extends Controller {
                 }
                 $users_filter = array_unique( $visible_logins );
             }
-            // When the shortcode provides explicit users, honour the list
+            // When the shortcode provides explicit users, honor the list
             // as-is. The post-filter below hides non-public events from other
             // users' calendars.
             // Global holidays are a shared overlay shown on every calendar. When an
@@ -1474,7 +1474,7 @@ class EventsController extends Controller {
             // pending submissions from everyone but their submitter and the
             // moderators. This rule used to be written out here, which is
             // exactly why four other endpoints went without it; it now lives
-            // in EventVisibility and every serialising path shares it.
+            // in EventVisibility and every serializing path shares it.
             $events = EventVisibility::filter( $events, $shared_logins );
             // Filter Bar (Epic 25): narrow the events this viewer may see by
             // the requested facets. Runs before recurrence expansion so a
@@ -1489,7 +1489,7 @@ class EventsController extends Controller {
             // (webcal_entry_categories.cat_owner), so an event's categories belong
             // to its creator. Read each event's categories as its creator — not the
             // viewer — otherwise events shown to a different user (admin, anonymous,
-            // or a migrated calendar) appear uncategorised. Group by creator because
+            // or a migrated calendar) appear uncategorized. Group by creator because
             // getForEventsBatch() filters on a single owner.
             $ids_by_creator = array();
             foreach ( $events as $creator_event ) {

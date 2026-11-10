@@ -55,7 +55,7 @@ final class MappedTecEvent {
 		// TEC's post_tag terms, to match-or-create as WebCalendar tags.
 		// Kept apart from $category_names all the way through: the two share
 		// a table and an assignment path, and merging them early is how a
-		// tag ends up colouring a calendar.
+		// tag ends up coloring a calendar.
 		public readonly array $tag_names = array(),
 	) {
 	}

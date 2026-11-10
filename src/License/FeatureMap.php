@@ -82,7 +82,7 @@ final class FeatureMap {
 	 *
 	 * Changing a description here is not enough. `bin/ci plans` reports the
 	 * drift; `bin/freemius-plans-push.php --apply` writes it back (dry run
-	 * without the flag, and it reads the plans again afterwards rather than
+	 * without the flag, and it reads the plans again afterward rather than
 	 * trusting the write).
 	 *
 	 * @var array<string, array{description: string, claims: list<string>, omits: array<string, string>, hidden: bool}>

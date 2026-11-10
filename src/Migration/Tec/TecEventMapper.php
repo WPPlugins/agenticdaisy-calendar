@@ -383,7 +383,7 @@ final class TecEventMapper {
 	 * The Events Calendar's Event Status as the RFC 5545 STATUS this plugin
 	 * stores in cal_status.
 	 *
-	 * Only "canceled" has an equivalent, and it matters: a cancelled event
+	 * Only "canceled" has an equivalent, and it matters: a canceled event
 	 * stays published in TEC, so the deletion sweep never sees it and this is
 	 * the only thing that stops the mirror advertising an event that is off.
 	 *

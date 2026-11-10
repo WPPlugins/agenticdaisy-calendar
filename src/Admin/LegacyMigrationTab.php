@@ -364,7 +364,7 @@ final class LegacyMigrationTab {
 	 *
 	 * wp_handle_upload() leaves the file web-readable under its original
 	 * name, and a 1.9 dump carries users' emails and password hashes. The
-	 * staging directory denies web access where the server honours
+	 * staging directory denies web access where the server honors
 	 * .htaccess, and the 128-bit name keeps it unguessable where it does not.
 	 *
 	 * @param string $uploaded Path wp_handle_upload() returned.
@@ -616,7 +616,7 @@ final class LegacyMigrationTab {
 		}
 		return sprintf(
 			/* translators: 1: legacy timezone list, 2: site timezone */
-			__( 'The legacy calendar used time zone(s) %1$s, but this site is set to %2$s. Imported events will show in the site time zone. If that is not intended, set the site time zone (Settings → General) BEFORE importing — it cannot be corrected afterwards.', 'agenticdaisy-calendar' ),
+			__( 'The legacy calendar used time zone(s) %1$s, but this site is set to %2$s. Imported events will show in the site time zone. If that is not intended, set the site time zone (Settings → General) BEFORE importing — it cannot be corrected afterward.', 'agenticdaisy-calendar' ),
 			implode( ', ', array_keys( $zones ) ),
 			'' !== $site_tz ? $site_tz : 'UTC'
 		);

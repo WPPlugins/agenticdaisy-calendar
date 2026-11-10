@@ -22,7 +22,7 @@ export const normalizeListHeight = (value) => {
     return match && Number(match[1]) > 0 ? text : '';
 };
 
-/** 'continuous' or 'pages'; anything unrecognised is the paged default. */
+/** 'continuous' or 'pages'; anything unrecognized is the paged default. */
 export const normalizeListMode = (value) => (value === 'continuous' ? 'continuous' : 'pages');
 
 const occurrenceKey = (event) => `${event.id}-${event.start}`;

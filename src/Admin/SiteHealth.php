@@ -90,7 +90,7 @@ class SiteHealth {
 					$check->offset_label()
 				)
 			),
-			esc_html__( 'Event times are stored as local wall-clock at import, so correcting this afterwards will not repair events that have already been imported.', 'agenticdaisy-calendar' )
+			esc_html__( 'Event times are stored as local wall-clock at import, so correcting this afterward will not repair events that have already been imported.', 'agenticdaisy-calendar' )
 		);
 
 		$result['actions'] = sprintf(

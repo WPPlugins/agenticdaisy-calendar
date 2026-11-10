@@ -1138,7 +1138,7 @@ a.webcal-mini-calendar__day--has-events:hover::after {
         width: 100% !important;
     }
 
-    /* Category legend: hide the interactive dropdown, print a static colour key */
+    /* Category legend: hide the interactive dropdown, print a static color key */
     .webcal-category-filter,
     .webcal-category-legend input[type="checkbox"],
     .webcal-category-legend__actions { display: none !important; }

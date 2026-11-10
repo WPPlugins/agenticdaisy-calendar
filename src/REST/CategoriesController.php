@@ -96,7 +96,7 @@ class CategoriesController extends Controller {
      * hide themselves when every list is empty — never appeared at all on a
      * public calendar, the case it exists for.
      *
-     * Only names, colours and ids are exposed, all of which already travel
+     * Only names, colors and ids are exposed, all of which already travel
      * with the public events themselves. Writes remain capability-gated via
      * manage_categories_permissions_check().
      */
@@ -114,7 +114,7 @@ class CategoriesController extends Controller {
     /**
      * List every tag, for the event editor's suggestions.
      *
-     * Tags are global and flat — no owner scoping, no colours, no event
+     * Tags are global and flat — no owner scoping, no colors, no event
      * counts — so this is a much smaller payload than get_categories() and
      * needs no per-user cache.
      */

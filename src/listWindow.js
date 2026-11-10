@@ -17,7 +17,7 @@ export const LIST_WINDOW_DAYS = 30;
 
 const INITIAL_MONTH = /^(\d{4})-(\d{2})$/;
 
-/** 'today' or 'month'; anything unrecognised is the month default. */
+/** 'today' or 'month'; anything unrecognized is the month default. */
 export const normalizeListStart = (value) => (value === 'today' ? 'today' : 'month');
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());

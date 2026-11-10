@@ -258,7 +258,7 @@ const FilterDropdown = ({ label, options, hidden, onToggle, onSelectAll, onSelec
  * Server-side facet filters above the calendar.
  *
  * Deliberately offers neither category nor keyword: the legend below already
- * filters by category (with colours and multi-select) and the toolbar's
+ * filters by category (with colors and multi-select) and the toolbar's
  * search box already filters by keyword instantly. Duplicating either as a
  * second, differently-behaved control would be worse than not having it.
  * What is left is what the browser cannot do on its own — tags, and the
@@ -343,7 +343,7 @@ const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hidden
                 onSelectAll={onShowAllLayers}
                 onSelectNone={onHideAllLayers}
             />
-            {/* Static colour key for printing — the interactive dropdowns are hidden on paper. */}
+            {/* Static color key for printing — the interactive dropdowns are hidden on paper. */}
             <div className="webcal-category-legend__print" aria-hidden="true">
                 {categoryOptions.filter(o => !hiddenCategories.has(o.key)).map(o => (
                     <span key={o.reactKey} className="webcal-category-legend__item">

@@ -218,13 +218,13 @@ const RsvpPanel = ({ eventId }) => {
                                     {orders.flatMap((order) => {
                                         const status =
                                             order.status === 'X'
-                                                ? __('Cancelled', 'agenticdaisy-calendar')
+                                                ? __('Canceled', 'agenticdaisy-calendar')
                                                 : __('Registered', 'agenticdaisy-calendar');
 
                                         // One row per admission, because that is what a door
                                         // list is: a person to tick off. An order for three
                                         // places is three rows, matching the CSV export. A
-                                        // cancelled order keeps its own row so the numbers
+                                        // canceled order keeps its own row so the numbers
                                         // still reconcile.
                                         const admissions = order.attendees || [];
                                         if (admissions.length === 0) {

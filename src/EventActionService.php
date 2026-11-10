@@ -40,7 +40,7 @@ class EventActionService {
 	 *
 	 * An event can be in several categories, so it shows on every calendar
 	 * limited to any of them. The order is kept: the first is the primary
-	 * category, whose colour the event takes. An empty list clears them.
+	 * category, whose color the event takes. An empty list clears them.
 	 *
 	 * @param int         $event_id Event ID.
 	 * @param int[]       $cat_ids  Category IDs, primary first.

@@ -257,7 +257,7 @@ final class McpServer {
      * Tool calls run through `WP_Ability::execute()` rather than calling the
      * `Abilities` method directly. This matters for more than tidiness: filters
      * on `wp_register_ability_args` wrap an ability's execute callback, and
-     * plugins that govern agent behaviour — Agent Firewall's policy engine, for
+     * plugins that govern agent behavior — Agent Firewall's policy engine, for
      * one — rely on that wrapper being in the call path. Invoking
      * `$this->abilities->execute_delete_event()` reaches identical code with
      * the wrapper stripped off, so the guard never runs. Going through the
