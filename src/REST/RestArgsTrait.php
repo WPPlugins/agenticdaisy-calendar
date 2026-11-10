@@ -293,6 +293,43 @@ trait RestArgsTrait {
 	}
 
 	/**
+	 * A list of positive integer IDs, in order, deduped, at most $max.
+	 *
+	 * Anything that is not a positive integer is dropped, so what reaches
+	 * the handler is a plain list of IDs or an empty list.
+	 *
+	 * @return array<string, mixed>
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- See trait-level note.
+	 */
+	protected function rest_arg_id_list( int $max = 20 ): array {
+		return [
+			'required'          => false,
+			'type'              => 'array',
+			'sanitize_callback' => static function ( mixed $value ) use ( $max ): array {
+				if ( ! is_array( $value ) ) {
+					return [];
+				}
+				$ids = [];
+				foreach ( $value as $item ) {
+					if ( count( $ids ) >= $max ) {
+						break;
+					}
+					if ( ! is_int( $item ) && ! ( is_string( $item ) && ctype_digit( $item ) ) ) {
+						continue;
+					}
+					$id = (int) $item;
+					if ( $id > 0 && ! in_array( $id, $ids, true ) ) {
+						$ids[] = $id;
+					}
+				}
+				return $ids;
+			},
+			'validate_callback' => static fn( mixed $value ): bool => is_array( $value ) || null === $value,
+		];
+	}
+
+	/**
 	 * Event attachments: a list of `{ id, url, filename }` records.
 	 *
 	 * Attachments are persisted in a wp_option and handed straight back out

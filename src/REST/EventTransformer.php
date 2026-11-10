@@ -26,10 +26,7 @@ class EventTransformer {
 		if ( $preloaded ) {
 			$participants      = $preloaded['participants'] ?? [];
 			$attachments       = $preloaded['attachments'] ?? [];
-			$category          = $preloaded['category'] ?? [
-				'id'    => null,
-				'color' => null,
-			];
+			$categories        = self::preloaded_categories( $preloaded );
 			$featured_image_id = $preloaded['featured_image_id'] ?? 0;
 			$tags              = $preloaded['tags'] ?? [];
 		} else {
@@ -37,7 +34,7 @@ class EventTransformer {
 			$participant_repo  = $container->get_participant_repository();
 			$participants      = $participant_repo->get_participants( $event->id()->value() );
 			$attachments       = get_option( 'webcal_attachments_' . $event->id()->value(), [] );
-			$category          = $this->get_category_for_event( $event );
+			$categories        = $this->get_categories_for_event( $event );
 			$fi_raw            = get_option( 'webcal_featured_image_' . $event->id()->value(), 0 );
 			$featured_image_id = is_numeric( $fi_raw ) ? (int) $fi_raw : 0;
 			$tags              = $this->get_tags_for_event( $event );
@@ -58,11 +55,9 @@ class EventTransformer {
 		// All-day events use date-only format
 		$date_format = $event->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i:s';
 
-		/** @var array{id: int|null, color: string|null} $safe_category */
-		$safe_category = is_array( $category ) ? $category : [
-			'id'    => null,
-			'color' => null,
-		];
+		// Several categories per event; the first is the primary, whose
+		// colour the event takes and which category_id has always reported.
+		$primary = $categories[0] ?? null;
 
 		$desc = self::render_description( $event );
 
@@ -83,8 +78,10 @@ class EventTransformer {
 			'isHoliday'          => $event->createdBy() === '__holidays__',
 			'participants'       => $participants,
 			'attachments'        => $resolved_attachments,
-			'category_id'        => $safe_category['id'],
-			'category_color'     => $safe_category['color'],
+			'category_id'        => null !== $primary ? $primary['id'] : null,
+			'category_color'     => null !== $primary ? $primary['color'] : null,
+			'category_ids'       => array_column( $categories, 'id' ),
+			'categories'         => $categories,
 			'tags'               => $this->normalize_tag_names( $tags ),
 			'conference_url'     => $event->conferenceUrl(),
 			'conference_label'   => $event->conferenceLabel(),
@@ -188,38 +185,80 @@ class EventTransformer {
 	}
 
 	/**
-	 * Get the primary category info for an event.
+	 * Every category (not tag) of an event, primary first.
+	 *
+	 * Read as the event's creator: the assignments are stored per
+	 * assigning user, so reading as the viewer would show the event
+	 * uncategorised to everyone else.
 	 *
 	 * @param Event $event Event entity.
-	 * @return array{id: int|null, color: string|null}
+	 * @return list<array{id: int, name: string, color: string|null}>
 	 */
-	public function get_category_for_event( Event $event ): array {
+	public function get_categories_for_event( Event $event ): array {
+		$list = [];
 		try {
 			$category_repo = Container::get_instance()->get_category_repository();
-			// Category assignments belong to the event's creator (they are stored
-			// per assigning user), so read them as the creator, not the viewer —
-			// otherwise the event shows uncategorised to other users.
-			$categories = $category_repo->getForEvent( $event->id(), $event->createdBy() );
-			foreach ( $categories as $category ) {
-				// getForEvent() returns tags too — they share the junction
-				// table. Taking [0] blindly would report a tag (and its null
-				// colour) as the event's category.
+			foreach ( $category_repo->getForEvent( $event->id(), $event->createdBy() ) as $category ) {
 				if ( $category->isTag() ) {
 					continue;
 				}
-				return [
+				$list[] = [
 					'id'    => $category->id(),
+					'name'  => $category->name(),
 					'color' => $category->color(),
 				];
 			}
 			// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- category lookup is non-critical
 		} catch ( \Exception $e ) {
-			// Category unavailable; show event without color.
+			// Categories unavailable; show the event uncategorised.
 		}
-		return [
-			'id'    => null,
-			'color' => null,
-		];
+		return $list;
+	}
+
+	/**
+	 * Every category of each event, primary first, for a batch of events.
+	 *
+	 * Events with no categories are absent; callers use `?? []`.
+	 *
+	 * @param array<int> $event_ids  Event IDs.
+	 * @param string     $user_login Assignment owner to read as.
+	 * @return array<int, list<array{id: int, name: string, color: string|null}>>
+	 *
+	 * @psalm-suppress PossiblyUnusedMethod -- called from EventsController::get_events() through transformer()
+	 */
+	public function get_category_lists_batch( array $event_ids, string $user_login ): array {
+		if ( empty( $event_ids ) ) {
+			return [];
+		}
+		return Container::get_instance()->get_category_repository()->getCategoriesForEventsBatch(
+			array_map( fn( int $id ) => new \WebCalendar\Core\Domain\ValueObject\EventId( $id ), $event_ids ),
+			$user_login
+		);
+	}
+
+	/**
+	 * The category list in a preloaded set: `categories`, or the older
+	 * single `category` some callers still pass.
+	 *
+	 * @param array<string, mixed> $preloaded Pre-loaded data.
+	 * @return list<array{id: int, name: string, color: string|null}>
+	 */
+	private static function preloaded_categories( array $preloaded ): array {
+		if ( isset( $preloaded['categories'] ) && is_array( $preloaded['categories'] ) ) {
+			/** @var list<array{id: int, name: string, color: string|null}> */
+			return array_values( $preloaded['categories'] );
+		}
+		$single = $preloaded['category'] ?? null;
+		if ( is_array( $single ) && isset( $single['id'] ) && is_int( $single['id'] ) ) {
+			return [
+				[
+					'id'    => $single['id'],
+					'name'  => '',
+					'color' => isset( $single['color'] ) && is_string( $single['color'] ) ? $single['color'] : null,
+				],
+			];
+		}
+		return [];
 	}
 
 	/**
@@ -303,25 +342,6 @@ class EventTransformer {
 			}
 		}
 		return $map;
-	}
-
-	/**
-	 * Batch-load categories for multiple events.
-	 *
-	 * @param array<int> $event_ids  Event IDs.
-	 * @param string     $user_login User login for category ownership.
-	 * @return array<int, array{id: int, color: string|null}>
-	 */
-	public function get_categories_batch( array $event_ids, string $user_login ): array {
-		if ( empty( $event_ids ) ) {
-			return [];
-		}
-
-		$category_repo = Container::get_instance()->get_category_repository();
-		return $category_repo->getForEventsBatch(
-			array_map( fn( int $id ) => new \WebCalendar\Core\Domain\ValueObject\EventId( $id ), $event_ids ),
-			$user_login
-		);
 	}
 
 	/**

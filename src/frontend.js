@@ -7,8 +7,9 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { formatPopupDetailDate } from './popupDate';
 import { buildAddEventUrl } from './addEventLink';
 import { normalizeListStart, listAnchor, stepListAnchor, listRangeParams, listTitle } from './listWindow';
-import { parseCategoryIds, inCategories } from './categoryList';
+import { parseCategoryIds, inCategories, eventCategoryIds, hiddenByLegend } from './categoryList';
 import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } from './listFeed';
+import { printCalendar } from './printCalendar';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -496,7 +497,9 @@ const AgendaView = ({ events, loading, footer = null, emptyText }) => {
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp, showToolbar = true }) => {
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp, showToolbar = true, showPrint = true }) => {
+    // The calendar the Print button prints, rather than the whole page.
+    const rootRef = useRef(null);
     // A continuous list starts today and appends 30-day windows; a paged one
     // shows one window (a month, or 30 days) at a time.
     const continuous = normalizeListMode(listModeProp) === 'continuous';
@@ -627,7 +630,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         const hiddenLayerSet = hiddenLayersRef.current;
         const filtered = events.filter(e => {
             // Category and layer are independent axes: hide if either is off.
-            if (hidden.has(e.category_id)) return false;
+            if (hiddenByLegend(e, hidden)) return false;
             if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
             if (!lc) return true;
             return (e.title || '').toLowerCase().includes(lc)
@@ -717,7 +720,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             const shown = append ? mergeFeedEvents(allEventsRef.current, data) : data;
             allEventsRef.current = shown;
             setListEvents(shown);
-            setHasUncategorized(shown.some(e => e.category_id == null));
+            setHasUncategorized(shown.some(e => eventCategoryIds(e).length === 0));
             if (calendarRef.current && currentView !== 'list') {
                 renderFilteredEvents(shown, hiddenCategoriesRef.current, searchTermRef.current);
             }
@@ -1147,7 +1150,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         const lc = (term || '').toLowerCase();
         const hiddenLayerSet = hiddenLayersRef.current;
         return events.filter(e => {
-            if (hidden.has(e.category_id)) return false;
+            if (hiddenByLegend(e, hidden)) return false;
             if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
             if (!lc) return true;
             return (e.title || '').toLowerCase().includes(lc)
@@ -1255,7 +1258,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
     };
 
     return (
-        <div className="webcal-frontend-container">
+        <div className="webcal-frontend-container" ref={rootRef}>
             {showToolbar && (
                 <div className="webcal-frontend-navbar" style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '15px' }}>
                     <button className="button" onClick={handleToday}>{__('Today', 'agenticdaisy-calendar')}</button>
@@ -1275,14 +1278,16 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     >
                         <DownloadIcon />{__('Export .ics', 'agenticdaisy-calendar')}
                     </button>
-                    <button
-                        className="button webcal-print-button"
-                        onClick={() => window.print()}
-                        title={__('Print calendar', 'agenticdaisy-calendar')}
-                        style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
-                    >
-                        <PrintIcon />{__('Print', 'agenticdaisy-calendar')}
-                    </button>
+                    {showPrint && (
+                        <button
+                            className="button webcal-print-button"
+                            onClick={() => printCalendar(rootRef.current)}
+                            title={__('Print calendar', 'agenticdaisy-calendar')}
+                            style={{ display: 'inline-flex', alignItems: 'center', fontSize: '13px' }}
+                        >
+                            <PrintIcon />{__('Print', 'agenticdaisy-calendar')}
+                        </button>
+                    )}
                     {window.webcalApiSettings?.canEdit && (
                         <a
                             className="button button-primary webcal-add-event-button"
@@ -1567,6 +1572,9 @@ const initCalendarElement = (el) => {
     const showToolbar = el.dataset.showToolbar !== 'false'
         && data.showToolbar !== 'false'
         && data.showToolbar !== false;
+    const showPrint = el.dataset.showPrint !== 'false'
+        && data.showPrint !== 'false'
+        && data.showPrint !== false;
 
     render(
         <FrontendApp
@@ -1581,6 +1589,7 @@ const initCalendarElement = (el) => {
             showCategories={showCategories}
             showFilters={showFilters}
             showToolbar={showToolbar}
+            showPrint={showPrint}
         />,
         el
     );

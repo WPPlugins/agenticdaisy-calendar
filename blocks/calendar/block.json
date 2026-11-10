@@ -62,6 +62,10 @@
     "showToolbar": {
       "type": "boolean",
       "default": true
+    },
+    "showPrint": {
+      "type": "boolean",
+      "default": true
     }
   },
   "textdomain": "agenticdaisy-calendar",

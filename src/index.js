@@ -267,6 +267,14 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showToolbar !== false}
                         onChange={(val) => setAttributes({ showToolbar: val })}
                     />
+                    {attributes.showToolbar !== false && (
+                        <ToggleControl
+                            label={__('Show Print Button', 'agenticdaisy-calendar')}
+                            help={__('Print prints just the calendar, not the rest of the page.', 'agenticdaisy-calendar')}
+                            checked={attributes.showPrint !== false}
+                            onChange={(val) => setAttributes({ showPrint: val })}
+                        />
+                    )}
                 </PanelBody>
             </InspectorControls>
             <div style={{
@@ -316,6 +324,9 @@ registerBlockType(metadata.name, {
         const toolbarAttr = attributes.showToolbar === false
             ? { 'data-show-toolbar': 'false' }
             : {};
+        const printAttr = attributes.showPrint === false
+            ? { 'data-show-print': 'false' }
+            : {};
         const listModeAttr = attributes.listMode === 'continuous'
             ? { 'data-list-mode': 'continuous' }
             : {};
@@ -332,6 +343,7 @@ registerBlockType(metadata.name, {
                 data-show-categories={attributes.showCategories !== false ? 'true' : 'false'}
                 {...filterAttr}
                 {...toolbarAttr}
+                {...printAttr}
                 {...listStartAttr}
                 {...listModeAttr}
                 {...listHeightAttr}

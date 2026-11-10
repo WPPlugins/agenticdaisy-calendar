@@ -32,7 +32,28 @@ class EventActionService {
 	 * @param string|null $owner    Assignment owner; defaults to the current user.
 	 */
 	public function save_category( int $event_id, int $cat_id, ?string $owner = null ): void {
-		$this->assign_labels( $event_id, [ $cat_id ], null, $owner );
+		$this->save_categories( $event_id, [ $cat_id ], $owner );
+	}
+
+	/**
+	 * Replace an event's categories, leaving its tags alone.
+	 *
+	 * An event can be in several categories, so it shows on every calendar
+	 * limited to any of them. The order is kept: the first is the primary
+	 * category, whose colour the event takes. An empty list clears them.
+	 *
+	 * @param int         $event_id Event ID.
+	 * @param int[]       $cat_ids  Category IDs, primary first.
+	 * @param string|null $owner    Assignment owner; defaults to the current user.
+	 */
+	public function save_categories( int $event_id, array $cat_ids, ?string $owner = null ): void {
+		$ids = [];
+		foreach ( $cat_ids as $id ) {
+			if ( $id > 0 && ! in_array( $id, $ids, true ) ) {
+				$ids[] = $id;
+			}
+		}
+		$this->assign_labels( $event_id, $ids, null, $owner );
 	}
 
 	/**

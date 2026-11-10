@@ -184,6 +184,7 @@ class EventsController extends Controller {
             'access'            => $this->rest_arg_access_level(),
             'rrule'             => $this->rest_arg_rrule(),
             'category_id'       => $this->rest_arg_positive_int( false ),
+            'category_ids'      => $this->rest_arg_id_list( 20 ),
             'tags'              => $this->rest_arg_tag_names(),
             'venue_id'          => $this->rest_arg_positive_int( false ),
             'organizer_id'      => $this->rest_arg_positive_int( false ),
@@ -538,14 +539,10 @@ class EventsController extends Controller {
                 $event,
                 wp_get_current_user()->user_login
             );
-            // Handle category association
-            if ( isset( $params['category_id'] ) ) {
-                $cat_id = $this->int( $params['category_id'] );
-                if ( $cat_id > 0 ) {
-                    $this->action_service()->save_category( $id, $cat_id );
-                } else {
-                    $this->action_service()->delete_category( $id );
-                }
+            // Categories: absent leaves them alone; an empty list clears them.
+            $category_ids = $this->requested_category_ids( $params );
+            if ( null !== $category_ids ) {
+                $this->action_service()->save_categories( $id, $category_ids );
             }
             // Tags. Absent means "leave them alone" (this route accepts
             // partial updates); an empty array means "clear them". Both
@@ -1323,6 +1320,29 @@ class EventsController extends Controller {
     }
 
     /**
+     * The categories a write asks for, primary first, or null when it names
+     * none and they should be left alone.
+     *
+     * category_ids (a list) wins; category_id is the single-category form
+     * older clients, the AI tools and the importers send, where 0 clears.
+     *
+     * @param array<string, mixed> $params Request params.
+     * @return list<int>|null
+     *
+     * @psalm-suppress UnusedMethod -- Called from create_event and update_event; Psalm misses some self-calls.
+     */
+    private function requested_category_ids( array $params ) : ?array {
+        if ( isset( $params['category_ids'] ) && is_array( $params['category_ids'] ) ) {
+            return $this->id_list( $params['category_ids'] );
+        }
+        if ( isset( $params['category_id'] ) ) {
+            $id = $this->int( $params['category_id'] );
+            return ( $id > 0 ? [$id] : [] );
+        }
+        return null;
+    }
+
+    /**
      * A comma-separated list of positive integer ids from a request param.
      *
      * @return list<int>
@@ -1478,7 +1498,7 @@ class EventsController extends Controller {
             $categories_map = array();
             $tags_map = array();
             foreach ( $ids_by_creator as $creator => $creator_ids ) {
-                $categories_map += $this->transformer()->get_categories_batch( $creator_ids, (string) $creator );
+                $categories_map += $this->transformer()->get_category_lists_batch( $creator_ids, (string) $creator );
                 // Tags live in the same junction table and are owner-scoped
                 // the same way, so they need the same per-creator grouping.
                 $tags_map += $this->transformer()->get_tags_batch( $creator_ids, (string) $creator );
@@ -1526,10 +1546,7 @@ class EventsController extends Controller {
                 $eid = $item['event']->id()->value();
                 $preloaded = [
                     'participants'      => $participants_map[$eid] ?? [],
-                    'category'          => $categories_map[$eid] ?? [
-                        'id'    => null,
-                        'color' => null,
-                    ],
+                    'categories'        => $categories_map[$eid] ?? [],
                     'attachments'       => $attachments_map[$eid] ?? [],
                     'featured_image_id' => $featured_images_map[$eid] ?? 0,
                     'tags'              => $tags_map[$eid] ?? [],
@@ -1661,9 +1678,9 @@ class EventsController extends Controller {
                     wp_get_current_user()->user_login
                 );
             }
-            // Handle category association
-            if ( $event_id && !empty( $params['category_id'] ) ) {
-                $this->action_service()->save_category( $event_id, $this->int( $params['category_id'] ) );
+            $category_ids = $this->requested_category_ids( $params );
+            if ( $event_id && !empty( $category_ids ) ) {
+                $this->action_service()->save_categories( $event_id, $category_ids );
             }
             if ( $event_id && !empty( $params['tags'] ) ) {
                 $this->action_service()->save_tags( $event_id, $this->resolve_tag_ids( $params['tags'] ) );

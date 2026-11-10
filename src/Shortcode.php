@@ -33,6 +33,7 @@ class Shortcode {
 				'show_categories' => 'true',
 				'show_filters'    => 'true',
 				'show_toolbar'    => 'true',
+				'show_print'      => 'true',
 				'initial_month'   => '',
 				'list_start'      => 'month',
 				'list_mode'       => 'pages',
@@ -70,6 +71,7 @@ class Shortcode {
 				'showCategories'   => $atts['show_categories'] !== 'false',
 				'showFilters'      => $atts['show_filters'] !== 'false',
 				'showToolbar'      => $atts['show_toolbar'] !== 'false',
+				'showPrint'        => $atts['show_print'] !== 'false',
 				// Venue and organizer filtering is Starter+. The server ignores
 				// those parameters without a licence, so this only decides
 				// whether the controls are worth rendering at all.
@@ -99,7 +101,7 @@ class Shortcode {
 
 		return wp_kses(
 			$notice . sprintf(
-				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-show-toolbar="%s" data-list-start="%s" data-list-mode="%s" data-list-height="%s"></div>',
+				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-show-toolbar="%s" data-show-print="%s" data-list-start="%s" data-list-mode="%s" data-list-height="%s"></div>',
 				esc_attr( $atts['view'] ),
 				esc_attr( $category ),
 				esc_attr( $initial_month ),
@@ -107,6 +109,7 @@ class Shortcode {
 				esc_attr( $atts['show_categories'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $atts['show_filters'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $atts['show_toolbar'] !== 'false' ? 'true' : 'false' ),
+				esc_attr( $atts['show_print'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $list_start ),
 				esc_attr( $list_mode ),
 				esc_attr( $list_height )
@@ -124,6 +127,7 @@ class Shortcode {
 					'data-show-categories' => [],
 					'data-show-filters'    => [],
 					'data-show-toolbar'    => [],
+					'data-show-print'      => [],
 					'data-list-start'      => [],
 					'data-list-mode'       => [],
 					'data-list-height'     => [],

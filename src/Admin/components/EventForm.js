@@ -14,7 +14,7 @@ import { __ } from '@wordpress/i18n';
 import RRuleBuilder from './RRuleBuilder';
 import ParticipantSelector from './ParticipantSelector';
 import AttachmentSelector from './AttachmentSelector';
-import CategorySelector from './CategorySelector';
+import CategoriesSelector from './CategoriesSelector';
 import PlaceSelector from './PlaceSelector';
 import apiFetch from '@wordpress/api-fetch';
 import TagSelector from './TagSelector';
@@ -55,7 +55,8 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
     const [participants, setParticipants] = useState([]);
     const [attachments, setAttachments] = useState([]);
     const [access, setAccess] = useState(window.webcalApiSettings?.defaultAccess || 'P');
-    const [categoryId, setCategoryId] = useState('');
+    // Primary first: the first category sets the event's colour.
+    const [categoryIds, setCategoryIds] = useState([]);
     const [tags, setTags] = useState([]);
     const [conferenceUrl, setConferenceUrl] = useState('');
     const [conferenceLabel, setConferenceLabel] = useState('');
@@ -92,7 +93,11 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
             setParticipants(event.participants || (currentUser ? [currentUser] : []));
             setAttachments(event.attachments || []);
             setAccess(event.access || 'P');
-            setCategoryId(event.category_id || '');
+            setCategoryIds(
+                Array.isArray(event.category_ids) && event.category_ids.length > 0
+                    ? event.category_ids
+                    : (event.category_id ? [event.category_id] : [])
+            );
             setTags(event.tags || []);
             setConferenceUrl(event.conference_url || '');
             setConferenceLabel(event.conference_label || '');
@@ -115,7 +120,7 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
             setParticipants(currentUser ? [currentUser] : []);
             setAttachments([]);
             setAccess(window.webcalApiSettings?.defaultAccess || 'P');
-            setCategoryId('');
+            setCategoryIds([]);
             setTags([]);
             setConferenceUrl('');
             setConferenceLabel('');
@@ -154,7 +159,7 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
         rrule,
         participants,
         attachments,
-        category_id: categoryId,
+        category_ids: categoryIds,
         tags,
         conference_url: conferenceUrl,
         conference_label: conferenceLabel,
@@ -349,9 +354,9 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                     onChange={setRrule}
                     startDate={start}
                 />
-                <CategorySelector
-                    value={categoryId}
-                    onChange={setCategoryId}
+                <CategoriesSelector
+                    value={categoryIds}
+                    onChange={setCategoryIds}
                 />
                 <PlaceSelector
                     kind="venues"

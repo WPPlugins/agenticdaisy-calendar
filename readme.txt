@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.4.9
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -244,6 +244,13 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 
 == Changelog ==
 
+= 1.5.0 =
+* New: **One event in several categories.** Tick more than one category in the event editor and the event appears on every calendar showing any of them, without duplicating it. The first category ticked sets its colour on the calendar; **Use for colour** picks another. The event's page lists all of its categories.
+* New: **Hide the Print button** with **Show Print Button** in the WebCalendar block (or `show_print="false"` on the shortcode).
+* Fix: **Print now prints just the calendar,** not the whole page, and a list with a height limit prints in full.
+* Improved: Events imported from The Events Calendar with several categories now show all of them, not just the first.
+* Requires craigk5n/webcalendar-core 4.19.0.
+
 = 1.4.9 =
 * New: **Show just the list.** Turn off **Show Toolbar** in the WebCalendar block (or add `show_toolbar="false"` to the shortcode) to hide the buttons, title and search above the calendar. With the category and filter bars also off, only the list of events remains.
 * New: **No maps, if you don't need them.** Choose **None** as the Map Provider under WebCalendar → Settings: event pages show no map and there are no "view on map" links; locations are still shown as text.
@@ -473,6 +480,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.0 =
+Put one event in several categories, so it appears on every calendar showing any of them without being duplicated. Print now prints just the calendar.
 
 = 1.4.9 =
 Fixes Back to Calendar and shows attachments on event pages. Adds options to hide the calendar toolbar, maps and popup share links, and Location on the Submit Event form.

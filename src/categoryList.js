@@ -26,5 +26,30 @@ export const toggleCategoryId = (value, id) => {
     return formatCategoryIds(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
 };
 
-/** Whether an event belongs to one of the chosen categories (none chosen: all do). */
-export const inCategories = (ids, event) => ids.length === 0 || ids.includes(event.category_id);
+/**
+ * The categories an event is in, primary first.
+ *
+ * Events can be in several categories (`category_ids`); data from before
+ * that, or from a caller that only sends the primary, has `category_id`.
+ */
+export const eventCategoryIds = (event) => {
+    if (Array.isArray(event.category_ids) && event.category_ids.length > 0) {
+        return event.category_ids;
+    }
+    return event.category_id === null || event.category_id === undefined ? [] : [event.category_id];
+};
+
+/** Whether an event is in any of the chosen categories (none chosen: all are). */
+export const inCategories = (ids, event) => ids.length === 0
+    || eventCategoryIds(event).some((id) => ids.includes(id));
+
+/**
+ * Whether the category legend hides an event: only when every one of its
+ * categories is hidden, so an event in two categories stays while either is
+ * shown. An uncategorised event follows the legend's Uncategorized entry,
+ * whose key is null.
+ */
+export const hiddenByLegend = (event, hidden) => {
+    const ids = eventCategoryIds(event);
+    return ids.length === 0 ? hidden.has(null) : ids.every((id) => hidden.has(id));
+};

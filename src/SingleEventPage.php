@@ -569,6 +569,25 @@ JS;
 			</a>
 		</div>
 	<?php endif; ?>
+
+		<?php
+		// Every category the event is in, primary first: an event can sit
+		// on several category calendars at once.
+		$event_categories = ( new \WebCalendar\WP\REST\EventTransformer() )->get_categories_for_event( $event );
+		?>
+		<?php if ( [] !== $event_categories ) : ?>
+		<div class="webcal-single-event__categories" style="margin-top:4px">
+			<?php foreach ( $event_categories as $i => $event_category ) : ?>
+				<?php echo 0 === $i ? '' : ', '; ?>
+			<span class="webcal-single-event__category">
+				<?php if ( null !== $event_category['color'] && '' !== $event_category['color'] ) : ?>
+				<span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;background:<?php echo esc_attr( $event_category['color'] ); ?>"></span>
+				<?php endif; ?>
+				<?php echo esc_html( $event_category['name'] ); ?>
+			</span>
+			<?php endforeach; ?>
+		</div>
+		<?php endif; ?>
 	</div>
 
 		<?php if ( null !== $venue ) : ?>
