@@ -10,9 +10,10 @@ import HolidayManager from './Admin/components/HolidayManager';
 import SharedCalendarManager from './Admin/components/SharedCalendarManager';
 import LayerManager from './Admin/components/LayerManager';
 import EditTypeDialog from './Admin/components/EditTypeDialog';
+import DuplicateDialog from './Admin/components/DuplicateDialog';
 import apiFetch from '@wordpress/api-fetch';
 import { formatPopupDetailDate } from './popupDate';
-import { readAddEventRequest, ADD_EVENT_PARAMS } from './addEventLink';
+import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -119,6 +120,7 @@ import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
 import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField, CheckboxControl, BaseControl } from '@wordpress/components';
 import { parseCategoryIds, toggleCategoryId, inCategories } from './categoryList';
 import { normalizeListHeight } from './listFeed';
+import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 /**
  * Pick any number of categories; none ticked shows every category. The
@@ -152,7 +154,7 @@ const CategoryChecklist = ({ categories, value, onChange }) => {
 const categoryNames = (categories, value) => parseCategoryIds(value)
     .map((id) => categories.find((c) => c.id === id)?.name || String(id))
     .join(', ');
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import metadata from '../blocks/calendar/block.json';
 import upcomingMetadata from '../blocks/upcoming-events/block.json';
 // The submit-event block (frontend_submission) is registered by the
@@ -622,6 +624,9 @@ const App = () => {
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     // { eventId, occurrence } while the series-or-occurrence delete dialog is up.
     const [pendingDelete, setPendingDelete] = useState(null);
+    // The event "Duplicate" was chosen for, while its dialog is open.
+    const [duplicateSource, setDuplicateSource] = useState(null);
+    const [duplicating, setDuplicating] = useState(false);
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [pendingEventData, setPendingEventData] = useState(null);
     const [events, setEvents] = useState([]);
@@ -633,17 +638,57 @@ const App = () => {
     const currentRange = useRef({ start: null, end: null });
     const calendarRef = useRef(null);
 
-    // Set when the frontend "+ Add Event" button sent the editor here: the
-    // form opens at once, and closing it sends them back where they came from.
+    // Set when the frontend "+ Add Event" button or an event's "Edit" link
+    // sent the editor here: the form opens at once, and closing it sends them
+    // back where they came from.
     const returnUrlRef = useRef(null);
     useEffect(() => {
+        // Drop the request from the address bar, so a reload does not reopen it.
+        const forget = (keys) => {
+            const clean = new URL(window.location.href);
+            keys.forEach((key) => clean.searchParams.delete(key));
+            window.history.replaceState(window.history.state, '', clean.toString());
+        };
+
+        const edit = readEditEventRequest(window.location.search, window.location.origin);
+        if (edit.id) {
+            forget(EDIT_EVENT_PARAMS);
+            // Fetched by id: the event need not be in the month on screen.
+            // The REST API refuses an event this user may not see, and the
+            // save is checked again, so a crafted link opens nothing more.
+            apiFetch({ path: `/webcal/v1/events/${edit.id}` }).then((event) => {
+                if (!event || !event.id) return;
+                const data = edit.occurrence && event.rrule ? atOccurrence(event, edit.occurrence) : { ...event };
+                // Copying needs only the create capability and read access,
+                // which the duplicate endpoint checks; it is not an edit.
+                if (edit.duplicate) {
+                    returnUrlRef.current = edit.returnUrl;
+                    setDuplicateSource(data);
+                    return;
+                }
+                // Seeing an event is not leave to edit it; the save would be
+                // refused, so do not open a form that cannot be saved.
+                if (!event.can_edit) {
+                    alert(__('You do not have permission to edit this event.', 'agenticdaisy-calendar'));
+                    return;
+                }
+                returnUrlRef.current = edit.returnUrl;
+                setSelectedEvent(data);
+                if (data.rrule) {
+                    setIsEditDialogOpen(true);
+                } else {
+                    setIsFormOpen(true);
+                }
+            }).catch(() => {
+                alert(__('That event could not be opened for editing.', 'agenticdaisy-calendar'));
+            });
+            return;
+        }
+
         const request = readAddEventRequest(window.location.search, window.location.origin);
         if (!request.open) return;
         returnUrlRef.current = request.returnUrl;
-        // Drop the request from the address bar, so a reload does not reopen it.
-        const clean = new URL(window.location.href);
-        ADD_EVENT_PARAMS.forEach((key) => clean.searchParams.delete(key));
-        window.history.replaceState(window.history.state, '', clean.toString());
+        forget(ADD_EVENT_PARAMS);
         setSelectedEvent({ start: request.start || roundedLocalNow(), duration: 60 });
         setIsFormOpen(true);
     }, []);
@@ -1080,17 +1125,68 @@ const App = () => {
     // links, and the full recurrence. The old client-side version re-opened
     // the form with the visible fields and made the user press Save again,
     // which quietly dropped all of that.
-    const handleDuplicate = (eventId, newTitle) => {
-        apiFetch({
-            path: `/webcal/v1/events/${eventId}/duplicate`,
-            method: 'POST',
-            data: { title: newTitle },
-        }).then(() => {
-            setIsFormOpen(false);
+    //
+    // "Duplicate" asks for the dates to copy to (DuplicateDialog), then makes
+    // one copy per date; each is moved there server-side before it shows.
+    const handleDuplicate = (event) => {
+        setIsFormOpen(false);
+        setDuplicateSource(event);
+    };
+
+    const goToDate = (start) => {
+        if (!calendarRef.current || !start) return;
+        const [y, m, d] = start.slice(0, 10).split('-').map(Number);
+        calendarRef.current.getInstance().setDate(new Date(y, m - 1, d));
+        updateTitle();
+        fetchEventsFromCalendar();
+    };
+
+    const handleDuplicateConfirm = async (starts, { openAfter }) => {
+        const source = duplicateSource;
+        setDuplicating(true);
+        const created = [];
+        const failed = [];
+        // One at a time: each copy is a create, and the rate limiter counts them.
+        for (const start of starts) {
+            try {
+                created.push(await apiFetch({
+                    path: `/webcal/v1/events/${source.id}/duplicate`,
+                    method: 'POST',
+                    data: { start },
+                }));
+            } catch (error) {
+                failed.push(`${start} (${error.message})`);
+            }
+        }
+        setDuplicating(false);
+        setDuplicateSource(null);
+
+        if (failed.length > 0) {
+            alert(sprintf(
+                /* translators: %s: list of dates, each with the reason it failed */
+                __('These copies could not be created: %s', 'agenticdaisy-calendar'),
+                failed.join(', ')
+            ));
+        }
+
+        if (openAfter && created.length === 1) {
+            try {
+                const copy = await apiFetch({ path: `/webcal/v1/events/${created[0].id}` });
+                setSelectedEvent(copy);
+                setIsFormOpen(true);
+                goToDate(copy.start);
+                return;
+            } catch {
+                // Fall through: the copy exists, it just did not open.
+            }
+        }
+
+        if (created.length > 0 && returnIfHandedOff()) return;
+        if (created.length > 0) {
+            goToDate(created[0].start);
+        } else {
             refetchEvents();
-        }).catch((error) => {
-            alert(__('Error duplicating event: ', 'agenticdaisy-calendar') + error.message);
-        });
+        }
     };
 
     const handleDeleteEvent = (eventId) => {
@@ -1099,6 +1195,7 @@ const App = () => {
             method: 'DELETE',
         }).then(() => {
             setIsFormOpen(false);
+            if (returnIfHandedOff()) return;
             refetchEvents();
         }).catch((error) => {
             alert(__('Error deleting event: ', 'agenticdaisy-calendar') + error.message);
@@ -1111,6 +1208,7 @@ const App = () => {
             method: 'DELETE',
         }).then(() => {
             setIsFormOpen(false);
+            if (returnIfHandedOff()) return;
             refetchEvents();
         }).catch((error) => {
             alert(__('Error deleting occurrence: ', 'agenticdaisy-calendar') + error.message);
@@ -1217,7 +1315,7 @@ const App = () => {
             </div>
             <Calendar
                 ref={calendarRef}
-                height="900px"
+                height={`${calendarHeight(900, view)}px`}
                 view={view}
                 useDetailPopup={true}
                 useFormPopup={false}
@@ -1228,12 +1326,15 @@ const App = () => {
                 // rotates the day-name header out of step with the grid.
                 week={{ taskView: false, startDayOfWeek }}
                 month={{ startDayOfWeek }}
+                // "+N more" below the day's events, as on the public calendar.
+                theme={MONTH_MORE_THEME}
                 onSelectDateTime={handleSelectDateTime}
                 onBeforeUpdateEvent={handleBeforeUpdateEvent}
                 onBeforeDeleteEvent={handleBeforeDeleteEvent}
                 events={events}
                 calendars={calendarRegistry}
                 template={{
+                    ...MONTH_MORE_TEMPLATES,
                     monthGridHeader(model) {
                         const day = parseInt(model.date.split('-')[2], 10);
                         const cls = model.isToday
@@ -1324,8 +1425,15 @@ const App = () => {
             />
             <EditTypeDialog
                 isOpen={isEditDialogOpen}
-                onRequestClose={() => setIsEditDialogOpen(false)}
+                onRequestClose={() => { setIsEditDialogOpen(false); returnIfHandedOff(); }}
                 onConfirm={handleEditConfirm}
+            />
+            <DuplicateDialog
+                isOpen={duplicateSource !== null}
+                event={duplicateSource}
+                busy={duplicating}
+                onRequestClose={() => { if (!duplicating) { setDuplicateSource(null); returnIfHandedOff(); } }}
+                onConfirm={handleDuplicateConfirm}
             />
             <EditTypeDialog
                 mode="delete"

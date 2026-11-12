@@ -2,14 +2,14 @@
 # This file is distributed under the GPL-2.0-or-later.
 msgid ""
 msgstr ""
-"Project-Id-Version: WebCalendar 1.5.1\n"
+"Project-Id-Version: WebCalendar 1.5.2\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/agenticdaisy-calendar\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-10T13:25:40+00:00\n"
+"POT-Creation-Date: 2026-11-12T04:10:03+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: agenticdaisy-calendar\n"
@@ -2093,6 +2093,9 @@ msgstr ""
 msgid "No organizer with that id exists."
 msgstr ""
 
+msgid "The date for the copy is not a valid date."
+msgstr ""
+
 msgid "Only a repeating event has occurrences to delete."
 msgstr ""
 
@@ -2479,6 +2482,12 @@ msgstr ""
 msgid "Back to Calendar"
 msgstr ""
 
+msgid "Edit"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
 msgid "All day"
 msgstr ""
 
@@ -2642,9 +2651,6 @@ msgstr ""
 msgid "Save"
 msgstr ""
 
-msgid "Edit"
-msgstr ""
-
 msgid "Delete"
 msgstr ""
 
@@ -2695,6 +2701,43 @@ msgstr ""
 
 msgid "Horizontal Rule"
 msgstr ""
+
+msgid "Duplicate Event"
+msgstr ""
+
+#. translators: %s: event title
+#, js-format
+msgid "Copy \"%s\" to these dates. Each copy keeps its details: time, location, categories and the rest."
+msgstr ""
+
+msgid "This is a repeating event: each copy is the whole series, starting on its date."
+msgstr ""
+
+#. translators: %d: copy number
+#, js-format
+msgid "Copy %d"
+msgstr ""
+
+#. translators: %d: copy number
+#, js-format
+msgid "Remove copy %d"
+msgstr ""
+
+msgid "+ Add another date"
+msgstr ""
+
+msgid "Open the copy in the editor afterward"
+msgstr ""
+
+msgid "Creating copies…"
+msgstr ""
+
+#. translators: %d: number of copies
+#, js-format
+msgid "Create %d copy"
+msgid_plural "Create %d copies"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Delete Recurring Event"
 msgstr ""
@@ -2826,9 +2869,6 @@ msgid "Are you sure you want to delete this occurrence?"
 msgstr ""
 
 msgid "Delete This Occurrence"
-msgstr ""
-
-msgid "Duplicate"
 msgstr ""
 
 msgid "Export ICS"
@@ -3752,13 +3792,18 @@ msgstr ""
 msgid "Next"
 msgstr ""
 
+msgid "That event could not be opened for editing."
+msgstr ""
+
 msgid "Default"
 msgstr ""
 
 msgid "Error updating event: "
 msgstr ""
 
-msgid "Error duplicating event: "
+#. translators: %s: list of dates, each with the reason it failed
+#, js-format
+msgid "These copies could not be created: %s"
 msgstr ""
 
 msgid "Error deleting event: "
@@ -3790,6 +3835,13 @@ msgstr ""
 
 msgid "Longitude"
 msgstr ""
+
+#. translators: %d: number of events on the day that are not shown.
+#, js-format
+msgid "+%d more"
+msgid_plural "+%d more"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Submit Event Form"
 msgstr ""

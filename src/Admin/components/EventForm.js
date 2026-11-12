@@ -484,10 +484,7 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                         {event && event.id > 0 && onDuplicate && (
                             <Button
                                 isSecondary
-                                onClick={() => onDuplicate(
-                                    event.id,
-                                    title + ' (' + __('Copy', 'agenticdaisy-calendar') + ')'
-                                )}
+                                onClick={() => onDuplicate(event)}
                             >
                                 <span className="dashicons dashicons-admin-page" style={{ marginRight: '4px' }} />
                                 {__('Duplicate', 'agenticdaisy-calendar')}

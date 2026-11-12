@@ -53,3 +53,28 @@ export const hiddenByLegend = (event, hidden) => {
     const ids = eventCategoryIds(event);
     return ids.length === 0 ? hidden.has(null) : ids.every((id) => hidden.has(id));
 };
+
+/**
+ * Which entries the printed color key shows: the categories (null for
+ * uncategorized) and calendars the events in view use. The key used to list
+ * every category on the site; with dozens of them it pushed the calendar
+ * onto a second sheet and left the first holding a list of names.
+ *
+ * @param {Object[]} events The events in view.
+ * @return {{category: (id: number|null) => boolean, layer: (login: string) => boolean}}
+ */
+export const printKeyFilter = (events) => {
+    const categories = new Set();
+    const creators = new Set();
+    for (const event of events) {
+        const ids = eventCategoryIds(event);
+        if (ids.length === 0) categories.add(null);
+        ids.forEach((id) => categories.add(id));
+        if (event.createdBy) creators.add(event.createdBy);
+    }
+    return {
+        category: (id) => categories.has(id),
+        layer: (login) => creators.has(login),
+    };
+};
+

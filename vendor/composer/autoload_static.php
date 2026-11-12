@@ -397,6 +397,7 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\REST\\UsersController' => __DIR__ . '/../..' . '/src/REST/UsersController.php',
         'WebCalendar\\WP\\REST\\VenuesController' => __DIR__ . '/../..' . '/src/REST/VenuesController.php',
         'WebCalendar\\WP\\ReminderProcessor' => __DIR__ . '/../..' . '/src/ReminderProcessor.php',
+        'WebCalendar\\WP\\Security\\EventEditPermission' => __DIR__ . '/../..' . '/src/Security/EventEditPermission.php',
         'WebCalendar\\WP\\Security\\EventVisibility' => __DIR__ . '/../..' . '/src/Security/EventVisibility.php',
         'WebCalendar\\WP\\Security\\ExpansionWindow' => __DIR__ . '/../..' . '/src/Security/ExpansionWindow.php',
         'WebCalendar\\WP\\Security\\UserSearch' => __DIR__ . '/../..' . '/src/Security/UserSearch.php',

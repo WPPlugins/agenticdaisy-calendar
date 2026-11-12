@@ -9,6 +9,7 @@ defined( 'ABSPATH' ) || exit;
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\WP\Container;
 use WebCalendar\WP\SingleEventPage;
+use WebCalendar\WP\Security\EventEditPermission;
 
 /**
  * Transforms Event entities and occurrences into REST API response arrays.
@@ -75,6 +76,8 @@ class EventTransformer {
 			'access'             => $event->access()->value,
 			'rrule'              => $event->recurrence()->rule()?->toString() ?? '',
 			'createdBy'          => $event->createdBy(),
+			// Whether the viewer may edit it: the frontend shows "Edit" by this.
+			'can_edit'           => EventEditPermission::allows( $event ),
 			'isHoliday'          => $event->createdBy() === '__holidays__',
 			'participants'       => $participants,
 			'attachments'        => $resolved_attachments,

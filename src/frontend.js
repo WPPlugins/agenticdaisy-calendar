@@ -5,11 +5,13 @@ import './frontend.css';
 import apiFetch from '@wordpress/api-fetch';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { formatPopupDetailDate } from './popupDate';
-import { buildAddEventUrl } from './addEventLink';
+import { buildAddEventUrl, buildEditEventUrl } from './addEventLink';
+import { findPopupEvent } from './popupEvent';
 import { normalizeListStart, listAnchor, stepListAnchor, listRangeParams, listTitle } from './listWindow';
-import { parseCategoryIds, inCategories, eventCategoryIds, hiddenByLegend } from './categoryList';
+import { parseCategoryIds, inCategories, eventCategoryIds, hiddenByLegend, printKeyFilter } from './categoryList';
 import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } from './listFeed';
 import { printCalendar } from './printCalendar';
+import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -313,7 +315,7 @@ const FilterBar = ({ tags, venues, organizers, value, onChange, canFilterByPlace
 /** Category legend: a Categories dropdown and (when present) a Layers dropdown.
  *  Category and layer visibility are independent axes — an event shows only
  *  when both its category and its calendar (layer) are selected. */
-const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hiddenLayers,
+const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hiddenLayers, events = [],
     onToggle, onToggleLayer, onShowAll, onHideAll, onShowAllLayers, onHideAllLayers }) => {
     const layers = window.webcalApiSettings?.layers || [];
 
@@ -324,6 +326,7 @@ const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hidden
     const layerOptions = layers.map(l => ({ key: l.layerUser, reactKey: l.layerUser, name: l.name, color: l.color }));
 
     if (categoryOptions.length === 0 && layerOptions.length === 0) return null;
+    const inView = printKeyFilter(events);
 
     return (
         <div className="webcal-category-legend">
@@ -343,15 +346,16 @@ const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hidden
                 onSelectAll={onShowAllLayers}
                 onSelectNone={onHideAllLayers}
             />
-            {/* Static color key for printing — the interactive dropdowns are hidden on paper. */}
+            {/* Static color key for printing — the interactive dropdowns are
+                hidden on paper. Only what the printed events use. */}
             <div className="webcal-category-legend__print" aria-hidden="true">
-                {categoryOptions.filter(o => !hiddenCategories.has(o.key)).map(o => (
+                {categoryOptions.filter(o => !hiddenCategories.has(o.key) && inView.category(o.key)).map(o => (
                     <span key={o.reactKey} className="webcal-category-legend__item">
                         <span className="webcal-category-dot" style={{ backgroundColor: o.color }}></span>
                         {o.name}
                     </span>
                 ))}
-                {layerOptions.filter(o => !hiddenLayers.has(o.key)).map(o => (
+                {layerOptions.filter(o => !hiddenLayers.has(o.key) && inView.layer(o.key)).map(o => (
                     <span key={o.reactKey} className="webcal-category-legend__item">
                         <span className="webcal-category-dot" style={{ backgroundColor: o.color }}></span>
                         {o.name}
@@ -401,6 +405,53 @@ const FeedFooter = ({ status, onMore, scrollRootRef, endText }) => {
     }
     return <div className="webcal-agenda__end">{endText}</div>;
 };
+
+/**
+ * "Edit" for those the REST API says may edit this event (its can_edit), to
+ * the admin calendar's form for it and back to this page, and "Duplicate" for
+ * those who may create events. Both are checked again by the REST API.
+ */
+const EditEventLink = ({ event, className }) => {
+    const adminUrl = window.webcalApiSettings?.adminEventsUrl;
+    const canEdit = event.can_edit && adminUrl;
+    if (!canEdit && !canDuplicate(event)) return null;
+    const link = (duplicate) => buildEditEventUrl(adminUrl, {
+        id: event.id,
+        occurrence: event.rrule ? event.start : '',
+        returnUrl: window.location.href,
+        duplicate,
+    });
+    return (
+        <div className={className}>
+            {canEdit && (
+                <a className="webcal-edit-event-link" style={{ marginRight: '12px' }}
+                   onClick={(e) => e.stopPropagation()}
+                   href={link(false)}>
+                    {__('Edit', 'agenticdaisy-calendar')}
+                </a>
+            )}
+            {canDuplicate(event) && (
+                <a className="webcal-duplicate-event-link"
+                   onClick={(e) => e.stopPropagation()}
+                   href={link(true)}>
+                    {__('Duplicate', 'agenticdaisy-calendar')}
+                </a>
+            )}
+        </div>
+    );
+};
+
+/**
+ * "Duplicate" (copy to other dates) for anyone who may create events. The
+ * duplicate endpoint checks the capability and read access again. Holidays
+ * are an overlay, not something to copy.
+ */
+const canDuplicate = (event) => Boolean(window.webcalApiSettings?.canEdit)
+    && Boolean(window.webcalApiSettings?.adminEventsUrl)
+    && !event.isHoliday;
+
+/** An attribute value for HTML built as a string. */
+const attr = (value) => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
 
 /** Agenda/list view — chronological event list grouped by date. */
 const AgendaView = ({ events, loading, footer = null, emptyText }) => {
@@ -469,7 +520,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText }) => {
                                         <span className="webcal-agenda__event-location">{event.location}</span>
                                     )}
                                 </div>
-                                {isExpanded && (event.featured_image_url || event.description || (event.attachments && event.attachments.length > 0)) && (
+                                {isExpanded && (event.featured_image_url || event.description || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
                                     <div className="webcal-agenda__event-details">
                                         {event.featured_image_url && (
                                             <img
@@ -485,6 +536,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText }) => {
                                                 : <p className="webcal-agenda__event-description">{event.description}</p>
                                         )}
                                         <EventAttachments attachments={event.attachments} />
+                                        <EditEventLink event={event} className="webcal-agenda__event-edit" />
                                     </div>
                                 )}
                             </div>
@@ -836,6 +888,8 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             // trailing row belonging entirely to the next month. Render only
             // the weeks the month actually spans.
             month: { startDayOfWeek, isAlways6Weeks: false },
+            // "+N more" below the day's events, not beside its date.
+            theme: MONTH_MORE_THEME,
             usageStatistics: false,
             timezone: {
                 zones: [
@@ -846,6 +900,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 ],
             },
             template: {
+                ...MONTH_MORE_TEMPLATES,
                 time(event) {
                     const start = formatCalendarTime(event.start);
                     const repeat = event.raw?.rrule ? '<span title="Recurring" style="margin-right:2px">\u21BB</span>' : '';
@@ -1000,20 +1055,8 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
 
             const events = allEventsRef.current || [];
 
-            // Primary: match by ID from the last clickEvent callback.
-            // Fallback: match by title textContent (works when titles have no emoji).
-            let matchedEvent = null;
-            if (lastClickedEventId != null) {
-                matchedEvent = events.find(e => String(e.id) === String(lastClickedEventId));
-            }
-            if (!matchedEvent) {
-                const titleEl = popupEl.querySelector('.toastui-calendar-template-popupDetailTitle');
-                const eventTitle = titleEl?.textContent?.trim() || '';
-                if (eventTitle) {
-                    matchedEvent = events.find(e => e.title === eventTitle)
-                        || events.find(e => e.title?.includes(eventTitle));
-                }
-            }
+            const titleEl = popupEl.querySelector('.toastui-calendar-template-popupDetailTitle');
+            const matchedEvent = findPopupEvent(events, lastClickedEventId, titleEl?.textContent?.trim() || '');
             if (!matchedEvent) return;
 
             const eventId = matchedEvent.id;
@@ -1027,6 +1070,25 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             }
             if (eventUrl) {
                 footerHtml += `<a href="${eventUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:block;margin-bottom:6px">${__('View Event Details', 'agenticdaisy-calendar')} &rarr;</a>`;
+            }
+            // Only for those the REST API says may edit this event; the save
+            // is checked again there.
+            if (matchedEvent.can_edit && window.webcalApiSettings?.adminEventsUrl) {
+                const editUrl = buildEditEventUrl(window.webcalApiSettings.adminEventsUrl, {
+                    id: eventId,
+                    occurrence: matchedEvent.rrule ? matchedEvent.start : '',
+                    returnUrl: window.location.href,
+                });
+                footerHtml += `<a class="webcal-edit-event-link" href="${attr(editUrl)}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:inline-block;margin:0 12px 6px 0">${__('Edit', 'agenticdaisy-calendar')}</a>`;
+            }
+            if (canDuplicate(matchedEvent)) {
+                const duplicateUrl = buildEditEventUrl(window.webcalApiSettings.adminEventsUrl, {
+                    id: eventId,
+                    occurrence: matchedEvent.rrule ? matchedEvent.start : '',
+                    returnUrl: window.location.href,
+                    duplicate: true,
+                });
+                footerHtml += `<a class="webcal-duplicate-event-link" href="${attr(duplicateUrl)}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:inline-block;margin:0 0 6px 0">${__('Duplicate', 'agenticdaisy-calendar')}</a>`;
             }
             footerHtml += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
             footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: matchedEvent.location || '', title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
@@ -1348,6 +1410,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     hiddenCategories={hiddenCategories}
                     hasUncategorized={hasUncategorized}
                     hiddenLayers={hiddenLayers}
+                    events={listEvents}
                     onToggle={toggleCategory}
                     onToggleLayer={toggleLayer}
                     onShowAll={showAllCategories}
@@ -1379,7 +1442,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 </div>
             ) : (
                 <div className="webcal-frontend-calendar-wrapper">
-                    <div ref={containerRef} style={{ height: '600px' }}></div>
+                    <div ref={containerRef} style={{ height: `${calendarHeight(600, currentView)}px` }}></div>
                     {loading && (
                         <div className="webcal-frontend-loading">
                             <span className="webcal-frontend-loading__spinner"></span>
@@ -1538,6 +1601,7 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
                                         </a>
                                     </div>
                                 )}
+                                <EditEventLink event={event} className="webcal-upcoming-event__event-link" />
                             </div>
                         </div>
                     </li>

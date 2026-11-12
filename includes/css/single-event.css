@@ -32,6 +32,16 @@
 .webcal-single-event__back:hover {
 	text-decoration: underline;
 }
+/* Beside "Back to Calendar", for those who may edit or copy the event. */
+.webcal-single-event__edit,
+.webcal-single-event__duplicate {
+	display: inline-flex;
+	align-items: center;
+	font-size: 13px;
+	color: #2271b1;
+	margin-left: 16px;
+	margin-bottom: 16px;
+}
 .webcal-single-event__meta {
 	color: #50575e;
 	margin-bottom: 20px;

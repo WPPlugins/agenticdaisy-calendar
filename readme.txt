@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.1
+Stable tag: 1.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -243,6 +243,14 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.5.2 =
+* New: **Edit link on the front end.** When you're logged in and allowed to edit an event, its popup, the list view and its event page show an **Edit** link. It opens the event in the editor and brings you back to the page afterward.
+* Improved: **Duplicate copies an event to the dates you choose,** as many as you like, in one step. Each copy keeps the time, location, categories and everything else. **Duplicate** is also in the event popup and on the event page on your site.
+* Improved: In Month view, the **+2 more** link now sits below the day's events, where you'd look for it.
+* Fix: **Printing no longer adds blank pages, and Month view prints every week.** The printed color key lists only the categories on the calendar, with their colors.
+* Fix: In week and day view, clicking an event where the current-time line crosses it now opens it.
+* Fix: In a repeating event's popup, **View Event Details** opens the occurrence you clicked, not the first one.
 
 = 1.5.1 =
 * Fix: **US English throughout.** A few labels and messages used British spellings, among them the new **Use for color** button in the event editor and "canceled" on registration pages. Every screen, message and help text now uses US spelling.
@@ -483,6 +491,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.2 =
+Edit events from your site, duplicate an event to several dates in one step, and printing without blank pages.
 
 = 1.5.1 =
 Uses US English spelling throughout the plugin's screens and messages.

@@ -8,8 +8,14 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\Container;
+use WebCalendar\WP\Security\EventEditPermission;
 use WebCalendar\WP\Security\EventVisibility;
 use WebCalendar\WP\Security\ExpansionWindow;
+use WebCalendar\Core\Domain\Entity\Event;
+use WebCalendar\Core\Domain\ValueObject\ExDate;
+use WebCalendar\Core\Domain\ValueObject\RDate;
+use WebCalendar\Core\Domain\ValueObject\Recurrence;
+use WebCalendar\Core\Domain\ValueObject\RecurrenceRule;
 use WebCalendar\Core\Domain\ValueObject\DateRange;
 use WebCalendar\Core\Domain\ValueObject\EventCollection;
 use DateTimeImmutable;
@@ -338,6 +344,10 @@ class EventsController extends Controller {
                     'required'          => false,
                     'sanitize_callback' => 'sanitize_text_field',
                 ],
+                'start' => [
+                    'required'          => false,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ],
             ] ),
         ]] );
         register_rest_route( $this->namespace, '/events/(?P<id>\\d+)/export', [[
@@ -446,13 +456,13 @@ class EventsController extends Controller {
             return true;
             // Let update_event handle 404
         }
-        if ( $event->createdBy() === wp_get_current_user()->user_login ) {
-            if ( !current_user_can( 'webcal_can_edit' ) ) {
-                return new \WP_Error('rest_forbidden', __( 'You do not have permission to edit events.', 'agenticdaisy-calendar' ), [
-                    'status' => 403,
-                ]);
-            }
+        if ( EventEditPermission::allows( $event ) ) {
             return true;
+        }
+        if ( EventEditPermission::owns( $event ) ) {
+            return new \WP_Error('rest_forbidden', __( 'You do not have permission to edit events.', 'agenticdaisy-calendar' ), [
+                'status' => 403,
+            ]);
         }
         return new \WP_Error('rest_forbidden', __( 'You do not have permission to edit this event.', 'agenticdaisy-calendar' ), [
             'status' => 403,
@@ -966,6 +976,87 @@ class EventsController extends Controller {
     }
 
     /**
+     * The `start` a copy was asked for.
+     *
+     * @param string $value YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS, or '' for none.
+     * @return array{date: string, time: ?string}|null|false The parts; null
+     *         when none was asked for; false when it is not a real date and time.
+     *
+     * @psalm-suppress UnusedMethod -- Called from duplicate_event(), a REST callback Psalm does not follow.
+     */
+    private static function parse_copy_start( string $value ) : array|null|false {
+        if ( '' === $value ) {
+            return null;
+        }
+        if ( 1 === preg_match( '/^(\\d{4})-(\\d{2})-(\\d{2})$/', $value, $d ) ) {
+            return ( checkdate( (int) $d[2], (int) $d[3], (int) $d[1] ) ? [
+                'date' => $value,
+                'time' => null,
+            ] : false );
+        }
+        if ( 1 !== preg_match( '/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})$/', $value, $m ) ) {
+            return false;
+        }
+        if ( !checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) || (int) $m[4] > 23 || (int) $m[5] > 59 || (int) $m[6] > 59 ) {
+            return false;
+        }
+        return [
+            'date' => "{$m[1]}-{$m[2]}-{$m[3]}",
+            'time' => "{$m[4]}:{$m[5]}:{$m[6]}",
+        ];
+    }
+
+    /**
+     * Move a fresh copy to the date (and time) it was duplicated to.
+     *
+     * A date alone keeps the original's time of day, and an all-day event
+     * stays all day. The length is the original's; a repeating series moves
+     * as a whole, starting there.
+     *
+     * @param Event                              $copy  The copy, as core saved it.
+     * @param array{date: string, time: ?string} $start Where to put it.
+     *
+     * @psalm-suppress UnusedMethod -- Called from duplicate_event(), a REST callback Psalm does not follow.
+     */
+    private function move_copy( Event $copy, array $start ) : Event {
+        $time = ( $copy->isAllDay() || null === $start['time'] ? $copy->start()->format( 'H:i:s' ) : $start['time'] );
+        $from = $copy->start();
+        $to = new DateTimeImmutable($start['date'] . 'T' . $time, $from->getTimezone());
+        $moved = $copy->with( start: $to, recurrence: self::shift_recurrence( $copy->recurrence(), $from->diff( $to ) ) );
+        $this->container->get_event_service()->updateEvent( $moved, $this->get_current_actor() );
+        return $moved;
+    }
+
+    /**
+     * A series' end (UNTIL) and its added and removed dates, moved by the
+     * same amount as its start. Left where they were, a series ending in
+     * March copied to June would start after its own end and never show.
+     *
+     * @param Recurrence    $recurrence The copy's recurrence.
+     * @param \DateInterval $by         How far its start moved.
+     *
+     * @psalm-suppress UnusedMethod -- Called from move_copy(), reached from a REST callback Psalm does not follow.
+     */
+    private static function shift_recurrence( Recurrence $recurrence, \DateInterval $by ) : Recurrence {
+        if ( !$recurrence->isRepeating() ) {
+            return $recurrence;
+        }
+        $shift = static fn( DateTimeImmutable $d ): DateTimeImmutable => $d->add( $by );
+        $rule = $recurrence->rule();
+        if ( null !== $rule ) {
+            $text = preg_replace_callback( '/UNTIL=(\\d{8})(T\\d{6})?(Z)?/', static function ( array $m ) use($shift) : string {
+                $has_time = '' !== ($m[2] ?? '');
+                $utc = isset( $m[3] );
+                $format = ( $has_time ? 'Ymd\\THis' : 'Ymd' );
+                $until = DateTimeImmutable::createFromFormat( '!' . $format, $m[1] . (( $has_time ? $m[2] : '' )), new \DateTimeZone('UTC') );
+                return ( false === $until ? $m[0] : 'UNTIL=' . $shift( $until )->format( $format ) . (( $utc ? 'Z' : '' )) );
+            }, $rule->toString() );
+            $rule = new RecurrenceRule($text ?? $rule->toString());
+        }
+        return new Recurrence($rule, new ExDate(array_map( $shift, $recurrence->exDate()->dates() )), new RDate(array_map( $shift, $recurrence->rDate()->dates() )));
+    }
+
+    /**
      * Duplicate an event, or a whole recurring series, in one call.
      *
      * The deep copy — recurrence, participants with their statuses,
@@ -982,6 +1073,12 @@ class EventsController extends Controller {
         $id = $this->int( $request->get_param( 'id' ) );
         $raw_title = $request->get_param( 'title' );
         $title = ( is_string( $raw_title ) ? trim( $raw_title ) : '' );
+        $start = self::parse_copy_start( $this->str( $request->get_param( 'start' ) ) );
+        if ( false === $start ) {
+            return new WP_Error('webcal_invalid_start', __( 'The date for the copy is not a valid date.', 'agenticdaisy-calendar' ), [
+                'status' => 400,
+            ]);
+        }
         try {
             $copy = $this->container->get_event_duplication_service()->duplicate(
                 new \WebCalendar\Core\Domain\ValueObject\EventId($id),
@@ -990,6 +1087,16 @@ class EventsController extends Controller {
                 ( '' !== $title ? $title : null )
             );
             $new_id = $copy->id()->value();
+            if ( null !== $start ) {
+                try {
+                    $copy = $this->move_copy( $copy, $start );
+                } catch ( \Throwable $e ) {
+                    // Core saved the copy already. Do not leave it on the
+                    // original's date, where a retry would add another.
+                    $this->container->get_event_service()->deleteEvent( $copy->id(), $this->get_current_actor() );
+                    throw new \RuntimeException('Could not move the copy: ' . $e->getMessage(), 0, $e);
+                }
+            }
             $attachments = get_option( 'webcal_attachments_' . $id );
             if ( !empty( $attachments ) ) {
                 update_option( 'webcal_attachments_' . $new_id, $attachments );
@@ -1005,7 +1112,8 @@ class EventsController extends Controller {
                 wp_get_current_user()->user_login
             );
             return new WP_REST_Response([
-                'id' => $new_id,
+                'id'    => $new_id,
+                'start' => $copy->start()->format( ( $copy->isAllDay() ? 'Y-m-d' : 'Y-m-d\\TH:i:s' ) ),
             ], 201);
         } catch ( \DomainException $e ) {
             return new WP_Error('webcal_not_found', $e->getMessage(), [

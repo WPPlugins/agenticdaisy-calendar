@@ -7,6 +7,7 @@ defined( 'ABSPATH' ) || exit;
 
 use WebCalendar\Core\Domain\Entity\Event;
 use WebCalendar\Core\Domain\ValueObject\EventId;
+use WebCalendar\WP\Security\EventEditPermission;
 use WebCalendar\WP\Security\EventVisibility;
 use WebCalendar\WP\Security\ExpansionWindow;
 
@@ -480,6 +481,9 @@ JS;
 		$venue     = self::venue_for( $event );
 		$organizer = self::organizer_for( $event );
 		$extras    = self::extras_for( $event );
+		$edit_url  = self::edit_url( $event );
+		// Holidays are an overlay, not something to copy.
+		$duplicate_url = '__holidays__' === $event->createdBy() ? '' : self::duplicate_url( $event );
 
 		wp_enqueue_style(
 			'webcal-single-event',
@@ -494,6 +498,16 @@ JS;
 	<a class="webcal-single-event__back" href="<?php echo esc_url( ( new CalendarPageLocator() )->url() ); ?>">
 	&larr; <?php esc_html_e( 'Back to Calendar', 'agenticdaisy-calendar' ); ?>
 	</a>
+		<?php if ( '' !== $edit_url ) : ?>
+	<a class="webcal-single-event__edit" href="<?php echo esc_url( $edit_url ); ?>">
+			<?php esc_html_e( 'Edit', 'agenticdaisy-calendar' ); ?>
+	</a>
+	<?php endif; ?>
+		<?php if ( '' !== $duplicate_url ) : ?>
+	<a class="webcal-single-event__duplicate" href="<?php echo esc_url( $duplicate_url ); ?>">
+			<?php esc_html_e( 'Duplicate', 'agenticdaisy-calendar' ); ?>
+	</a>
+	<?php endif; ?>
 		<?php if ( $featured_image_id > 0 ) : ?>
 	<div class="webcal-single-event__featured-image" style="margin-bottom:20px">
 			<?php
@@ -1266,6 +1280,60 @@ JS;
 		// page the image, venue, organizer and conference link that the
 		// series' own page shows.
 		return $event->with( start: $new_start );
+	}
+
+	/**
+	 * Where "Edit" on the event's page leads: the admin calendar, told to open
+	 * this event's form and to come back to this page afterward (see
+	 * addEventLink.js). Empty for anyone who may not edit the event, so the
+	 * link is not shown.
+	 *
+	 * @param Event $event The event, its start moved to the occurrence shown.
+	 */
+	public static function edit_url( Event $event ): string {
+		if ( ! EventEditPermission::allows( $event ) ) {
+			return '';
+		}
+		return self::admin_link( $event, 'webcal_edit' );
+	}
+
+	/**
+	 * Where "Duplicate" on the event's page leads: the admin calendar's dialog
+	 * that copies this event to other dates, coming back here afterward.
+	 * Copying is a create, so it is offered to anyone who may create events
+	 * (the duplicate endpoint also checks they may read this one); empty for
+	 * everyone else.
+	 *
+	 * @param Event $event The event, its start moved to the occurrence shown.
+	 */
+	public static function duplicate_url( Event $event ): string {
+		if ( ! is_user_logged_in() || ! current_user_can( 'webcal_can_edit' ) ) {
+			return '';
+		}
+		return self::admin_link( $event, 'webcal_duplicate' );
+	}
+
+	/**
+	 * A deep link into the admin calendar for this event (see addEventLink.js).
+	 *
+	 * @param Event  $event The event, its start moved to the occurrence shown.
+	 * @param string $param webcal_edit or webcal_duplicate.
+	 */
+	private static function admin_link( Event $event, string $param ): string {
+		$return_url = self::get_event_url( $event, $event->start() );
+
+		$args = [
+			'page' => 'webcalendar',
+			$param => $event->id()->value(),
+		];
+		if ( $event->recurrence()->isRepeating() ) {
+			$args['webcal_occurrence'] = $event->start()->format( $event->isAllDay() ? 'Y-m-d' : 'Y-m-d\TH:i:s' );
+		}
+		if ( '' !== $return_url ) {
+			$args['webcal_return'] = $return_url;
+		}
+
+		return admin_url( 'admin.php' ) . '?' . http_build_query( $args, '', '&', PHP_QUERY_RFC3986 );
 	}
 
 	/**

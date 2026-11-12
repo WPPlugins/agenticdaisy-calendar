@@ -69,3 +69,44 @@
   background: #c3c4c7;
   border-radius: 2px;
 }
+
+/* Week and day views draw the current-time line across today's column on
+   top of the events, and it took the click: an event clicked where the line
+   crosses it opened nothing. The line is only a marker; let clicks through
+   to the event beneath it. */
+.toastui-calendar-timegrid-now-indicator,
+.toastui-calendar-timegrid-now-indicator * {
+    pointer-events: none;
+}
+
+/* Month view's "+N more" link sits in the cell footer, below the day's
+   events (src/monthMore.js). Toast UI still renders an empty button for it
+   in the header beside the date; hide that one. */
+.toastui-calendar-grid-cell-header .toastui-calendar-grid-cell-more-events {
+    display: none;
+}
+.toastui-calendar-grid-cell-footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0 4px;
+}
+/* Toast floats the button right; under the events it reads as their
+   continuation, so left-align it. */
+.toastui-calendar-grid-cell-footer .toastui-calendar-grid-cell-more-events {
+    float: none;
+    margin: 0;
+    padding: 0 2px;
+    height: auto;
+    line-height: 16px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #2271b1;
+    background: none;
+    border: none;
+    cursor: pointer;
+}
+.toastui-calendar-grid-cell-footer .toastui-calendar-grid-cell-more-events:hover,
+.toastui-calendar-grid-cell-footer .toastui-calendar-grid-cell-more-events:focus {
+    text-decoration: underline;
+}

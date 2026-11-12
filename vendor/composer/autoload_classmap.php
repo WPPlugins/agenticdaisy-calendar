@@ -361,6 +361,7 @@ return array(
     'WebCalendar\\WP\\REST\\UsersController' => $baseDir . '/src/REST/UsersController.php',
     'WebCalendar\\WP\\REST\\VenuesController' => $baseDir . '/src/REST/VenuesController.php',
     'WebCalendar\\WP\\ReminderProcessor' => $baseDir . '/src/ReminderProcessor.php',
+    'WebCalendar\\WP\\Security\\EventEditPermission' => $baseDir . '/src/Security/EventEditPermission.php',
     'WebCalendar\\WP\\Security\\EventVisibility' => $baseDir . '/src/Security/EventVisibility.php',
     'WebCalendar\\WP\\Security\\ExpansionWindow' => $baseDir . '/src/Security/ExpansionWindow.php',
     'WebCalendar\\WP\\Security\\UserSearch' => $baseDir . '/src/Security/UserSearch.php',
