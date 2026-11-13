@@ -143,32 +143,6 @@ final class SiteExtraFields {
 	}
 
 	/**
-	 * The rows a reader sees: each defined field with a value, labeled.
-	 *
-	 * The event page and every popup show the same rows, so they come from
-	 * here. A value whose field was removed is left out, as is an empty one.
-	 *
-	 * @param array<string, mixed> $values Stored name => value pairs.
-	 * @return list<array{label: string, type: string, value: string}>
-	 */
-	public static function display_rows( array $values ): array {
-		$rows = array();
-		foreach ( self::all() as $field ) {
-			$value = $values[ $field['name'] ] ?? '';
-			if ( ! is_scalar( $value ) || '' === (string) $value ) {
-				continue;
-			}
-			$rows[] = array(
-				'label' => $field['label'],
-				'type'  => $field['type'],
-				'value' => (string) $value,
-			);
-		}
-
-		return $rows;
-	}
-
-	/**
 	 * Keep only values whose field is defined, in definition order.
 	 *
 	 * @param array<string, mixed> $values Submitted name => value pairs.

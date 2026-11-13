@@ -7,16 +7,11 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { formatPopupDetailDate } from './popupDate';
 import { buildAddEventUrl, buildEditEventUrl } from './addEventLink';
 import { findPopupEvent } from './popupEvent';
-import { normalizeShowHolidays, holidaysShownIn, HOLIDAY_LAYER } from './holidayDisplay';
 import { normalizeListStart, listAnchor, stepListAnchor, listRangeParams, listTitle } from './listWindow';
 import { parseCategoryIds, inCategories, eventCategoryIds, hiddenByLegend, printKeyFilter } from './categoryList';
 import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } from './listFeed';
 import { printCalendar } from './printCalendar';
-import { buildShareLinks } from './shareLinks';
-import { popupDetails } from './popupDetails';
-import { addToCalendarLocation, conferenceHref, conferenceLinkHtml, joinOnlineText } from './conferenceLink';
-import { calendarHeight, onSeeMoreOpened, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
-import { eventDetailsHtml, hasEventDetails } from './eventDetails';
+import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -95,6 +90,25 @@ const buildAddToCalendarLinks = (event) => {
         + `<a href="${outlookUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Outlook">Outlook</a>`
         + `<a href="${yahooUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Yahoo Calendar">Yahoo</a>`
         + `</div>`;
+};
+
+/**
+ * Build social share links for an event.
+ * Returns an HTML string, or empty string if no event URL.
+ */
+const buildShareLinks = (event) => {
+    const eventUrl = event.raw?.eventUrl;
+    if (!eventUrl) return '';
+    const title = encodeURIComponent(event.title || '');
+    const url = encodeURIComponent(eventUrl);
+    const linkStyle = 'color:#2271b1;text-decoration:underline;font-size:11px;margin-right:10px;font-weight:500';
+
+    const fb = `<a href="https://www.facebook.com/sharer/sharer.php?u=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">Facebook</a>`;
+    const x = `<a href="https://x.com/intent/tweet?text=${title}&url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">X</a>`;
+    const li = `<a href="https://www.linkedin.com/sharing/share-offsite/?url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">LinkedIn</a>`;
+    const email = `<a href="mailto:?subject=${title}&body=${url}" style="${linkStyle}">${__('Email', 'agenticdaisy-calendar')}</a>`;
+
+    return `<div style="margin-top:4px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Share:', 'agenticdaisy-calendar')}</span>${fb}${x}${li}${email}</div>`;
 };
 
 /**
@@ -302,13 +316,8 @@ const FilterBar = ({ tags, venues, organizers, value, onChange, canFilterByPlace
  *  Category and layer visibility are independent axes — an event shows only
  *  when both its category and its calendar (layer) are selected. */
 const CategoryLegend = ({ categories, hiddenCategories, hasUncategorized, hiddenLayers, events = [],
-    showLayers = true, showHolidayLayer = true,
     onToggle, onToggleLayer, onShowAll, onHideAll, onShowAllLayers, onHideAllLayers }) => {
-    // Show Layers Filter off: no Layers filter at all. Holidays hidden in this
-    // view: not offered as a layer either.
-    const layers = showLayers
-        ? (window.webcalApiSettings?.layers || []).filter(l => showHolidayLayer || l.layerUser !== HOLIDAY_LAYER)
-        : [];
+    const layers = window.webcalApiSettings?.layers || [];
 
     const categoryOptions = [
         ...categories.map(c => ({ key: c.id, reactKey: String(c.id), name: c.name, color: c.color || '#0073aa' })),
@@ -468,40 +477,6 @@ const EventThumb = ({ event, reserve }) => {
 };
 
 /** Agenda/list view — chronological event list grouped by date. */
-/**
- * "Join online" for an event with an Online Meeting URL, as its page and the
- * popups offer (wordpress.org support: "I put a YouTube link in the URL
- * field but it doesn't appear in the popup"). Following it leaves the row as
- * it is rather than folding it shut.
- */
-const ConferenceLink = ({ event }) => {
-    const href = conferenceHref(event);
-    if (!href) return null;
-    return (
-        <div className="webcal-conference-link">
-            <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
-                {joinOnlineText(event.conference_label)} &#x2197;
-            </a>
-        </div>
-    );
-};
-
-/**
- * Categories, venue, organizer and custom fields, as the popups show them.
- * Following one of its links leaves the row open.
- */
-const EventDetails = ({ event }) => {
-    const html = eventDetailsHtml(event);
-    if (!html) return null;
-    return (
-        <div
-            className="webcal-event-details-wrap"
-            onClick={(e) => { if (e.target.closest('a')) e.stopPropagation(); }}
-            dangerouslySetInnerHTML={{ __html: html }}
-        />
-    );
-};
-
 const AgendaView = ({ events, loading, footer = null, emptyText, showImages = true }) => {
     const [expandedId, setExpandedId] = useState(null);
 
@@ -570,7 +545,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                         <span className="webcal-agenda__event-location">{event.location}</span>
                                     )}
                                 </div>
-                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || conferenceHref(event) || event.url || event.can_edit || canDuplicate(event) || hasEventDetails(event) || (event.attachments && event.attachments.length > 0)) && (
+                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
                                     <div className="webcal-agenda__event-details">
                                         {/* With thumbnails on, the row already shows it. */}
                                         {event.featured_image_url && !showImages && (
@@ -586,17 +561,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                                        dangerouslySetInnerHTML={{ __html: event.description }} />
                                                 : <p className="webcal-agenda__event-description">{event.description}</p>
                                         )}
-                                        <EventDetails event={event} />
                                         <EventAttachments attachments={event.attachments} />
-                                        <ConferenceLink event={event} />
-                                        {/* As the month, week and day popups and Upcoming Events offer. */}
-                                        {event.url && (
-                                            <div className="webcal-agenda__event-link">
-                                                <a href={event.url} onClick={(e) => e.stopPropagation()}>
-                                                    {__('View Event Details', 'agenticdaisy-calendar')} &rarr;
-                                                </a>
-                                            </div>
-                                        )}
                                         <EditEventLink event={event} className="webcal-agenda__event-edit" />
                                     </div>
                                 )}
@@ -610,8 +575,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
     );
 };
 
-const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp, showToolbar = true, showPrint = true, showImages = true, showLayers = true, showHolidays: showHolidaysProp = 'true' }) => {
-    const holidayMode = normalizeShowHolidays(showHolidaysProp);
+const FrontendApp = ({ view: initialView, category, user, initialMonth, users, showCategories, showFilters, listStart: listStartProp, listMode: listModeProp, listHeight: listHeightProp, showToolbar = true, showPrint = true, showImages = true }) => {
     // The calendar the Print button prints, rather than the whole page.
     const rootRef = useRef(null);
     // A continuous list starts today and appends 30-day windows; a paged one
@@ -728,7 +692,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             },
             location: event.location || '',
             category: event.allDay ? 'allday' : 'time',
-            ...popupDetails(event),
+            attendees: event.participants || [],
             isReadOnly: true,
             backgroundColor: color,
             borderColor: color,
@@ -743,8 +707,6 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         const lc = (term || '').toLowerCase();
         const hiddenLayerSet = hiddenLayersRef.current;
         const filtered = events.filter(e => {
-            // Show Holidays: month, week and day views drop them only when off.
-            if (e.isHoliday && !holidaysShownIn(holidayMode, 'month')) return false;
             // Category and layer are independent axes: hide if either is off.
             if (hiddenByLegend(e, hidden)) return false;
             if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
@@ -755,7 +717,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         });
         calendarRef.current.clear();
         calendarRef.current.createEvents(filtered.map(mapEventForCalendar));
-    }, [mapEventForCalendar, holidayMode]);
+    }, [mapEventForCalendar]);
 
     const updateTitle = (calendarOrDate, viewName) => {
         if (viewName === 'list') {
@@ -1123,25 +1085,6 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             const matchedEvent = findPopupEvent(events, lastClickedEventId, titleEl?.textContent?.trim() || '');
             if (!matchedEvent) return;
 
-            // The Online Meeting URL, under the location when there is one.
-            const conferenceHtml = conferenceLinkHtml(matchedEvent);
-            if (conferenceHtml) {
-                const locationItem = detailSection.querySelector('.toastui-calendar-ic-location-b')
-                    ?.closest('.toastui-calendar-detail-item');
-                if (locationItem) {
-                    locationItem.insertAdjacentHTML('afterend', conferenceHtml);
-                } else {
-                    detailSection.insertAdjacentHTML('afterbegin', conferenceHtml);
-                }
-            }
-
-            // Categories, venue, organizer, custom fields and attachments,
-            // under the description, as the event page shows them.
-            const detailsHtml = eventDetailsHtml(matchedEvent, { attachments: true });
-            if (detailsHtml) {
-                detailSection.insertAdjacentHTML('beforeend', detailsHtml);
-            }
-
             const eventId = matchedEvent.id;
             const eventUrl = matchedEvent.url;
             const root = window.webcalApiSettings?.root || '/wp-json/';
@@ -1174,7 +1117,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 footerHtml += `<a class="webcal-duplicate-event-link" href="${attr(duplicateUrl)}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:inline-block;margin:0 0 6px 0">${__('Duplicate', 'agenticdaisy-calendar')}</a>`;
             }
             footerHtml += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
-            footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: addToCalendarLocation(matchedEvent), title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
+            footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: matchedEvent.location || '', title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
             // Settings > Share Links in Popups; the event's page keeps them regardless.
             if (window.webcalApiSettings?.popupShareLinks !== 'no') {
                 footerHtml += buildShareLinks({ raw: { eventUrl: matchedEvent.url }, title: matchedEvent.title });
@@ -1186,9 +1129,6 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         // clickEvent fires synchronously during the click handler, before the
         // MutationObserver callback.  Stash the ID so both the observer and
         // the rAF fallback can use it for matching.
-        // Toast UI draws the "+N more" popup too short for the day's events.
-        calendar.on('clickMoreEventsBtn', onSeeMoreOpened);
-
         calendar.on('clickEvent', ({ event }) => {
             lastClickedEventId = event?.id ?? null;
             requestAnimationFrame(() => {
@@ -1298,7 +1238,6 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         const lc = (term || '').toLowerCase();
         const hiddenLayerSet = hiddenLayersRef.current;
         return events.filter(e => {
-            if (e.isHoliday && !holidaysShownIn(holidayMode, 'list')) return false;
             if (hiddenByLegend(e, hidden)) return false;
             if (e.createdBy && hiddenLayerSet.has(e.createdBy)) return false;
             if (!lc) return true;
@@ -1306,7 +1245,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 || (e.description || '').toLowerCase().includes(lc)
                 || (e.location || '').toLowerCase().includes(lc);
         });
-    }, [holidayMode]);
+    }, []);
 
     const handlePrev = useCallback(() => {
         if (currentView === 'list' && continuous) return;
@@ -1498,8 +1437,6 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                     hasUncategorized={hasUncategorized}
                     hiddenLayers={hiddenLayers}
                     events={listEvents}
-                    showLayers={showLayers}
-                    showHolidayLayer={holidaysShownIn(holidayMode, currentView)}
                     onToggle={toggleCategory}
                     onToggleLayer={toggleLayer}
                     onShowAll={showAllCategories}
@@ -1580,7 +1517,7 @@ const EventAttachments = ({ attachments }) => {
     );
 };
 
-const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, showTime, showLocation, showDescription, layout, users, maxHeight: maxHeightProp, showImages = true, showHolidays = true }) => {
+const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, showTime, showLocation, showDescription, layout, users, maxHeight: maxHeightProp, showImages = true }) => {
     const maxHeight = normalizeListHeight(maxHeightProp);
     const [events, setEvents] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -1600,8 +1537,6 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
             let filtered = data;
             const catIds = parseCategoryIds(category);
             filtered = filtered.filter(e => inCategories(catIds, e));
-            // Before the count is taken, so hiding holidays does not shorten the list.
-            if (!showHolidays) filtered = filtered.filter(e => !e.isHoliday);
             filtered.sort((a, b) => new Date(a.start) - new Date(b.start));
             filtered = filtered.slice(0, numberOfEvents);
             setEvents(filtered);
@@ -1609,7 +1544,7 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
         }).catch(() => {
             setLoading(false);
         });
-    }, [numberOfEvents, category, dateRange, showHolidays]);
+    }, [numberOfEvents, category, dateRange]);
 
     if (loading) {
         return <div className="webcal-upcoming-events-loading">{__('Loading events...', 'agenticdaisy-calendar')}</div>;
@@ -1688,8 +1623,6 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
                                         )}
                                     </div>
                                 )}
-                                <ConferenceLink event={event} />
-                                <EventDetails event={event} />
                                 <EventAttachments attachments={event.attachments} />
                                 {event.url && (
                                     <div className="webcal-upcoming-event__event-link">
@@ -1737,8 +1670,6 @@ const initCalendarElement = (el) => {
         && data.showPrint !== 'false'
         && data.showPrint !== false;
     const showImages = el.dataset.showImages !== 'false';
-    const showLayers = el.dataset.showLayers !== 'false';
-    const showHolidays = el.dataset.showHolidays || 'true';
 
     render(
         <FrontendApp
@@ -1755,8 +1686,6 @@ const initCalendarElement = (el) => {
             showToolbar={showToolbar}
             showPrint={showPrint}
             showImages={showImages}
-            showLayers={showLayers}
-            showHolidays={showHolidays}
         />,
         el
     );
@@ -1783,7 +1712,6 @@ const initUpcomingElement = (el) => {
             users={el.dataset.users || ''}
             maxHeight={el.dataset.maxHeight || ''}
             showImages={el.dataset.showImages !== 'false'}
-            showHolidays={el.dataset.showHolidays !== 'false'}
         />,
         el
     );

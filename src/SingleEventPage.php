@@ -63,24 +63,6 @@ JS;
 	];
 
 	/**
-	 * Location for the "Add to Google / Outlook / Yahoo" links.
-	 *
-	 * The event's location, or for an online-only event its Online Meeting
-	 * URL, so the link reaches the attendee's calendar (wordpress.org
-	 * support: the meeting link showed nowhere but the event page).
-	 *
-	 * @param Event $event The event.
-	 * @return string Location, or ''.
-	 */
-	public static function calendar_location( Event $event ): string {
-		if ( '' !== $event->location() ) {
-			return $event->location();
-		}
-		$url = $event->conferenceUrl();
-		return is_string( $url ) && 1 === preg_match( '#^https?://#i', $url ) ? $url : '';
-	}
-
-	/**
 	 * Classify a location string as 'physical', 'url', or 'virtual'.
 	 *
 	 * - 'url': starts with http:// or https://
@@ -394,13 +376,9 @@ JS;
 	 * @return \WP_Post
 	 */
 	private function build_virtual_post( Event $event ): \WP_Post {
-		// Shown by name, and only where the site shows participants
-		// (Settings > Participants); a login never reaches the page.
-		$participants = [];
-		if ( ParticipantDisplay::enabled() ) {
-			$part_repo    = Container::get_instance()->get_participant_repository();
-			$participants = $part_repo->display_names( $part_repo->get_participants( $event->id()->value() ) );
-		}
+		$container    = Container::get_instance();
+		$part_repo    = $container->get_participant_repository();
+		$participants = $part_repo->get_participants( $event->id()->value() );
 
 		$post_content = $this->build_post_content( $event, $participants );
 
@@ -441,7 +419,7 @@ JS;
 	 * so this method does not output an <h1>.
 	 *
 	 * @param Event          $event        The event entity.
-	 * @param array<string>  $participants Participants' display names.
+	 * @param array<string>  $participants Participant logins.
 	 * @return string
 	 */
 	private function build_post_content( Event $event, array $participants = [] ): string {
@@ -450,7 +428,7 @@ JS;
 		$end_utc   = $event->end()->format( 'Ymd\THis\Z' );
 		$title_enc = rawurlencode( $event->name() );
 		$desc_enc  = rawurlencode( wp_strip_all_tags( $event->description() ) );
-		$loc_enc   = rawurlencode( self::calendar_location( $event ) );
+		$loc_enc   = rawurlencode( $event->location() );
 
 		$google_url = 'https://www.google.com/calendar/render?action=TEMPLATE'
 		. '&text=' . $title_enc
@@ -478,12 +456,16 @@ JS;
 
 		$ics_url = rest_url( 'webcal/v1/events/' . $event->id()->value() . '/export' );
 
-		// Settings > Share On chooses the networks; nothing when it offers none.
-		$share_html = ShareLinks::page_html(
-			$event->name(),
-			self::get_event_url( $event ),
-			wp_trim_words( wp_strip_all_tags( $event->description() ), 20, '...' )
-		);
+		// Build share URLs
+		$event_url   = self::get_event_url( $event );
+		$share_title = rawurlencode( $event->name() );
+		$share_url   = rawurlencode( $event_url );
+		$share_desc  = rawurlencode( wp_trim_words( wp_strip_all_tags( $event->description() ), 20, '...' ) );
+
+		$facebook_url = 'https://www.facebook.com/sharer/sharer.php?u=' . $share_url;
+		$x_url        = 'https://x.com/intent/tweet?text=' . $share_title . '&url=' . $share_url;
+		$linkedin_url = 'https://www.linkedin.com/sharing/share-offsite/?url=' . $share_url;
+		$email_url    = 'mailto:?subject=' . $share_title . '&body=' . $share_desc . '%0A%0A' . $share_url;
 
 		$map_provider_raw = get_option( 'webcal_map_provider', 'osm' );
 		$map_provider     = is_scalar( $map_provider_raw ) ? (string) $map_provider_raw : 'osm';
@@ -555,15 +537,19 @@ JS;
 		$end_fmt = $event->start()->format( 'Ymd' ) === $event->end()->format( 'Ymd' )
 			? $time_fmt
 			: $date_fmt . ' ' . $time_fmt;
-		// One line, as with $nav above: wpautop() turned each line break in
-		// it into a <br />, which split the date over three lines.
-		$when = esc_html( self::format_local( $event->start(), $date_fmt ) ) . ' &mdash; ' . (
-			$event->isAllDay()
-				? esc_html__( 'All day', 'agenticdaisy-calendar' )
-				: esc_html( self::format_local( $event->start(), $time_fmt ) ) . ' &ndash; ' . esc_html( self::format_local( $event->end(), $end_fmt ) )
-		);
 		?>
-	<div class="webcal-single-event__date"><?php echo $when; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every part escaped above ?></div>
+	<div class="webcal-single-event__date">
+		<?php if ( $event->isAllDay() ) : ?>
+			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
+		&mdash; <?php esc_html_e( 'All day', 'agenticdaisy-calendar' ); ?>
+		<?php else : ?>
+			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
+		&mdash;
+			<?php echo esc_html( self::format_local( $event->start(), $time_fmt ) ); ?>
+		&ndash;
+			<?php echo esc_html( self::format_local( $event->end(), $end_fmt ) ); ?>
+		<?php endif; ?>
+	</div>
 
 		<?php
 		$loc_type = self::classify_location( $event->location() );
@@ -587,18 +573,20 @@ JS;
 		$conference_url = $event->conferenceUrl();
 		?>
 		<?php if ( is_string( $conference_url ) && '' !== $conference_url ) : ?>
-			<?php
-			// One line, as with the date: wpautop() put a <br /> before the
-			// link text, leaving a blank line that hid "Join online".
-			$conference_label = $event->conferenceLabel();
-			$join             = esc_html(
-				is_string( $conference_label ) && '' !== $conference_label
-					/* translators: %s: meeting provider name, e.g. Zoom. */
-					? sprintf( __( 'Join online (%s)', 'agenticdaisy-calendar' ), $conference_label )
-					: __( 'Join online', 'agenticdaisy-calendar' )
-			);
-			?>
-		<div class="webcal-single-event__conference" style="margin-top:4px"><a href="<?php echo esc_url( $conference_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo $join; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above ?> &#x2197;</a></div>
+		<div class="webcal-single-event__conference" style="margin-top:4px">
+			<a href="<?php echo esc_url( $conference_url ); ?>" target="_blank" rel="noopener noreferrer">
+				<?php
+				$conference_label = $event->conferenceLabel();
+				echo esc_html(
+					is_string( $conference_label ) && '' !== $conference_label
+						/* translators: %s: meeting provider name, e.g. Zoom. */
+						? sprintf( __( 'Join online (%s)', 'agenticdaisy-calendar' ), $conference_label )
+						: __( 'Join online', 'agenticdaisy-calendar' )
+				);
+				?>
+				&#x2197;
+			</a>
+		</div>
 	<?php endif; ?>
 
 		<?php
@@ -626,10 +614,6 @@ JS;
 		<strong><?php echo esc_html( $venue->name() ); ?></strong>
 			<?php if ( null !== $venue->url() ) : ?>
 		<a href="<?php echo esc_url( $venue->url() ); ?>" target="_blank" rel="noopener noreferrer">&#x2197;</a>
-			<?php endif; ?>
-			<?php $venue_address = self::venue_address_line( $venue ); ?>
-			<?php if ( '' !== $venue_address ) : ?>
-		<div class="webcal-single-event__venue-address"><?php echo esc_html( $venue_address ); ?></div>
 			<?php endif; ?>
 			<?php if ( null !== $venue->phone() ) : ?>
 		<div><?php echo esc_html( $venue->phone() ); ?></div>
@@ -777,10 +761,10 @@ JS;
 	<div class="webcal-single-event__participants">
 		<h3><?php esc_html_e( 'Participants', 'agenticdaisy-calendar' ); ?></h3>
 		<ul>
-			<?php foreach ( $participants as $participant_name ) : ?>
+			<?php foreach ( $participants as $login ) : ?>
 			<li>
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-				<?php echo esc_html( $participant_name ); ?>
+				<?php echo esc_html( $login ); ?>
 			</li>
 		<?php endforeach; ?>
 		</ul>
@@ -806,7 +790,21 @@ JS;
 	</a>
 	</div>
 
-		<?php echo $share_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in ShareLinks::page_html() ?>
+	<div class="webcal-single-event__share">
+	<span style="font-size:11px;color:#787c82;text-transform:uppercase;letter-spacing:0.5px"><?php esc_html_e( 'Share', 'agenticdaisy-calendar' ); ?></span>
+	<a href="<?php echo esc_url( $facebook_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'Share on Facebook', 'agenticdaisy-calendar' ); ?>" title="Facebook">
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
+	</a>
+	<a href="<?php echo esc_url( $x_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'Share on X', 'agenticdaisy-calendar' ); ?>" title="X">
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+	</a>
+	<a href="<?php echo esc_url( $linkedin_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'Share on LinkedIn', 'agenticdaisy-calendar' ); ?>" title="LinkedIn">
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+	</a>
+	<a href="<?php echo esc_url( $email_url ); ?>" aria-label="<?php esc_attr_e( 'Share via Email', 'agenticdaisy-calendar' ); ?>" title="<?php esc_attr_e( 'Email', 'agenticdaisy-calendar' ); ?>">
+		<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+	</a>
+	</div>
 </div>
 		<?php
 		return (string) ob_get_clean();
@@ -1411,20 +1409,6 @@ JS;
 		}
 	}
 	/**
-	 * A venue's address on one line: "12 Main St, Portland, OR 97201, USA".
-	 *
-	 * The address was only in the page's search-engine data, so a reader of
-	 * an event at a venue, with nothing typed in Location, saw a name and no
-	 * way to find it. src/eventDetails.js writes the same line for the popups.
-	 */
-	private static function venue_address_line( \WebCalendar\Core\Domain\Entity\Venue $venue ): string {
-		$region = trim( implode( ' ', array_filter( array( (string) $venue->state(), (string) $venue->zip() ), static fn( string $part ): bool => '' !== trim( $part ) ) ) );
-		$parts  = array( (string) $venue->address(), (string) $venue->city(), $region, (string) $venue->country() );
-
-		return implode( ', ', array_filter( array_map( 'trim', $parts ), static fn( string $part ): bool => '' !== $part ) );
-	}
-
-	/**
 	 * The event's custom field values, paired with their definitions.
 	 *
 	 * Definition order, definition labels: the stored row knows only a name,
@@ -1435,7 +1419,8 @@ JS;
 	 * @return list<array{label: string, type: string, value: string}>
 	 */
 	private static function extras_for( \WebCalendar\Core\Domain\Entity\Event $event ): array {
-		if ( array() === \WebCalendar\WP\SiteExtraFields::all() ) {
+		$fields = \WebCalendar\WP\SiteExtraFields::all();
+		if ( array() === $fields ) {
 			return array();
 		}
 
@@ -1447,6 +1432,19 @@ JS;
 			return array();
 		}
 
-		return \WebCalendar\WP\SiteExtraFields::display_rows( $values );
+		$rows = array();
+		foreach ( $fields as $field ) {
+			$value = $values[ $field['name'] ] ?? '';
+			if ( ! is_scalar( $value ) || '' === (string) $value ) {
+				continue;
+			}
+			$rows[] = array(
+				'label' => $field['label'],
+				'type'  => $field['type'],
+				'value' => (string) $value,
+			);
+		}
+
+		return $rows;
 	}
 }

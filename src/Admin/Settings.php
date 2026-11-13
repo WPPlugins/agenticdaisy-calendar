@@ -112,7 +112,6 @@ class Settings {
             'startOfWeek'      => $this->start_of_week(),
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
             'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
-            'shareNetworks'    => \WebCalendar\WP\ShareLinks::for_js(),
             'currentUser'      => wp_get_current_user()->user_login,
             'canEditOthers'    => current_user_can( 'webcal_can_edit_others' ),
             'licenseTier'      => \WebCalendar\WP\Container::get_instance()->get_license()->get_tier(),
@@ -276,9 +275,6 @@ class Settings {
 			<h1><?php 
         esc_html_e( 'Categories', 'agenticdaisy-calendar' );
         ?></h1>
-			<p class="description"><?php 
-        esc_html_e( 'A description shows under the category when someone adds, edits or submits an event, to help them choose. Visitors to your calendar never see it.', 'agenticdaisy-calendar' );
-        ?></p>
 			<div id="webcalendar-categories-root"></div>
 		</div>
 		<?php 
@@ -408,29 +404,19 @@ class Settings {
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
             'default'           => 'yes',
         ] );
-        register_setting( 'webcalendar_settings', \WebCalendar\WP\ParticipantDisplay::OPTION, [
-            'type'              => 'string',
-            'sanitize_callback' => [$this, 'sanitize_yes_no'],
-            'default'           => 'yes',
-        ] );
         register_setting( 'webcalendar_settings', 'webcal_popup_share_links', [
             'type'              => 'string',
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
             'default'           => 'yes',
         ] );
-        register_setting( 'webcalendar_settings', \WebCalendar\WP\ShareLinks::OPTION, [
-            'type'              => 'array',
-            'sanitize_callback' => [\WebCalendar\WP\ShareLinks::class, 'sanitize'],
-            'default'           => \WebCalendar\WP\ShareLinks::NETWORKS,
-        ] );
         register_setting( 'webcalendar_settings', 'webcal_rate_limit', [
             'type'              => 'integer',
-            'sanitize_callback' => [$this, 'sanitize_rate_limit'],
+            'sanitize_callback' => 'absint',
             'default'           => 100,
         ] );
         register_setting( 'webcalendar_settings', 'webcal_rate_limit_period', [
             'type'              => 'integer',
-            'sanitize_callback' => [$this, 'sanitize_rate_limit_period'],
+            'sanitize_callback' => 'absint',
             'default'           => 60,
         ] );
         // Dev override fields only where the override can apply: WP_DEBUG on
@@ -563,23 +549,9 @@ class Settings {
             'webcalendar_submission'
         );
         add_settings_field(
-            \WebCalendar\WP\ParticipantDisplay::OPTION,
-            __( 'Participants', 'agenticdaisy-calendar' ),
-            [$this, 'render_show_participants_field'],
-            'webcalendar-settings',
-            'webcalendar_general'
-        );
-        add_settings_field(
             'webcal_popup_share_links',
             __( 'Share Links in Popups', 'agenticdaisy-calendar' ),
             [$this, 'render_popup_share_links_field'],
-            'webcalendar-settings',
-            'webcalendar_general'
-        );
-        add_settings_field(
-            \WebCalendar\WP\ShareLinks::OPTION,
-            __( 'Share On', 'agenticdaisy-calendar' ),
-            [$this, 'render_share_networks_field'],
             'webcalendar-settings',
             'webcalendar_general'
         );
@@ -775,13 +747,12 @@ class Settings {
      * Render import max events field.
      */
     public function render_import_max_events_field() : void {
-        // Shown as saving will keep it (sanitize_import_max_events()), and with
-        // step 1: a stored value the box refused would stop the whole form.
-        $value = $this->sanitize_import_max_events( get_option( 'webcal_import_max_events', 5000 ) );
+        $raw_val = get_option( 'webcal_import_max_events', 5000 );
+        $value = ( is_scalar( $raw_val ) ? (int) $raw_val : 5000 );
         ?>
 		<input type="number" name="webcal_import_max_events" value="<?php 
         echo esc_attr( (string) $value );
-        ?>" min="100" max="50000" step="1" class="small-text">
+        ?>" min="100" max="50000" step="100" class="small-text">
 		<p class="description"><?php 
         esc_html_e( 'Maximum number of events allowed per ICS file import (100–50,000).', 'agenticdaisy-calendar' );
         ?></p>
@@ -800,60 +771,23 @@ class Settings {
     }
 
     /**
-     * Sanitize the request limit: any whole number above zero, else the default.
-     *
-     * No ceiling: a busy integration may need a large one, and the box must
-     * accept every value the option can hold, or the browser refuses to
-     * submit the whole Settings form.
-     *
-     * @param mixed $value Raw input.
-     */
-    public function sanitize_rate_limit( $value ) : int {
-        return self::positive_int( $value, 100 );
-    }
-
-    /**
-     * Sanitize the rate-limit window, in seconds: any whole number above zero, else the default.
-     *
-     * @param mixed $value Raw input.
-     */
-    public function sanitize_rate_limit_period( $value ) : int {
-        return self::positive_int( $value, 60 );
-    }
-
-    /**
-     * A whole number above zero, or the default.
-     *
-     * @param mixed $value   Raw input.
-     * @param int   $default Used for anything else.
-     */
-    private static function positive_int( $value, int $default ) : int {
-        if ( !is_scalar( $value ) || !is_numeric( $value ) ) {
-            return $default;
-        }
-        $int = (int) $value;
-        return ( $int > 0 ? $int : $default );
-    }
-
-    /**
      * Render rate limit field.
-     *
-     * Shows the limit in force (0 or unset means the default) and accepts any
-     * whole number above zero, matching the sanitizers.
      */
     public function render_rate_limit_field() : void {
-        $limit = $this->sanitize_rate_limit( get_option( 'webcal_rate_limit', 100 ) );
-        $period = $this->sanitize_rate_limit_period( get_option( 'webcal_rate_limit_period', 60 ) );
+        $raw_limit = get_option( 'webcal_rate_limit', 100 );
+        $limit = ( is_scalar( $raw_limit ) ? (int) $raw_limit : 100 );
+        $raw_period = get_option( 'webcal_rate_limit_period', 60 );
+        $period = ( is_scalar( $raw_period ) ? (int) $raw_period : 60 );
         ?>
 		<input type="number" name="webcal_rate_limit" value="<?php 
         echo esc_attr( (string) $limit );
-        ?>" min="1" step="1" class="small-text">
+        ?>" min="10" max="10000" step="10" class="small-text">
 		<?php 
         esc_html_e( 'requests per', 'agenticdaisy-calendar' );
         ?>
 		<input type="number" name="webcal_rate_limit_period" value="<?php 
         echo esc_attr( (string) $period );
-        ?>" min="1" step="1" class="small-text">
+        ?>" min="10" max="3600" step="10" class="small-text">
 		<?php 
         esc_html_e( 'seconds', 'agenticdaisy-calendar' );
         ?>
@@ -1091,27 +1025,6 @@ class Settings {
     }
 
     /**
-     * Render the show-participants checkbox.
-     */
-    public function render_show_participants_field() : void {
-        $checked = \WebCalendar\WP\ParticipantDisplay::enabled();
-        ?>
-		<input type="hidden" name="webcal_show_participants" value="no">
-		<label>
-			<input type="checkbox" name="webcal_show_participants" value="yes" <?php 
-        checked( $checked );
-        ?>>
-			<?php 
-        esc_html_e( "Show participants in event popups and on the event's page", 'agenticdaisy-calendar' );
-        ?>
-		</label>
-		<p class="description"><?php 
-        esc_html_e( 'Participants are shown by display name, never by login name.', 'agenticdaisy-calendar' );
-        ?></p>
-		<?php 
-    }
-
-    /**
      * Render the popup share-links checkbox.
      */
     public function render_popup_share_links_field() : void {
@@ -1129,56 +1042,6 @@ class Settings {
 		</label>
 		<p class="description"><?php 
         esc_html_e( "The event's own page keeps its share links either way.", 'agenticdaisy-calendar' );
-        ?></p>
-		<?php 
-    }
-
-    /**
-     * Render the Share On checkboxes: which networks events can be shared to,
-     * in the popups and on the event's page.
-     */
-    public function render_share_networks_field() : void {
-        $enabled = \WebCalendar\WP\ShareLinks::enabled();
-        $labels = [
-            'facebook' => 'Facebook',
-            'x'        => 'X',
-            'linkedin' => 'LinkedIn',
-            'bluesky'  => 'Bluesky',
-            'email'    => __( 'Email', 'agenticdaisy-calendar' ),
-        ];
-        $name = \WebCalendar\WP\ShareLinks::OPTION . '[]';
-        ?>
-		<?php 
-        // Sent even when every box is unticked, so that saves "none".
-        ?>
-		<input type="hidden" name="<?php 
-        echo esc_attr( $name );
-        ?>" value="">
-		<fieldset>
-			<legend class="screen-reader-text"><?php 
-        esc_html_e( 'Share On', 'agenticdaisy-calendar' );
-        ?></legend>
-			<?php 
-        foreach ( \WebCalendar\WP\ShareLinks::NETWORKS as $network ) {
-            ?>
-				<label style="margin-right:12px">
-					<input type="checkbox" name="<?php 
-            echo esc_attr( $name );
-            ?>" value="<?php 
-            echo esc_attr( $network );
-            ?>" <?php 
-            checked( in_array( $network, $enabled, true ) );
-            ?>>
-					<?php 
-            echo esc_html( $labels[$network] );
-            ?>
-				</label>
-			<?php 
-        }
-        ?>
-		</fieldset>
-		<p class="description"><?php 
-        esc_html_e( "Where visitors can share an event, in the calendar popup and on the event's own page. Untick all of them to offer no share links.", 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
     }

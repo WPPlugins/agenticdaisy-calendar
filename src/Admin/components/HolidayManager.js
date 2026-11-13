@@ -1,76 +1,13 @@
 import { useState, useEffect } from '@wordpress/element';
 import { Notice, Spinner, Placeholder } from '@wordpress/components';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
-
-/**
- * What an import brought in, for the notice after it.
- *
- * Google's feeds cover a decade rather than the year asked for, so the
- * notice names the years as well as the count.
- *
- * @param {string} calendarName The calendar picked, e.g. "Jewish Holidays".
- * @param {{imported?: number, span?: number[]}} resp The import response.
- * @returns {string}
- */
-export function importSummary(calendarName, resp) {
-    const imported = Number(resp?.imported) || 0;
-    if (imported === 0) {
-        return sprintf(
-            /* translators: %s: holiday calendar name */
-            __('%s: no new holidays imported. They were already here.', 'agenticdaisy-calendar'),
-            calendarName
-        );
-    }
-    const span = Array.isArray(resp?.span) && resp.span.length === 2 ? resp.span : null;
-    const count = sprintf(
-        /* translators: %s: number of holidays */
-        _n('%s holiday imported', '%s holidays imported', imported, 'agenticdaisy-calendar'),
-        imported.toLocaleString()
-    );
-    if (!span) {
-        return `${calendarName}: ${count}.`;
-    }
-    const years = span[0] === span[1] ? String(span[0]) : `${span[0]}–${span[1]}`;
-    return sprintf(
-        /* translators: 1: holiday calendar name, 2: "N holidays imported", 3: year or range of years */
-        __('%1$s: %2$s (%3$s).', 'agenticdaisy-calendar'),
-        calendarName,
-        count,
-        years
-    );
-}
-
-/**
- * Delete every holiday, a batch per request, until none are left.
- *
- * @param {Function} fetcher apiFetch.
- * @param {Function} onProgress Called with the number left after each batch.
- * @returns {Promise<{deleted: number, failed: number}>}
- */
-export async function deleteAllHolidays(fetcher, onProgress = () => {}) {
-    let deleted = 0;
-    let failed = 0;
-    // A batch that deletes nothing would come back with the same answer, so
-    // it ends the loop rather than repeating it.
-    for (;;) {
-        const resp = await fetcher({ path: '/webcal/v1/holidays', method: 'DELETE' });
-        deleted += Number(resp?.deleted) || 0;
-        failed += Number(resp?.failed) || 0;
-        const remaining = Number(resp?.remaining) || 0;
-        onProgress(remaining);
-        if (remaining === 0 || !(Number(resp?.deleted) > 0)) {
-            return { deleted, failed };
-        }
-    }
-}
 
 const HolidayManager = () => {
     const [holidays, setHolidays] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [isImporting, setIsImporting] = useState(false);
-    const [deletingLeft, setDeletingLeft] = useState(null);
     const [newName, setNewName] = useState('');
     const [newDate, setNewDate] = useState('');
     const [notice, setNotice] = useState(null);
@@ -136,57 +73,16 @@ const HolidayManager = () => {
         })
         .then((resp) => {
             const countryName = currentCountries.find((c) => c.code === selectedCountry)?.name || selectedCountry;
-            setNotice({ type: 'success', message: importSummary(countryName, resp) });
+            setNotice({
+                type: 'success',
+                message: `${countryName} holidays imported successfully for ${resp.year}`
+            });
             fetchHolidays();
         })
         .catch((err) => {
             setNotice({ type: 'error', message: err.message || __('Failed to import holidays', 'agenticdaisy-calendar') });
         })
         .finally(() => setIsImporting(false));
-    };
-
-    const handleDeleteAll = () => {
-        const message = sprintf(
-            /* translators: %s: number of holidays */
-            _n(
-                'Delete %s holiday? This cannot be undone.',
-                'Delete all %s holidays? This cannot be undone.',
-                holidays.length,
-                'agenticdaisy-calendar'
-            ),
-            holidays.length.toLocaleString()
-        );
-        if (!window.confirm(message)) return;
-
-        setDeletingLeft(holidays.length);
-        deleteAllHolidays(apiFetch, setDeletingLeft)
-            .then(({ deleted, failed }) => {
-                setNotice(failed > 0
-                    ? {
-                        type: 'warning',
-                        message: sprintf(
-                            /* translators: 1: number deleted, 2: number that could not be deleted */
-                            __('Deleted %1$s holidays; %2$s could not be deleted.', 'agenticdaisy-calendar'),
-                            deleted.toLocaleString(),
-                            failed.toLocaleString()
-                        ),
-                    }
-                    : {
-                        type: 'success',
-                        message: sprintf(
-                            /* translators: %s: number of holidays */
-                            _n('Deleted %s holiday.', 'Deleted %s holidays.', deleted, 'agenticdaisy-calendar'),
-                            deleted.toLocaleString()
-                        ),
-                    });
-            })
-            .catch((err) => {
-                setNotice({ type: 'error', message: err.message || __('Failed to delete holidays', 'agenticdaisy-calendar') });
-            })
-            .finally(() => {
-                setDeletingLeft(null);
-                fetchHolidays();
-            });
     };
 
     const handleAddHoliday = (e) => {
@@ -291,32 +187,6 @@ const HolidayManager = () => {
                     {isImporting ? __('Importing...', 'agenticdaisy-calendar') : __('Import Holidays', 'agenticdaisy-calendar')}
                 </button>
             </div>
-
-            {holidays.length > 0 && (
-                <div style={{ marginBottom: 12, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span className="webcal-holiday-count">
-                        {sprintf(
-                            /* translators: %s: number of holidays */
-                            _n('%s holiday', '%s holidays', holidays.length, 'agenticdaisy-calendar'),
-                            holidays.length.toLocaleString()
-                        )}
-                    </span>
-                    <button
-                        type="button"
-                        className="button button-link-delete webcal-holiday-delete-all"
-                        onClick={handleDeleteAll}
-                        disabled={deletingLeft !== null}
-                    >
-                        {deletingLeft !== null
-                            ? sprintf(
-                                /* translators: %s: number of holidays still to delete */
-                                __('Deleting… %s left', 'agenticdaisy-calendar'),
-                                deletingLeft.toLocaleString()
-                            )
-                            : __('Delete all holidays', 'agenticdaisy-calendar')}
-                    </button>
-                </div>
-            )}
 
             {holidays.length === 0 ? (
                 <p>{__('No global holidays defined.', 'agenticdaisy-calendar')}</p>

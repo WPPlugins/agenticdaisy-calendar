@@ -25,14 +25,6 @@ class HolidaysController extends Controller {
 	private const GLOBAL_CREATOR = '__holidays__';
 
 	/**
-	 * How many holidays one "delete all" request removes. Google's Jewish
-	 * Holidays feed alone is about 1,300 events, and each delete is several
-	 * queries, so the screen asks again until none are left rather than
-	 * risk a host's request time limit on one big request.
-	 */
-	public const DELETE_BATCH = 200;
-
-	/**
 	 * Register the routes.
 	 */
 	public function register_routes(): void {
@@ -43,11 +35,6 @@ class HolidaysController extends Controller {
 				[
 					'methods'             => 'GET',
 					'callback'            => [ $this, 'get_holidays' ],
-					'permission_callback' => [ $this, 'check_manage_permission' ],
-				],
-				[
-					'methods'             => 'DELETE',
-					'callback'            => [ $this, 'delete_all_holidays' ],
 					'permission_callback' => [ $this, 'check_manage_permission' ],
 				],
 				[
@@ -99,11 +86,8 @@ class HolidaysController extends Controller {
 							'type'              => 'string',
 							'default'           => 'US',
 							'sanitize_callback' => 'sanitize_text_field',
-							// A provider's own code: ISO "US" for Nager.Date, a word
-							// such as "jewish" or "new_zealand" for Google. The
-							// handler then checks it is one the provider offers.
 							'validate_callback' => static fn( $v ): bool =>
-								is_string( $v ) && preg_match( '/^[A-Za-z][A-Za-z_]{1,39}$/', $v ) === 1,
+								is_string( $v ) && preg_match( '/^[A-Za-z]{2,5}$/', $v ) === 1,
 						],
 						'year'    => [
 							'required'          => false,
@@ -165,10 +149,8 @@ class HolidaysController extends Controller {
 			$event_service = $this->container->get_event_service();
 			$transformer   = $this->container->get_event_transformer();
 
-			// Every date, not a window around today: an import can reach a
-			// decade either side (Google's feeds run 2021-2031), and a holiday
-			// this screen does not list is one nobody can delete.
-			$range = self::all_dates();
+			$now   = new DateTimeImmutable();
+			$range = new DateRange( $now->modify( '-2 years' ), $now->modify( '+5 years' ) );
 
 			// The holiday calendar, whole. Pinning to a creator is not an
 			// access filter — an administrative scope still reads that
@@ -272,12 +254,11 @@ class HolidaysController extends Controller {
 			$saved_event = $event_repo->findByUid( $event->uid() );
 			$event_id    = $saved_event ? $saved_event->id()->value() : 0;
 
-			// The site's Holiday category, if it has one. Owned by the holidays
-			// creator so the feed (which reads categories by event creator)
-			// returns it for every viewer.
-			$category_id = $this->holiday_category_id();
-			if ( $event_id && $category_id > 0 ) {
-				$action_svc->save_category( $event_id, $category_id, self::GLOBAL_CREATOR );
+			// Assign to Holiday category (ID 3 by default from Activator). Owned by
+			// the holidays creator so the feed (which reads categories by event
+			// creator) returns it for every viewer.
+			if ( $event_id ) {
+				$action_svc->save_category( $event_id, 3, self::GLOBAL_CREATOR );
 			}
 
 			return new WP_REST_Response( [ 'id' => $event_id ], 201 );
@@ -316,15 +297,6 @@ class HolidaysController extends Controller {
 				);
 			}
 
-			if ( ! array_key_exists( $country, $provider->get_countries() ) ) {
-				return new WP_Error(
-					'webcal_unknown_country',
-					// translators: 1: holiday calendar code, 2: holiday source name.
-					sprintf( __( 'Unknown holiday calendar "%1$s" for %2$s.', 'agenticdaisy-calendar' ), $country, $provider->get_label() ),
-					[ 'status' => 400 ]
-				);
-			}
-
 			// Fetch all ICS content before touching import services — a
 			// RuntimeException here returns 502 without needing the services.
 			$ics_list = [];
@@ -338,34 +310,28 @@ class HolidaysController extends Controller {
 
 			$system_user = $this->holiday_system_user();
 
-			$imported = 0;
 			foreach ( $ics_list as $ics ) {
-				$imported += $import_svc->importIcal( $ics, $system_user )->importedCount;
+				$import_svc->importIcal( $ics, $system_user );
 			}
 
-			// Post-process: file the holidays under the site's Holiday category,
-			// when it has one.
-			$category_id = $this->holiday_category_id();
-			if ( $category_id > 0 ) {
-				$events = $event_repo->findByDateRange(
-					self::all_dates(),
-					EventScope::administrative()->limitedToUsers( [ self::GLOBAL_CREATOR ] )
-				);
-				foreach ( $events as $event ) {
-					$action_svc->save_category( $event->id()->value(), $category_id, self::GLOBAL_CREATOR );
-				}
+			// Post-process: ensure all imported events for this creator have the Holiday category
+			$now    = new DateTimeImmutable();
+			$range  = new DateRange( $now->modify( '-2 years' ), $now->modify( '+5 years' ) );
+			$events = $event_repo->findByDateRange(
+				$range,
+				EventScope::administrative()->limitedToUsers( [ self::GLOBAL_CREATOR ] )
+			);
+
+			foreach ( $events as $event ) {
+				$action_svc->save_category( $event->id()->value(), 3, self::GLOBAL_CREATOR );
 			}
 
 			return new WP_REST_Response(
 				[
-					'success'  => true,
-					'source'   => $source,
-					'country'  => $country,
-					'years'    => $years_to_import,
-					// What the feed covered, which for Google is a decade
-					// rather than the year asked for: the screen says so.
-					'imported' => $imported,
-					'span'     => self::years_spanned( $ics_list ),
+					'success' => true,
+					'source'  => $source,
+					'country' => $country,
+					'years'   => $years_to_import,
 				],
 				200
 			);
@@ -380,111 +346,6 @@ class HolidaysController extends Controller {
 			$this->get_logger()->error( 'Standard Holiday Import failed: ' . $e->getMessage() );
 			return new WP_Error( 'webcal_error', $e->getMessage(), [ 'status' => 500 ] );
 		}
-	}
-
-	/**
-	 * Delete every holiday, a batch at a time.
-	 *
-	 * Removes up to DELETE_BATCH holidays and says how many are left; the
-	 * Holidays screen calls again until none are. Each one goes through
-	 * EventService like a single delete does, so permissions, side tables
-	 * and the audit trail are the same. Only the holiday calendar is read,
-	 * so no other event can be touched.
-	 *
-	 * @psalm-suppress PossiblyUnusedMethod, PossiblyUnusedParam -- A REST
-	 *                 callback, reached only through the route registry; the
-	 *                 request is part of that signature.
-	 */
-	public function delete_all_holidays( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		try {
-			$event_service = $this->container->get_event_service();
-			$events        = $event_service->getEventsInDateRange(
-				self::all_dates(),
-				EventScope::administrative()->limitedToUsers( [ self::GLOBAL_CREATOR ] )
-			);
-
-			$actor   = $this->get_current_actor();
-			$deleted = 0;
-			$failed  = 0;
-			$total   = 0;
-			foreach ( $events as $event ) {
-				++$total;
-				if ( $deleted + $failed >= self::DELETE_BATCH || self::GLOBAL_CREATOR !== $event->createdBy() ) {
-					continue;
-				}
-				$id = $event->id()->value();
-				try {
-					$event_service->deleteEvent( new EventId( $id ), $actor );
-					\WebCalendar\WP\Database\EventSideData::purge( $id );
-					++$deleted;
-				} catch ( \DomainException $e ) {
-					// Gone already, or refused: count it so the screen stops
-					// asking rather than retrying the same one forever.
-					++$failed;
-				}
-			}
-
-			return new WP_REST_Response(
-				[
-					'deleted'   => $deleted,
-					'failed'    => $failed,
-					'remaining' => max( 0, $total - $deleted ),
-				],
-				200
-			);
-		} catch ( \Exception $e ) {
-			$this->get_logger()->error( 'REST Error in HolidaysController (delete_all_holidays): ' . $e->getMessage() );
-			return new WP_Error( 'webcal_error', $e->getMessage(), [ 'status' => 500 ] );
-		}
-	}
-
-	/**
-	 * The site-wide category named "Holiday", or 0 when there is none.
-	 *
-	 * By name, not by id: the plugin creates it as id 3 on a new install, but
-	 * a site that renamed or deleted it has something else there, and every
-	 * holiday used to land in that ("Special Friends Meeting Events", on
-	 * wordpress.org). No Holiday category means uncategorized holidays.
-	 *
-	 * @psalm-suppress UnusedMethod -- Invoked via $this-> within this file; Psalm misses some self-calls.
-	 */
-	private function holiday_category_id(): int {
-		$category = $this->container->get_category_repository()->findByName(
-			\WebCalendar\WP\Database\CategoryAssignments::HOLIDAY_CATEGORY_NAME,
-			''
-		);
-
-		return null === $category ? 0 : $category->id();
-	}
-
-	/**
-	 * Every date a holiday can have.
-	 *
-	 * @psalm-suppress UnusedMethod -- Invoked via self:: within this file; Psalm misses some self-calls.
-	 */
-	private static function all_dates(): DateRange {
-		return new DateRange( new DateTimeImmutable( '1900-01-01' ), new DateTimeImmutable( '2200-12-31' ) );
-	}
-
-	/**
-	 * The first and last year the fetched feeds have events in.
-	 *
-	 * @param list<string> $ics_list Feed contents.
-	 * @return list<int> [first, last], or [] when the feeds have no events.
-	 *
-	 * @psalm-suppress UnusedMethod -- Invoked via self:: within this file; Psalm misses some self-calls.
-	 */
-	private static function years_spanned( array $ics_list ): array {
-		$years = [];
-		foreach ( $ics_list as $ics ) {
-			if ( preg_match_all( '/^DTSTART[^:\r\n]*:(\d{4})/m', $ics, $m ) ) {
-				foreach ( $m[1] as $year ) {
-					$years[] = (int) $year;
-				}
-			}
-		}
-
-		return [] === $years ? [] : [ min( $years ), max( $years ) ];
 	}
 
 	/**

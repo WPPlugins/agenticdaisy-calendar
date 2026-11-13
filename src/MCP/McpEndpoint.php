@@ -19,10 +19,9 @@ defined( 'ABSPATH' ) || exit;
 final class McpEndpoint {
 
 	/**
-	 * REST namespace. Not "NAMESPACE": PHP 8.6 deprecates a class constant
-	 * named after the keyword.
+	 * REST namespace.
 	 */
-	private const REST_NAMESPACE = 'webcal/v1';
+	private const NAMESPACE = 'webcal/v1';
 
 	/**
 	 * MCP server instance.
@@ -90,7 +89,7 @@ final class McpEndpoint {
 	 */
 	public function register(): void {
 		register_rest_route(
-			self::REST_NAMESPACE,
+			self::NAMESPACE,
 			'/mcp',
 			[
 				[
@@ -123,7 +122,7 @@ final class McpEndpoint {
 		// off should answer nothing at all rather than report a healthy
 		// transport that is not registered.
 		register_rest_route(
-			self::REST_NAMESPACE,
+			self::NAMESPACE,
 			'/health',
 			[
 				[

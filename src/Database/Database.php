@@ -26,7 +26,7 @@ class Database {
 	 * 1.6.2: contributors get webcal_can_view, webcal_can_view_calendar and
 	 * webcal_can_submit, so they can use the front-end submission form.
 	 */
-	const DB_VERSION = '1.6.3';
+	const DB_VERSION = '1.6.2';
 
 	/**
 	 * Option holding tables the database refused, by name, with its error.
@@ -167,14 +167,6 @@ class Database {
 		// capabilities, so nothing removed from other roles comes back.
 		if ( version_compare( $from_version, '1.6.2', '<' ) ) {
 			\WebCalendar\WP\Activator::grant_contributor_capabilities();
-		}
-
-		// Holidays were filed under category id 3 whatever it held, and a
-		// deleted category's events passed to the next category created.
-		// Orphans first, so a holiday whose category is gone is not kept.
-		if ( version_compare( $from_version, '1.6.3', '<' ) ) {
-			CategoryAssignments::purge_orphans( $wpdb );
-			CategoryAssignments::remove_misfiled_holiday_categories( $wpdb );
 		}
 	}
 

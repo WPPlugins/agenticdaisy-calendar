@@ -23,14 +23,6 @@ class WpParticipantRepository {
 
 	private ?ResourceRepositoryInterface $resource_repo;
 
-	/**
-	 * Names already looked up this request: a month of events names the
-	 * same few participants over and over.
-	 *
-	 * @var array<string, string>
-	 */
-	private array $names = [];
-
 	public function __construct( EventRepositoryInterface $event_repo, ?ResourceRepositoryInterface $resource_repo = null ) {
 		$this->event_repo    = $event_repo;
 		$this->resource_repo = $resource_repo;
@@ -83,54 +75,6 @@ class WpParticipantRepository {
 			$validated[] = $login;
 		}
 		$this->event_repo->saveParticipants( new EventId( $event_id ), $validated );
-	}
-
-	/**
-	 * Participants as readers see them: a WordPress user by display name, a
-	 * shared or remote calendar by its name.
-	 *
-	 * Anything else (a deleted user's login, the holidays' system
-	 * participant) is left out: the raw login is never shown, since it is
-	 * half of what it takes to sign in.
-	 *
-	 * @param array<mixed> $logins Participant logins.
-	 * @return list<string>
-	 */
-	public function display_names( array $logins ): array {
-		$names = [];
-		foreach ( $logins as $login ) {
-			if ( ! is_string( $login ) || '' === $login ) {
-				continue;
-			}
-			$this->names[ $login ] ??= $this->display_name( $login );
-			$name                    = $this->names[ $login ];
-			if ( '' !== $name ) {
-				$names[] = $name;
-			}
-		}
-		return $names;
-	}
-
-	/**
-	 * One participant's name, or '' when there is none to show.
-	 *
-	 * @param string $login Participant login.
-	 */
-	private function display_name( string $login ): string {
-		$user = get_user_by( 'login', $login );
-		if ( $user instanceof \WP_User ) {
-			return trim( $user->display_name );
-		}
-		if ( null === $this->resource_repo ) {
-			return '';
-		}
-		try {
-			$calendar = $this->resource_repo->findByLogin( $login );
-		} catch ( \Exception $e ) {
-			unset( $e );
-			return '';
-		}
-		return null !== $calendar ? $calendar->name() : '';
 	}
 
 	/**

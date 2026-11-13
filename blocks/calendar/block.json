@@ -70,14 +70,6 @@
     "showImages": {
       "type": "boolean",
       "default": true
-    },
-    "showLayers": {
-      "type": "boolean",
-      "default": true
-    },
-    "showHolidays": {
-      "type": "string",
-      "default": "true"
     }
   },
   "textdomain": "agenticdaisy-calendar",

@@ -97,8 +97,5 @@ final class UserLifecycle {
 				$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE {$column} = %s", $wpdb->prefix . $table, $old ) );
 			}
 		}
-
-		// Category descriptions live in an option, keyed by owner.
-		( new Database\CategoryDescriptions() )->move_owner( $old, $new );
 	}
 }

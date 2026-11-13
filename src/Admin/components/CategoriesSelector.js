@@ -42,10 +42,9 @@ const CategoriesSelector = ({ value, onChange }) => {
                 {categories.map((c) => {
                     const isChosen = chosen.includes(c.id);
                     return (
-                        <div key={c.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                        <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                             <CheckboxControl
                                 label={c.name}
-                                help={c.description || undefined}
                                 checked={isChosen}
                                 onChange={() => toggle(c.id)}
                                 __nextHasNoMarginBottom

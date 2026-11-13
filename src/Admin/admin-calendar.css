@@ -110,12 +110,3 @@
 .toastui-calendar-grid-cell-footer .toastui-calendar-grid-cell-more-events:focus {
     text-decoration: underline;
 }
-
-/* "Join online": the event's Online Meeting URL (src/conferenceLink.js),
-   styled like the popup's map link. */
-.toastui-calendar-popup-container .webcal-conference-link a {
-    color: #2271b1;
-    text-decoration: underline;
-    font-size: 12px;
-    font-weight: 500;
-}
