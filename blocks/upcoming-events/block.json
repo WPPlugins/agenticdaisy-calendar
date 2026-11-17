@@ -55,6 +55,10 @@
         "showImages": {
             "type": "boolean",
             "default": true
+        },
+        "showHolidays": {
+            "type": "boolean",
+            "default": true
         }
     },
     "textdomain": "agenticdaisy-calendar",

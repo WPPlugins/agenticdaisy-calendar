@@ -477,6 +477,7 @@ class Plugin {
             'gmtOffset'          => $gmt_offset,
             'mapProvider'        => get_option( 'webcal_map_provider', 'osm' ),
             'popupShareLinks'    => ( 'no' === get_option( 'webcal_popup_share_links', 'yes' ) ? 'no' : 'yes' ),
+            'shareNetworks'      => ShareLinks::for_js(),
             'submitShowLocation' => ( 'no' === get_option( 'webcal_submission_show_location', 'yes' ) ? 'no' : 'yes' ),
             'googleMapsApiKey'   => get_option( 'webcal_google_maps_api_key', '' ),
             'defaultAccess'      => $user_default_access,

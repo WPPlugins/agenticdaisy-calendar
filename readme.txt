@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.3
+Stable tag: 1.5.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -201,12 +201,14 @@ chosen service. No data is sent until the visitor clicks.
 * Yahoo Calendar: https://calendar.yahoo.com/
 
 = Social Sharing Links =
-Single event pages include social sharing buttons for Facebook, X (Twitter), and
-LinkedIn. When a visitor clicks a button, the event page URL and title are passed as
-URL parameters to the chosen service. No data is sent until the visitor clicks.
+Single event pages and calendar popups include social sharing links for Facebook,
+X (Twitter), LinkedIn and Bluesky (choose which under Settings > Share On). When a
+visitor clicks a link, the event page URL and title are passed as URL parameters to
+the chosen service. No data is sent until the visitor clicks.
 * Facebook: https://www.facebook.com/sharer/sharer.php
 * X (Twitter): https://x.com/intent/tweet
 * LinkedIn: https://www.linkedin.com/sharing/share-offsite/
+* Bluesky: https://bsky.app/intent/compose
 
 == Development & Source Code ==
 
@@ -243,6 +245,11 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.5.4 =
+* New: **Category descriptions.** Add a description to a category under **WebCalendar → Categories** to help whoever adds events pick the right one. It shows in the event editor and the Submit Event form, never to visitors.
+* New: **Hide the Layers filter** (Show Layers Filter in the block, or `show_layers="false"`), and **choose where holidays show**: in every view, only in month, week and day views, or nowhere (Show Holidays, or `show_holidays`). The Upcoming Events block can hide holidays too.
+* New: **Share on Bluesky.** Events have a Bluesky share link beside Facebook, X and LinkedIn, and **Settings → Share On** chooses which networks to offer.
 
 = 1.5.3 =
 * New: **Event pictures in List view and Upcoming Events.** Each event's Featured Image shows as a small picture beside it, so you can see at a glance what's on. Turn off **Show Event Images** in the block settings (or add `show_images="false"` to the shortcode) to leave them out.
@@ -496,6 +503,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.4 =
+Category descriptions for editors, a Bluesky share link with a choice of networks, and options to hide the Layers filter and choose where holidays show.
 
 = 1.5.3 =
 Event pictures beside each event in List view and Upcoming Events, and a tall event image no longer fills the event page.

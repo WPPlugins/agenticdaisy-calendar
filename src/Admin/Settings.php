@@ -112,6 +112,7 @@ class Settings {
             'startOfWeek'      => $this->start_of_week(),
             'mapProvider'      => get_option( 'webcal_map_provider', 'osm' ),
             'googleMapsApiKey' => get_option( 'webcal_google_maps_api_key', '' ),
+            'shareNetworks'    => \WebCalendar\WP\ShareLinks::for_js(),
             'currentUser'      => wp_get_current_user()->user_login,
             'canEditOthers'    => current_user_can( 'webcal_can_edit_others' ),
             'licenseTier'      => \WebCalendar\WP\Container::get_instance()->get_license()->get_tier(),
@@ -275,6 +276,9 @@ class Settings {
 			<h1><?php 
         esc_html_e( 'Categories', 'agenticdaisy-calendar' );
         ?></h1>
+			<p class="description"><?php 
+        esc_html_e( 'A description shows under the category when someone adds, edits or submits an event, to help them choose. Visitors to your calendar never see it.', 'agenticdaisy-calendar' );
+        ?></p>
 			<div id="webcalendar-categories-root"></div>
 		</div>
 		<?php 
@@ -408,6 +412,11 @@ class Settings {
             'type'              => 'string',
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
             'default'           => 'yes',
+        ] );
+        register_setting( 'webcalendar_settings', \WebCalendar\WP\ShareLinks::OPTION, [
+            'type'              => 'array',
+            'sanitize_callback' => [\WebCalendar\WP\ShareLinks::class, 'sanitize'],
+            'default'           => \WebCalendar\WP\ShareLinks::NETWORKS,
         ] );
         register_setting( 'webcalendar_settings', 'webcal_rate_limit', [
             'type'              => 'integer',
@@ -552,6 +561,13 @@ class Settings {
             'webcal_popup_share_links',
             __( 'Share Links in Popups', 'agenticdaisy-calendar' ),
             [$this, 'render_popup_share_links_field'],
+            'webcalendar-settings',
+            'webcalendar_general'
+        );
+        add_settings_field(
+            \WebCalendar\WP\ShareLinks::OPTION,
+            __( 'Share On', 'agenticdaisy-calendar' ),
+            [$this, 'render_share_networks_field'],
             'webcalendar-settings',
             'webcalendar_general'
         );
@@ -1042,6 +1058,56 @@ class Settings {
 		</label>
 		<p class="description"><?php 
         esc_html_e( "The event's own page keeps its share links either way.", 'agenticdaisy-calendar' );
+        ?></p>
+		<?php 
+    }
+
+    /**
+     * Render the Share On checkboxes: which networks events can be shared to,
+     * in the popups and on the event's page.
+     */
+    public function render_share_networks_field() : void {
+        $enabled = \WebCalendar\WP\ShareLinks::enabled();
+        $labels = [
+            'facebook' => 'Facebook',
+            'x'        => 'X',
+            'linkedin' => 'LinkedIn',
+            'bluesky'  => 'Bluesky',
+            'email'    => __( 'Email', 'agenticdaisy-calendar' ),
+        ];
+        $name = \WebCalendar\WP\ShareLinks::OPTION . '[]';
+        ?>
+		<?php 
+        // Sent even when every box is unticked, so that saves "none".
+        ?>
+		<input type="hidden" name="<?php 
+        echo esc_attr( $name );
+        ?>" value="">
+		<fieldset>
+			<legend class="screen-reader-text"><?php 
+        esc_html_e( 'Share On', 'agenticdaisy-calendar' );
+        ?></legend>
+			<?php 
+        foreach ( \WebCalendar\WP\ShareLinks::NETWORKS as $network ) {
+            ?>
+				<label style="margin-right:12px">
+					<input type="checkbox" name="<?php 
+            echo esc_attr( $name );
+            ?>" value="<?php 
+            echo esc_attr( $network );
+            ?>" <?php 
+            checked( in_array( $network, $enabled, true ) );
+            ?>>
+					<?php 
+            echo esc_html( $labels[$network] );
+            ?>
+				</label>
+			<?php 
+        }
+        ?>
+		</fieldset>
+		<p class="description"><?php 
+        esc_html_e( "Where visitors can share an event, in the calendar popup and on the event's own page. Untick all of them to offer no share links.", 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
     }

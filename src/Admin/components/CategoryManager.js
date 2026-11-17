@@ -28,9 +28,11 @@ const CategoryManager = () => {
     const [loading, setLoading] = useState(true);
     const [newName, setNewName] = useState('');
     const [newColor, setNewColor] = useState('#0073aa');
+    const [newDescription, setNewDescription] = useState('');
     const [editingKey, setEditingKey] = useState(null);
     const [editName, setEditName] = useState('');
     const [editColor, setEditColor] = useState('');
+    const [editDescription, setEditDescription] = useState('');
     const [selectedKeys, setSelectedKeys] = useState([]);
     const [mergeModalOpen, setMergeModalOpen] = useState(false);
     const [mergeTargetKey, setMergeTargetKey] = useState(null);
@@ -59,12 +61,13 @@ const CategoryManager = () => {
         apiFetch({
             path: '/webcal/v1/categories',
             method: 'POST',
-            data: { name: newName.trim(), color: newColor },
+            data: { name: newName.trim(), color: newColor, description: newDescription.trim() },
         })
             .then((cat) => {
                 setCategories((prev) => [...prev, cat]);
                 setNewName('');
                 setNewColor('#0073aa');
+                setNewDescription('');
                 setSaving(false);
             })
             .catch(() => {
@@ -77,6 +80,7 @@ const CategoryManager = () => {
         setEditingKey(catKey(cat));
         setEditName(cat.name);
         setEditColor(cat.color);
+        setEditDescription(cat.description || '');
     };
 
     const saveEdit = () => {
@@ -88,7 +92,7 @@ const CategoryManager = () => {
         apiFetch({
             path: `/webcal/v1/categories/${editCat.id}`,
             method: 'PUT',
-            data: { name: editName.trim(), color: editColor, owner: editCat.owner ?? '' },
+            data: { name: editName.trim(), color: editColor, description: editDescription.trim(), owner: editCat.owner ?? '' },
         })
             .then((updated) => {
                 setCategories((prev) =>
@@ -210,6 +214,17 @@ const CategoryManager = () => {
                     onChange={(e) => setNewColor(e.target.value)}
                     style={{ width: 40, height: 32, padding: 0, border: '1px solid #ddd', cursor: 'pointer' }}
                 />
+                <input
+                    type="text"
+                    value={newDescription}
+                    onChange={(e) => setNewDescription(e.target.value)}
+                    onKeyDown={handleAddKeyDown}
+                    maxLength={300}
+                    placeholder={__('Description (optional)', 'agenticdaisy-calendar')}
+                    aria-label={__('New category description', 'agenticdaisy-calendar')}
+                    className="regular-text webcal-category-description-input"
+                    style={{ width: 280 }}
+                />
                 <button
                     className="button button-primary"
                     onClick={handleAdd}
@@ -280,9 +295,10 @@ const CategoryManager = () => {
                                         onChange={(e) => setEditName(e.target.value)}
                                         onKeyDown={handleEditKeyDown}
                                         onBlur={(e) => {
-                                            // Don't save if focus moved to the color picker —
-                                            // that would dismiss it before the user can confirm.
+                                            // Don't save if focus moved to the color picker or
+                                            // the description — the edit is not finished.
                                             if (e.relatedTarget?.type === 'color') return;
+                                            if (e.relatedTarget?.classList?.contains('webcal-category-description-edit')) return;
                                             saveEdit();
                                         }}
                                         autoFocus
@@ -291,6 +307,24 @@ const CategoryManager = () => {
                                     />
                                 ) : (
                                     cat.name
+                                )}
+                                {editingKey === key ? (
+                                    <textarea
+                                        value={editDescription}
+                                        onChange={(e) => setEditDescription(e.target.value)}
+                                        maxLength={300}
+                                        rows={2}
+                                        placeholder={__('Description (optional)', 'agenticdaisy-calendar')}
+                                        aria-label={__('Category description', 'agenticdaisy-calendar')}
+                                        className="webcal-category-description-edit"
+                                        style={{ width: '100%', marginTop: 6 }}
+                                    />
+                                ) : (
+                                    cat.description && (
+                                        <div className="webcal-category-description" style={{ color: '#646970', fontSize: 12, marginTop: 2 }}>
+                                            {cat.description}
+                                        </div>
+                                    )
                                 )}
                             </td>
                             <td>{cat.event_count}</td>

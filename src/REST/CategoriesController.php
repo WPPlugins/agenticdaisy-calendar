@@ -6,6 +6,7 @@ namespace WebCalendar\WP\REST;
 defined( 'ABSPATH' ) || exit;
 use WebCalendar\Core\Domain\Entity\User;
 use WP_REST_Request;
+use WebCalendar\WP\Database\CategoryDescriptions;
 use WP_REST_Response;
 use WP_Error;
 use WebCalendar\WP\Container;
@@ -23,7 +24,19 @@ class CategoriesController extends Controller {
         // Same guard as the read path: the key has to be built the same way,
         // and user_login is false rather than '' without a logged-in user.
         $user_login = ( is_user_logged_in() ? (string) wp_get_current_user()->user_login : '' );
-        delete_transient( 'webcal_cats_' . md5( $user_login ) );
+        delete_transient( self::cache_key( $user_login, false ) );
+        delete_transient( self::cache_key( $user_login, true ) );
+    }
+
+    /**
+     * The cached categories for one viewer. Whether they see descriptions is
+     * part of the key, so a user who gains or loses that right does not get
+     * a copy built for the other case.
+     *
+     * @psalm-suppress UnusedMethod -- Called from get_categories() and invalidate_cache(); Psalm does not follow the REST callbacks.
+     */
+    private static function cache_key( string $user_login, bool $with_descriptions ) : string {
+        return 'webcal_cats_' . md5( $user_login . (( $with_descriptions ? '|d' : '' )) );
     }
 
     /**
@@ -39,8 +52,9 @@ class CategoriesController extends Controller {
             'callback'            => [$this, 'create_category'],
             'permission_callback' => [$this, 'manage_categories_permissions_check'],
             'args'                => [
-                'name'  => $this->rest_arg_string( 100, true ),
-                'color' => $this->rest_arg_hex_color(),
+                'name'        => $this->rest_arg_string( 100, true ),
+                'color'       => $this->rest_arg_hex_color(),
+                'description' => self::description_arg(),
             ],
         ]] );
         register_rest_route( $this->namespace, '/tags', [[
@@ -61,9 +75,10 @@ class CategoriesController extends Controller {
             'callback'            => [$this, 'update_category'],
             'permission_callback' => [$this, 'manage_categories_permissions_check'],
             'args'                => array_merge( $category_id_arg, [
-                'owner' => $this->rest_arg_login(),
-                'name'  => $this->rest_arg_string( 100, false ),
-                'color' => $this->rest_arg_hex_color(),
+                'owner'       => $this->rest_arg_login(),
+                'name'        => $this->rest_arg_string( 100, false ),
+                'color'       => $this->rest_arg_hex_color(),
+                'description' => self::description_arg(),
             ] ),
         ], [
             'methods'             => 'DELETE',
@@ -143,7 +158,8 @@ class CategoriesController extends Controller {
             // through to get_user_meta( 0, ... ). This endpoint is public, so
             // that false reached md5() and fatalled the whole request.
             $user_login = ( is_user_logged_in() ? (string) wp_get_current_user()->user_login : '' );
-            $transient_key = 'webcal_cats_' . md5( $user_login );
+            $with_desc = self::sees_descriptions();
+            $transient_key = self::cache_key( $user_login, $with_desc );
             $cached = get_transient( $transient_key );
             if ( false !== $cached ) {
                 return new WP_REST_Response($cached, 200);
@@ -155,14 +171,19 @@ class CategoriesController extends Controller {
             // since global rows are exactly the ones with an empty owner.
             $cats = ( is_user_logged_in() ? $category_service->getCategoriesForUser( $user_login ) : $category_repo->findAllGlobal() );
             $categories = [];
+            $descriptions = ( $with_desc ? new CategoryDescriptions() : null );
             foreach ( $cats as $cat ) {
-                $categories[] = [
+                $row = [
                     'id'          => $cat->id(),
                     'owner'       => $cat->owner() ?? '',
                     'name'        => $cat->name(),
                     'color'       => ( $cat->color() ?: '#0073aa' ),
                     'event_count' => $this->get_event_count_by_composite_key( $cat->id(), $cat->owner() ?? '' ),
                 ];
+                if ( null !== $descriptions ) {
+                    $row['description'] = $descriptions->get( $cat->id(), $cat->owner() ?? '' );
+                }
+                $categories[] = $row;
             }
             set_transient( $transient_key, $categories, self::CACHE_TTL );
             return new WP_REST_Response($categories, 200);
@@ -199,12 +220,15 @@ class CategoriesController extends Controller {
                 color: $color
             );
             $category_service->createCategory( $category, $this->category_manager() );
+            $descriptions = new CategoryDescriptions();
+            $descriptions->set( $id, '', $this->str( $request->get_param( 'description' ) ?? '' ) );
             $this->invalidate_cache();
             return new WP_REST_Response([
                 'id'          => $id,
                 'owner'       => '',
                 'name'        => $name,
                 'color'       => $color,
+                'description' => $descriptions->get( $id, '' ),
                 'event_count' => 0,
             ], 200);
         } catch ( \Exception $e ) {
@@ -243,12 +267,19 @@ class CategoriesController extends Controller {
                 enabled: $existing->isEnabled()
             );
             $category_service->updateCategory( $category, $this->category_manager() );
+            $descriptions = new CategoryDescriptions();
+            // Left alone when not sent, so a rename or recolor keeps it; '' clears it.
+            $description = $request->get_param( 'description' );
+            if ( null !== $description ) {
+                $descriptions->set( $id, $category->owner() ?? '', $this->str( $description ) );
+            }
             $this->invalidate_cache();
             return new WP_REST_Response([
                 'id'          => $category->id(),
                 'owner'       => $category->owner() ?? '',
                 'name'        => $category->name(),
                 'color'       => ( $category->color() ?: '#0073aa' ),
+                'description' => $descriptions->get( $id, $category->owner() ?? '' ),
                 'event_count' => $this->get_event_count_by_composite_key( $id, $category->owner() ?? '' ),
             ], 200);
         } catch ( \Exception $e ) {
@@ -344,6 +375,34 @@ class CategoriesController extends Controller {
      */
     private function delete_category_by_composite_key( int $id, string $owner ) : void {
         $this->container->get_category_repository()->deleteByCompositeKey( $id, $owner );
+        // The next category created can take this id; it must not inherit this.
+        ( new CategoryDescriptions() )->delete( $id, $owner );
+    }
+
+    /**
+     * Whether this viewer gets category descriptions: the people who choose
+     * categories when they add, edit or submit events. Never visitors; the
+     * public calendar reads this endpoint too.
+     *
+     * @psalm-suppress UnusedMethod -- Called from get_categories(), a REST callback Psalm does not follow.
+     */
+    private static function sees_descriptions() : bool {
+        return is_user_logged_in() && (current_user_can( 'webcal_can_edit' ) || current_user_can( 'webcal_can_submit' ));
+    }
+
+    /**
+     * The `description` argument: plain text (CategoryDescriptions caps the length).
+     *
+     * @return array<string, mixed>
+     *
+     * @psalm-suppress UnusedMethod -- Called from register_routes(), which Psalm does not follow.
+     */
+    private static function description_arg() : array {
+        return [
+            'required'          => false,
+            'type'              => 'string',
+            'sanitize_callback' => 'sanitize_textarea_field',
+        ];
     }
 
     /**

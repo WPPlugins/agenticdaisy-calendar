@@ -12,6 +12,7 @@ import LayerManager from './Admin/components/LayerManager';
 import EditTypeDialog from './Admin/components/EditTypeDialog';
 import DuplicateDialog from './Admin/components/DuplicateDialog';
 import apiFetch from '@wordpress/api-fetch';
+import { buildShareLinks } from './shareLinks';
 import { formatPopupDetailDate } from './popupDate';
 import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
@@ -71,25 +72,6 @@ const buildAddToCalendarLinks = (event) => {
         + `<a href="${outlookUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Outlook">Outlook</a>`
         + `<a href="${yahooUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Yahoo Calendar">Yahoo</a>`
         + `</div>`;
-};
-
-/**
- * Build social share links for an event.
- * Returns an HTML string, or empty string if no event URL.
- */
-const buildShareLinks = (event) => {
-    const eventUrl = event.raw?.eventUrl;
-    if (!eventUrl) return '';
-    const title = encodeURIComponent(event.title || '');
-    const url = encodeURIComponent(eventUrl);
-    const linkStyle = 'color:#2271b1;text-decoration:underline;font-size:11px;margin-right:10px;font-weight:500';
-
-    const fb = `<a href="https://www.facebook.com/sharer/sharer.php?u=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">Facebook</a>`;
-    const x = `<a href="https://x.com/intent/tweet?text=${title}&url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">X</a>`;
-    const li = `<a href="https://www.linkedin.com/sharing/share-offsite/?url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">LinkedIn</a>`;
-    const email = `<a href="mailto:?subject=${title}&body=${url}" style="${linkStyle}">${__('Email', 'agenticdaisy-calendar')}</a>`;
-
-    return `<div style="margin-top:4px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Share:', 'agenticdaisy-calendar')}</span>${fb}${x}${li}${email}</div>`;
 };
 
 /**
@@ -270,6 +252,22 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         onChange={(val) => setAttributes({ showToolbar: val })}
                     />
                     <ToggleControl
+                        label={__('Show Layers Filter', 'agenticdaisy-calendar')}
+                        help={__('The Layers drop-down beside Categories, for turning shared calendars and holidays on and off.', 'agenticdaisy-calendar')}
+                        checked={attributes.showLayers !== false}
+                        onChange={(val) => setAttributes({ showLayers: val })}
+                    />
+                    <SelectControl
+                        label={__('Show Holidays', 'agenticdaisy-calendar')}
+                        value={attributes.showHolidays || 'true'}
+                        options={[
+                            { label: __('In every view', 'agenticdaisy-calendar'), value: 'true' },
+                            { label: __('Month, week and day views only', 'agenticdaisy-calendar'), value: 'calendar' },
+                            { label: __('Nowhere', 'agenticdaisy-calendar'), value: 'false' },
+                        ]}
+                        onChange={(val) => setAttributes({ showHolidays: val })}
+                    />
+                    <ToggleControl
                         label={__('Show Event Images', 'agenticdaisy-calendar')}
                         help={__('A small picture of each event, from its Featured Image, beside it in List view.', 'agenticdaisy-calendar')}
                         checked={attributes.showImages !== false}
@@ -338,6 +336,12 @@ registerBlockType(metadata.name, {
         const imagesAttr = attributes.showImages === false
             ? { 'data-show-images': 'false' }
             : {};
+        const layersAttr = attributes.showLayers === false
+            ? { 'data-show-layers': 'false' }
+            : {};
+        const holidaysAttr = ['calendar', 'false'].includes(attributes.showHolidays)
+            ? { 'data-show-holidays': attributes.showHolidays }
+            : {};
         const listModeAttr = attributes.listMode === 'continuous'
             ? { 'data-list-mode': 'continuous' }
             : {};
@@ -356,6 +360,8 @@ registerBlockType(metadata.name, {
                 {...toolbarAttr}
                 {...printAttr}
                 {...imagesAttr}
+                {...layersAttr}
+                {...holidaysAttr}
                 {...listStartAttr}
                 {...listModeAttr}
                 {...listHeightAttr}
@@ -582,6 +588,11 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showImages !== false}
                         onChange={(val) => setAttributes({ showImages: val })}
                     />
+                    <ToggleControl
+                        label={__('Show Holidays', 'agenticdaisy-calendar')}
+                        checked={attributes.showHolidays !== false}
+                        onChange={(val) => setAttributes({ showHolidays: val })}
+                    />
                 </PanelBody>
             </InspectorControls>
             <div style={{
@@ -611,6 +622,7 @@ registerBlockType(upcomingMetadata.name, {
         const maxHeight = normalizeListHeight(attributes.maxHeight);
         const maxHeightAttr = maxHeight ? { 'data-max-height': maxHeight } : {};
         const imagesAttr = attributes.showImages === false ? { 'data-show-images': 'false' } : {};
+        const holidaysAttr = attributes.showHolidays === false ? { 'data-show-holidays': 'false' } : {};
         return (
             <div
                 {...blockProps}
@@ -626,6 +638,7 @@ registerBlockType(upcomingMetadata.name, {
                 data-users={attributes.users}
                 {...maxHeightAttr}
                 {...imagesAttr}
+                {...holidaysAttr}
             >
             </div>
         );
