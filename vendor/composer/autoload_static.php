@@ -382,6 +382,7 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\Migration\\Tec\\WpdbTecReader' => __DIR__ . '/../..' . '/src/Migration/Tec/WpdbTecReader.php',
         'WebCalendar\\WP\\MiniCalendarWidget' => __DIR__ . '/../..' . '/src/MiniCalendarWidget.php',
         'WebCalendar\\WP\\NotificationManager' => __DIR__ . '/../..' . '/src/NotificationManager.php',
+        'WebCalendar\\WP\\ParticipantDisplay' => __DIR__ . '/../..' . '/src/ParticipantDisplay.php',
         'WebCalendar\\WP\\Plugin' => __DIR__ . '/../..' . '/src/Plugin.php',
         'WebCalendar\\WP\\REST\\CategoriesController' => __DIR__ . '/../..' . '/src/REST/CategoriesController.php',
         'WebCalendar\\WP\\REST\\Controller' => __DIR__ . '/../..' . '/src/REST/Controller.php',

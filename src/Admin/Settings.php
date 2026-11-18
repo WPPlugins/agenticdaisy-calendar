@@ -408,6 +408,11 @@ class Settings {
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
             'default'           => 'yes',
         ] );
+        register_setting( 'webcalendar_settings', \WebCalendar\WP\ParticipantDisplay::OPTION, [
+            'type'              => 'string',
+            'sanitize_callback' => [$this, 'sanitize_yes_no'],
+            'default'           => 'yes',
+        ] );
         register_setting( 'webcalendar_settings', 'webcal_popup_share_links', [
             'type'              => 'string',
             'sanitize_callback' => [$this, 'sanitize_yes_no'],
@@ -420,12 +425,12 @@ class Settings {
         ] );
         register_setting( 'webcalendar_settings', 'webcal_rate_limit', [
             'type'              => 'integer',
-            'sanitize_callback' => 'absint',
+            'sanitize_callback' => [$this, 'sanitize_rate_limit'],
             'default'           => 100,
         ] );
         register_setting( 'webcalendar_settings', 'webcal_rate_limit_period', [
             'type'              => 'integer',
-            'sanitize_callback' => 'absint',
+            'sanitize_callback' => [$this, 'sanitize_rate_limit_period'],
             'default'           => 60,
         ] );
         // Dev override fields only where the override can apply: WP_DEBUG on
@@ -556,6 +561,13 @@ class Settings {
             [$this, 'render_submission_location_field'],
             'webcalendar-settings',
             'webcalendar_submission'
+        );
+        add_settings_field(
+            \WebCalendar\WP\ParticipantDisplay::OPTION,
+            __( 'Participants', 'agenticdaisy-calendar' ),
+            [$this, 'render_show_participants_field'],
+            'webcalendar-settings',
+            'webcalendar_general'
         );
         add_settings_field(
             'webcal_popup_share_links',
@@ -763,12 +775,13 @@ class Settings {
      * Render import max events field.
      */
     public function render_import_max_events_field() : void {
-        $raw_val = get_option( 'webcal_import_max_events', 5000 );
-        $value = ( is_scalar( $raw_val ) ? (int) $raw_val : 5000 );
+        // Shown as saving will keep it (sanitize_import_max_events()), and with
+        // step 1: a stored value the box refused would stop the whole form.
+        $value = $this->sanitize_import_max_events( get_option( 'webcal_import_max_events', 5000 ) );
         ?>
 		<input type="number" name="webcal_import_max_events" value="<?php 
         echo esc_attr( (string) $value );
-        ?>" min="100" max="50000" step="100" class="small-text">
+        ?>" min="100" max="50000" step="1" class="small-text">
 		<p class="description"><?php 
         esc_html_e( 'Maximum number of events allowed per ICS file import (100–50,000).', 'agenticdaisy-calendar' );
         ?></p>
@@ -787,23 +800,60 @@ class Settings {
     }
 
     /**
+     * Sanitize the request limit: any whole number above zero, else the default.
+     *
+     * No ceiling: a busy integration may need a large one, and the box must
+     * accept every value the option can hold, or the browser refuses to
+     * submit the whole Settings form.
+     *
+     * @param mixed $value Raw input.
+     */
+    public function sanitize_rate_limit( $value ) : int {
+        return self::positive_int( $value, 100 );
+    }
+
+    /**
+     * Sanitize the rate-limit window, in seconds: any whole number above zero, else the default.
+     *
+     * @param mixed $value Raw input.
+     */
+    public function sanitize_rate_limit_period( $value ) : int {
+        return self::positive_int( $value, 60 );
+    }
+
+    /**
+     * A whole number above zero, or the default.
+     *
+     * @param mixed $value   Raw input.
+     * @param int   $default Used for anything else.
+     */
+    private static function positive_int( $value, int $default ) : int {
+        if ( !is_scalar( $value ) || !is_numeric( $value ) ) {
+            return $default;
+        }
+        $int = (int) $value;
+        return ( $int > 0 ? $int : $default );
+    }
+
+    /**
      * Render rate limit field.
+     *
+     * Shows the limit in force (0 or unset means the default) and accepts any
+     * whole number above zero, matching the sanitizers.
      */
     public function render_rate_limit_field() : void {
-        $raw_limit = get_option( 'webcal_rate_limit', 100 );
-        $limit = ( is_scalar( $raw_limit ) ? (int) $raw_limit : 100 );
-        $raw_period = get_option( 'webcal_rate_limit_period', 60 );
-        $period = ( is_scalar( $raw_period ) ? (int) $raw_period : 60 );
+        $limit = $this->sanitize_rate_limit( get_option( 'webcal_rate_limit', 100 ) );
+        $period = $this->sanitize_rate_limit_period( get_option( 'webcal_rate_limit_period', 60 ) );
         ?>
 		<input type="number" name="webcal_rate_limit" value="<?php 
         echo esc_attr( (string) $limit );
-        ?>" min="10" max="10000" step="10" class="small-text">
+        ?>" min="1" step="1" class="small-text">
 		<?php 
         esc_html_e( 'requests per', 'agenticdaisy-calendar' );
         ?>
 		<input type="number" name="webcal_rate_limit_period" value="<?php 
         echo esc_attr( (string) $period );
-        ?>" min="10" max="3600" step="10" class="small-text">
+        ?>" min="1" step="1" class="small-text">
 		<?php 
         esc_html_e( 'seconds', 'agenticdaisy-calendar' );
         ?>
@@ -1036,6 +1086,27 @@ class Settings {
 		</label>
 		<p class="description"><?php 
         esc_html_e( 'Turn off if your events are all in one place; submitters can still mention it in the description.', 'agenticdaisy-calendar' );
+        ?></p>
+		<?php 
+    }
+
+    /**
+     * Render the show-participants checkbox.
+     */
+    public function render_show_participants_field() : void {
+        $checked = \WebCalendar\WP\ParticipantDisplay::enabled();
+        ?>
+		<input type="hidden" name="webcal_show_participants" value="no">
+		<label>
+			<input type="checkbox" name="webcal_show_participants" value="yes" <?php 
+        checked( $checked );
+        ?>>
+			<?php 
+        esc_html_e( "Show participants in event popups and on the event's page", 'agenticdaisy-calendar' );
+        ?>
+		</label>
+		<p class="description"><?php 
+        esc_html_e( 'Participants are shown by display name, never by login name.', 'agenticdaisy-calendar' );
         ?></p>
 		<?php 
     }

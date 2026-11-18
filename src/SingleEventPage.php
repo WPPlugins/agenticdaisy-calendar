@@ -376,9 +376,13 @@ JS;
 	 * @return \WP_Post
 	 */
 	private function build_virtual_post( Event $event ): \WP_Post {
-		$container    = Container::get_instance();
-		$part_repo    = $container->get_participant_repository();
-		$participants = $part_repo->get_participants( $event->id()->value() );
+		// Shown by name, and only where the site shows participants
+		// (Settings > Participants); a login never reaches the page.
+		$participants = [];
+		if ( ParticipantDisplay::enabled() ) {
+			$part_repo    = Container::get_instance()->get_participant_repository();
+			$participants = $part_repo->display_names( $part_repo->get_participants( $event->id()->value() ) );
+		}
 
 		$post_content = $this->build_post_content( $event, $participants );
 
@@ -419,7 +423,7 @@ JS;
 	 * so this method does not output an <h1>.
 	 *
 	 * @param Event          $event        The event entity.
-	 * @param array<string>  $participants Participant logins.
+	 * @param array<string>  $participants Participants' display names.
 	 * @return string
 	 */
 	private function build_post_content( Event $event, array $participants = [] ): string {
@@ -757,10 +761,10 @@ JS;
 	<div class="webcal-single-event__participants">
 		<h3><?php esc_html_e( 'Participants', 'agenticdaisy-calendar' ); ?></h3>
 		<ul>
-			<?php foreach ( $participants as $login ) : ?>
+			<?php foreach ( $participants as $participant_name ) : ?>
 			<li>
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-				<?php echo esc_html( $login ); ?>
+				<?php echo esc_html( $participant_name ); ?>
 			</li>
 		<?php endforeach; ?>
 		</ul>

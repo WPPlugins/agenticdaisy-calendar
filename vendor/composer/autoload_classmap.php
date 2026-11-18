@@ -346,6 +346,7 @@ return array(
     'WebCalendar\\WP\\Migration\\Tec\\WpdbTecReader' => $baseDir . '/src/Migration/Tec/WpdbTecReader.php',
     'WebCalendar\\WP\\MiniCalendarWidget' => $baseDir . '/src/MiniCalendarWidget.php',
     'WebCalendar\\WP\\NotificationManager' => $baseDir . '/src/NotificationManager.php',
+    'WebCalendar\\WP\\ParticipantDisplay' => $baseDir . '/src/ParticipantDisplay.php',
     'WebCalendar\\WP\\Plugin' => $baseDir . '/src/Plugin.php',
     'WebCalendar\\WP\\REST\\CategoriesController' => $baseDir . '/src/REST/CategoriesController.php',
     'WebCalendar\\WP\\REST\\Controller' => $baseDir . '/src/REST/Controller.php',

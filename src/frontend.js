@@ -13,6 +13,7 @@ import { parseCategoryIds, inCategories, eventCategoryIds, hiddenByLegend, print
 import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } from './listFeed';
 import { printCalendar } from './printCalendar';
 import { buildShareLinks } from './shareLinks';
+import { popupDetails } from './popupDetails';
 import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
@@ -681,7 +682,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             },
             location: event.location || '',
             category: event.allDay ? 'allday' : 'time',
-            attendees: event.participants || [],
+            ...popupDetails(event),
             isReadOnly: true,
             backgroundColor: color,
             borderColor: color,

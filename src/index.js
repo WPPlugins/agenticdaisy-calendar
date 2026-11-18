@@ -13,6 +13,7 @@ import EditTypeDialog from './Admin/components/EditTypeDialog';
 import DuplicateDialog from './Admin/components/DuplicateDialog';
 import apiFetch from '@wordpress/api-fetch';
 import { buildShareLinks } from './shareLinks';
+import { popupDetails } from './popupDetails';
 import { formatPopupDetailDate } from './popupDate';
 import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
@@ -841,7 +842,7 @@ const App = () => {
                         createdBy: event.createdBy || '',
                     },
                     category: event.allDay ? 'allday' : 'time',
-                    attendees: event.participants || [],
+                    ...popupDetails(event),
                     backgroundColor: color,
                     borderColor: color,
                     color: contrastTextColor(color),

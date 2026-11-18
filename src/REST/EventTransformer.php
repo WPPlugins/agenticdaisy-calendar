@@ -6,8 +6,11 @@ namespace WebCalendar\WP\REST;
 
 defined( 'ABSPATH' ) || exit;
 
+use WebCalendar\Core\Application\Service\LayerService;
 use WebCalendar\Core\Domain\Entity\Event;
+use WebCalendar\WP\Bridge\WpParticipantRepository;
 use WebCalendar\WP\Container;
+use WebCalendar\WP\ParticipantDisplay;
 use WebCalendar\WP\SingleEventPage;
 use WebCalendar\WP\Security\EventEditPermission;
 
@@ -15,6 +18,23 @@ use WebCalendar\WP\Security\EventEditPermission;
  * Transforms Event entities and occurrences into REST API response arrays.
  */
 class EventTransformer {
+
+	/**
+	 * Creator logins this viewer may be sent, by viewer login (see creator_for_viewer()).
+	 *
+	 * @var array<string, array<string, true>>
+	 */
+	private array $known_creators = [];
+
+	/**
+	 * @param WpParticipantRepository|null $participant_repo Names participants; the container's when null.
+	 * @param LayerService|null            $layer_service    The viewer's Layers; the container's when null.
+	 */
+	public function __construct(
+		private ?WpParticipantRepository $participant_repo = null,
+		private ?LayerService $layer_service = null
+	) {
+	}
 
 	/**
 	 * Prepare an event entity for the REST response.
@@ -68,6 +88,14 @@ class EventTransformer {
 
 		$desc = self::render_description( $event );
 
+		// Logins only for the event form, which only an editor of the event
+		// opens; everyone else gets names, and none when the site hides them.
+		$can_edit          = EventEditPermission::allows( $event );
+		$participant_names = [];
+		if ( [] !== $participants && is_array( $participants ) && ParticipantDisplay::enabled() ) {
+			$participant_names = $this->participant_repo()->display_names( $participants );
+		}
+
 		return [
 			'id'                       => $event->id()->value(),
 			'title'                    => $event->name(),
@@ -81,11 +109,12 @@ class EventTransformer {
 			'allDay'                   => $event->isAllDay(),
 			'access'                   => $event->access()->value,
 			'rrule'                    => $event->recurrence()->rule()?->toString() ?? '',
-			'createdBy'                => $event->createdBy(),
+			'createdBy'                => $this->creator_for_viewer( $event->createdBy() ),
 			// Whether the viewer may edit it: the frontend shows "Edit" by this.
-			'can_edit'                 => EventEditPermission::allows( $event ),
+			'can_edit'                 => $can_edit,
 			'isHoliday'                => $event->createdBy() === '__holidays__',
-			'participants'             => $participants,
+			'participants'             => $can_edit ? $participants : [],
+			'participant_names'        => $participant_names,
 			'attachments'              => $resolved_attachments,
 			'category_id'              => null !== $primary ? $primary['id'] : null,
 			'category_color'           => null !== $primary ? $primary['color'] : null,
@@ -102,6 +131,54 @@ class EventTransformer {
 			'organizer'                => $this->organizer_payload( $event ),
 			'extras'                   => $this->extras_payload( $event ),
 		];
+	}
+
+	/**
+	 * The event's creator as this viewer may see it.
+	 *
+	 * A creator is a WordPress login, half of what it takes to sign in. The
+	 * calendars use it only to match an event to the viewer's own calendar,
+	 * to the Layers they subscribe to, and to the holidays, so those are
+	 * sent and anything else is ''. A visitor has no calendar or Layers.
+	 *
+	 * @param string $creator The creator's login.
+	 */
+	private function creator_for_viewer( string $creator ): string {
+		if ( '__holidays__' === $creator ) {
+			return $creator;
+		}
+		if ( ! is_user_logged_in() ) {
+			return '';
+		}
+		// Signed in (above), so this is a real login, not a visitor's false.
+		$viewer = wp_get_current_user()->user_login;
+		if ( '' === $viewer ) {
+			return '';
+		}
+		if ( ! isset( $this->known_creators[ $viewer ] ) ) {
+			$known = [ $viewer => true ];
+			foreach ( $this->layer_service()->getLayersForUser( $viewer ) as $layer ) {
+				$known[ $layer->layerUser() ] = true;
+			}
+			$this->known_creators[ $viewer ] = $known;
+		}
+		return isset( $this->known_creators[ $viewer ][ $creator ] ) ? $creator : '';
+	}
+
+	/** The layer service, from the container unless one was given. */
+	private function layer_service(): LayerService {
+		if ( null === $this->layer_service ) {
+			$this->layer_service = Container::get_instance()->get_layer_service();
+		}
+		return $this->layer_service;
+	}
+
+	/** The participant repository, from the container unless one was given. */
+	private function participant_repo(): WpParticipantRepository {
+		if ( null === $this->participant_repo ) {
+			$this->participant_repo = Container::get_instance()->get_participant_repository();
+		}
+		return $this->participant_repo;
 	}
 
 	/**
