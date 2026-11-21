@@ -534,7 +534,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                         <span className="webcal-agenda__event-location">{event.location}</span>
                                     )}
                                 </div>
-                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
+                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || event.url || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
                                     <div className="webcal-agenda__event-details">
                                         {/* With thumbnails on, the row already shows it. */}
                                         {event.featured_image_url && !showImages && (
@@ -551,6 +551,14 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                                 : <p className="webcal-agenda__event-description">{event.description}</p>
                                         )}
                                         <EventAttachments attachments={event.attachments} />
+                                        {/* As the month, week and day popups and Upcoming Events offer. */}
+                                        {event.url && (
+                                            <div className="webcal-agenda__event-link">
+                                                <a href={event.url} onClick={(e) => e.stopPropagation()}>
+                                                    {__('View Event Details', 'agenticdaisy-calendar')} &rarr;
+                                                </a>
+                                            </div>
+                                        )}
                                         <EditEventLink event={event} className="webcal-agenda__event-edit" />
                                     </div>
                                 )}

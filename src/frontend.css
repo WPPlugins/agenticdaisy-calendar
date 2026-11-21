@@ -876,6 +876,22 @@ div.webcal-upcoming-event__description {
     padding: 10px 0 4px 22px;
 }
 
+.webcal-agenda__event-link {
+    margin-top: 8px;
+}
+
+.webcal-agenda__event-link a {
+    color: #0073aa;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.webcal-agenda__event-link a:hover {
+    color: #135e96;
+    text-decoration: underline;
+}
+
 p.webcal-agenda__event-description {
     font-size: 0.875rem;
     color: #3c434a;
