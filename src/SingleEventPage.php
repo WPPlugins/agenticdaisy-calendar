@@ -63,6 +63,24 @@ JS;
 	];
 
 	/**
+	 * Location for the "Add to Google / Outlook / Yahoo" links.
+	 *
+	 * The event's location, or for an online-only event its Online Meeting
+	 * URL, so the link reaches the attendee's calendar (wordpress.org
+	 * support: the meeting link showed nowhere but the event page).
+	 *
+	 * @param Event $event The event.
+	 * @return string Location, or ''.
+	 */
+	public static function calendar_location( Event $event ): string {
+		if ( '' !== $event->location() ) {
+			return $event->location();
+		}
+		$url = $event->conferenceUrl();
+		return is_string( $url ) && 1 === preg_match( '#^https?://#i', $url ) ? $url : '';
+	}
+
+	/**
 	 * Classify a location string as 'physical', 'url', or 'virtual'.
 	 *
 	 * - 'url': starts with http:// or https://
@@ -432,7 +450,7 @@ JS;
 		$end_utc   = $event->end()->format( 'Ymd\THis\Z' );
 		$title_enc = rawurlencode( $event->name() );
 		$desc_enc  = rawurlencode( wp_strip_all_tags( $event->description() ) );
-		$loc_enc   = rawurlencode( $event->location() );
+		$loc_enc   = rawurlencode( self::calendar_location( $event ) );
 
 		$google_url = 'https://www.google.com/calendar/render?action=TEMPLATE'
 		. '&text=' . $title_enc
@@ -537,19 +555,15 @@ JS;
 		$end_fmt = $event->start()->format( 'Ymd' ) === $event->end()->format( 'Ymd' )
 			? $time_fmt
 			: $date_fmt . ' ' . $time_fmt;
+		// One line, as with $nav above: wpautop() turned each line break in
+		// it into a <br />, which split the date over three lines.
+		$when = esc_html( self::format_local( $event->start(), $date_fmt ) ) . ' &mdash; ' . (
+			$event->isAllDay()
+				? esc_html__( 'All day', 'agenticdaisy-calendar' )
+				: esc_html( self::format_local( $event->start(), $time_fmt ) ) . ' &ndash; ' . esc_html( self::format_local( $event->end(), $end_fmt ) )
+		);
 		?>
-	<div class="webcal-single-event__date">
-		<?php if ( $event->isAllDay() ) : ?>
-			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
-		&mdash; <?php esc_html_e( 'All day', 'agenticdaisy-calendar' ); ?>
-		<?php else : ?>
-			<?php echo esc_html( self::format_local( $event->start(), $date_fmt ) ); ?>
-		&mdash;
-			<?php echo esc_html( self::format_local( $event->start(), $time_fmt ) ); ?>
-		&ndash;
-			<?php echo esc_html( self::format_local( $event->end(), $end_fmt ) ); ?>
-		<?php endif; ?>
-	</div>
+	<div class="webcal-single-event__date"><?php echo $when; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every part escaped above ?></div>
 
 		<?php
 		$loc_type = self::classify_location( $event->location() );
@@ -573,20 +587,18 @@ JS;
 		$conference_url = $event->conferenceUrl();
 		?>
 		<?php if ( is_string( $conference_url ) && '' !== $conference_url ) : ?>
-		<div class="webcal-single-event__conference" style="margin-top:4px">
-			<a href="<?php echo esc_url( $conference_url ); ?>" target="_blank" rel="noopener noreferrer">
-				<?php
-				$conference_label = $event->conferenceLabel();
-				echo esc_html(
-					is_string( $conference_label ) && '' !== $conference_label
-						/* translators: %s: meeting provider name, e.g. Zoom. */
-						? sprintf( __( 'Join online (%s)', 'agenticdaisy-calendar' ), $conference_label )
-						: __( 'Join online', 'agenticdaisy-calendar' )
-				);
-				?>
-				&#x2197;
-			</a>
-		</div>
+			<?php
+			// One line, as with the date: wpautop() put a <br /> before the
+			// link text, leaving a blank line that hid "Join online".
+			$conference_label = $event->conferenceLabel();
+			$join             = esc_html(
+				is_string( $conference_label ) && '' !== $conference_label
+					/* translators: %s: meeting provider name, e.g. Zoom. */
+					? sprintf( __( 'Join online (%s)', 'agenticdaisy-calendar' ), $conference_label )
+					: __( 'Join online', 'agenticdaisy-calendar' )
+			);
+			?>
+		<div class="webcal-single-event__conference" style="margin-top:4px"><a href="<?php echo esc_url( $conference_url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo $join; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above ?> &#x2197;</a></div>
 	<?php endif; ?>
 
 		<?php

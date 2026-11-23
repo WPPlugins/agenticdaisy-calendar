@@ -4,7 +4,7 @@ Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
 Tested up to: 7.1
 Requires PHP: 8.1
-Stable tag: 1.5.6
+Stable tag: 1.5.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -245,6 +245,11 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.5.7 =
+* Fix: An event's **Online Meeting URL** now shows as a **Join online** link in the month, week and day popups, in List view and Upcoming Events, and in the admin calendar's popup, not only on the event's page. For an online-only event, the **Add to Google / Outlook / Yahoo** links include the meeting link.
+* Fix: On an event's page, the date sits on one line again and **Join online** no longer has a blank line above it.
+* Fix: Clicking **+N more** in month view opens a window tall enough for every event that day; it only scrolls when there are more than fit on the screen.
 
 = 1.5.6 =
 * Fix: In the WebCalendar block's **List view**, an opened event now has a **View Event Details** link to its page, as month, week and day views and the Upcoming Events block do. Every event with a page can be opened in List view, even one with no description.
@@ -511,6 +516,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.7 =
+Online meeting links show in popups, List view and Upcoming Events; "+N more" shows the whole day without scrolling; tidier event pages.
 
 = 1.5.6 =
 List view now links each event to its page with View Event Details, as month, week and day views and Upcoming Events do.

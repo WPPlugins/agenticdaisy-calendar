@@ -14,6 +14,7 @@ import DuplicateDialog from './Admin/components/DuplicateDialog';
 import apiFetch from '@wordpress/api-fetch';
 import { buildShareLinks } from './shareLinks';
 import { popupDetails } from './popupDetails';
+import { addToCalendarLocation, conferenceLinkHtml } from './conferenceLink';
 import { formatPopupDetailDate } from './popupDate';
 import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
@@ -48,7 +49,7 @@ const buildAddToCalendarLinks = (event) => {
     const title = encodeURIComponent(event.title || '');
     const startDate = event.start;
     const endDate = event.end || event.start;
-    const description = encodeURIComponent(event.body || '');
+    const description = encodeURIComponent((event.body || '').trim());
     const location = encodeURIComponent(event.location || '');
 
     const gStart = toGCalDate(startDate);
@@ -103,7 +104,7 @@ import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
 import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField, CheckboxControl, BaseControl } from '@wordpress/components';
 import { parseCategoryIds, toggleCategoryId, inCategories } from './categoryList';
 import { normalizeListHeight } from './listFeed';
-import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
+import { calendarHeight, onSeeMoreOpened, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 /**
  * Pick any number of categories; none ticked shows every category. The
@@ -831,7 +832,10 @@ const App = () => {
                     // when the category is not one this user can see, so the
                     // id always names a registered calendar.
                     calendarId: category ? String(category.id) : UNCATEGORIZED_CALENDAR_ID,
-                    body: event.description || '',
+                    // Toast UI draws the popup's body only when there is one, and
+                    // the body is where the Online Meeting URL goes: a blank one
+                    // for an event with a link but no description.
+                    body: event.description || (event.conference_url ? ' ' : ''),
                     isReadOnly,
                     raw: {
                         eventId: event.id,
@@ -840,6 +844,8 @@ const App = () => {
                         isHoliday: event.isHoliday,
                         rrule: event.rrule || '',
                         createdBy: event.createdBy || '',
+                        conferenceUrl: event.conference_url || '',
+                        conferenceLabel: event.conference_label || '',
                     },
                     category: event.allDay ? 'allday' : 'time',
                     ...popupDetails(event),
@@ -1360,6 +1366,8 @@ const App = () => {
                 month={{ startDayOfWeek }}
                 // "+N more" below the day's events, as on the public calendar.
                 theme={MONTH_MORE_THEME}
+                // Toast UI draws its popup too short for the day's events.
+                onClickMoreEventsBtn={onSeeMoreOpened}
                 onSelectDateTime={handleSelectDateTime}
                 onBeforeUpdateEvent={handleBeforeUpdateEvent}
                 onBeforeDeleteEvent={handleBeforeDeleteEvent}
@@ -1406,8 +1414,17 @@ const App = () => {
                         if (mapLink) {
                             html += `<div style="margin-bottom:8px">${mapLink}</div>`;
                         }
+                        // The Online Meeting URL, as the public calendar's popup shows it.
+                        const conference = {
+                            conference_url: event.raw?.conferenceUrl,
+                            conference_label: event.raw?.conferenceLabel,
+                        };
+                        const conferenceHtml = conferenceLinkHtml(conference);
+                        if (conferenceHtml) {
+                            html += `<div style="margin-bottom:8px">${conferenceHtml}</div>`;
+                        }
 
-                        if (event.body) {
+                        if (event.body && event.body.trim()) {
                             const isHtml = /<[a-z][\s\S]*>/i.test(event.body);
                             if (isHtml) {
                                 html += `<div class="webcal-popup-html-desc" style="margin:0 0 8px">${event.body}</div>`;
@@ -1437,7 +1454,7 @@ const App = () => {
                                 html += `<a href="${eventUrl}" target="_blank" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:block;margin-bottom:6px">${__('View Event Page', 'agenticdaisy-calendar')} &rarr;</a>`;
                             }
                             html += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
-                            html += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks(event)}</div>`;
+                            html += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ ...event, location: addToCalendarLocation({ location: event.location, conference_url: event.raw?.conferenceUrl }) })}</div>`;
                             html += buildShareLinks(event);
                             html += `</div>`;
                         }

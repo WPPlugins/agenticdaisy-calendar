@@ -892,6 +892,36 @@ div.webcal-upcoming-event__description {
     text-decoration: underline;
 }
 
+/* "Join online": the event's Online Meeting URL (src/conferenceLink.js),
+   in List view and Upcoming Events as "View Event Details" is. */
+.webcal-conference-link {
+    margin-top: 8px;
+}
+
+.webcal-conference-link a {
+    color: #0073aa;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.webcal-conference-link a:hover {
+    color: #135e96;
+    text-decoration: underline;
+}
+
+/* In the month, week and day popups, like the map link. */
+.toastui-calendar-popup-container .webcal-conference-link {
+    margin: 4px 0 8px;
+}
+
+.toastui-calendar-popup-container .webcal-conference-link a {
+    color: #2271b1;
+    text-decoration: underline;
+    font-size: 12px;
+    font-weight: 500;
+}
+
 p.webcal-agenda__event-description {
     font-size: 0.875rem;
     color: #3c434a;

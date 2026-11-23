@@ -56,3 +56,99 @@ export const MONTH_MORE_TEMPLATES = {
     monthGridFooterExceed: (hiddenEvents) => `<span class="webcal-month-more">${escapeHtml(moreLabel(hiddenEvents))}</span>`,
     monthGridFooter: () => '',
 };
+
+/** Space in px kept between the "more" popup and the window's edges. */
+export const SEE_MORE_MARGIN = 8;
+
+/** Space in px below the last event, as above the first. */
+const SEE_MORE_LIST_END = 5;
+
+/**
+ * The "more" popup's box, tall enough for every event of the day.
+ *
+ * Toast UI sizes the popup for 26px per event but lays them out 29px apart,
+ * cuts its list a further 7px short and stops counting at 10 events, so the
+ * popup always came up short and hid some of the very events it was opened
+ * for (wordpress.org support: "you still only see 3 events unless you use the
+ * tiny scroll bars"). It grows by what its list is missing, up to the
+ * window's height, and moves up rather than run off the bottom; only a day
+ * with more events than the window holds still scrolls.
+ *
+ * @param {Object} box
+ * @param {number} box.top            Popup top, relative to the window, in px.
+ * @param {number} box.height         Popup height Toast UI gave it, in px.
+ * @param {number} box.overflow       How much of its list is hidden, in px.
+ * @param {number} box.viewportHeight Window height in px.
+ * @param {number} [box.topInset]     Height in px covered at the top of the
+ *                                    window (the WordPress toolbar).
+ * @return {{top: number, height: number}} The box to give it.
+ */
+export const fitSeeMoreBox = ({ top, height, overflow, viewportHeight, topInset = 0 }) => {
+    if (overflow <= 0) {
+        return { top, height };
+    }
+    const topLimit = topInset + SEE_MORE_MARGIN;
+    const bottomLimit = viewportHeight - SEE_MORE_MARGIN;
+    const fitted = Math.max(height, Math.min(height + overflow + SEE_MORE_LIST_END, bottomLimit - topLimit));
+    const newTop = top + fitted > bottomLimit
+        ? Math.max(topLimit, bottomLimit - fitted)
+        : top;
+    return { top: newTop, height: fitted };
+};
+
+/**
+ * Where the WordPress toolbar ends, for a signed-in user: it stays fixed at
+ * the top of the window and would cover the popup's date and close button.
+ *
+ * @param {Document} doc
+ * @return {number} Its bottom in px from the top of the window, or 0.
+ */
+const toolbarBottom = (doc) => {
+    const bar = doc.getElementById('wpadminbar');
+    return bar ? Math.max(0, bar.getBoundingClientRect().bottom) : 0;
+};
+
+/**
+ * Resize an open "more" popup to show every event (see fitSeeMoreBox).
+ *
+ * Called from Toast UI's clickMoreEventsBtn, whose target is the popup's
+ * container, positioned by Toast with an inline top and height.
+ *
+ * @param {?HTMLElement} container      .toastui-calendar-see-more-container
+ * @param {number}       viewportHeight Window height in px.
+ */
+export const fitSeeMorePopup = (container, viewportHeight = window.innerHeight) => {
+    const list = container?.querySelector('.toastui-calendar-month-more-list');
+    if (!list) {
+        return;
+    }
+    // Measured where it really is: themes' positioned wrappers, the admin
+    // toolbar and the public calendar's popup corrector all move it from
+    // the top Toast UI wrote.
+    container.style.marginTop = '';
+    const rect = container.getBoundingClientRect();
+    const box = fitSeeMoreBox({
+        top: rect.top,
+        height: rect.height,
+        overflow: list.scrollHeight - list.clientHeight,
+        viewportHeight,
+        topInset: toolbarBottom(container.ownerDocument),
+    });
+    container.style.height = `${box.height}px`;
+    // Moved with a margin, not its top: the public calendar's corrector
+    // rewrites any top it did not set (frontend.js), and a margin moves it
+    // by the same amount whatever it is positioned against.
+    container.style.marginTop = box.top === rect.top ? '' : `${box.top - rect.top}px`;
+};
+
+/**
+ * Toast UI's clickMoreEventsBtn handler: fit the popup once it is in place.
+ *
+ * A frame later, once the popup has been drawn and the public calendar has
+ * moved it into place.
+ *
+ * @param {{target: ?HTMLElement}} event Toast UI's event.
+ */
+export const onSeeMoreOpened = ({ target }) => {
+    window.requestAnimationFrame(() => fitSeeMorePopup(target));
+};

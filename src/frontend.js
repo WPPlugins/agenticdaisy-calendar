@@ -14,7 +14,8 @@ import { normalizeListMode, normalizeListHeight, mergeFeedEvents, feedHasMore } 
 import { printCalendar } from './printCalendar';
 import { buildShareLinks } from './shareLinks';
 import { popupDetails } from './popupDetails';
-import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
+import { addToCalendarLocation, conferenceHref, conferenceLinkHtml, joinOnlineText } from './conferenceLink';
+import { calendarHeight, onSeeMoreOpened, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -466,6 +467,24 @@ const EventThumb = ({ event, reserve }) => {
 };
 
 /** Agenda/list view — chronological event list grouped by date. */
+/**
+ * "Join online" for an event with an Online Meeting URL, as its page and the
+ * popups offer (wordpress.org support: "I put a YouTube link in the URL
+ * field but it doesn't appear in the popup"). Following it leaves the row as
+ * it is rather than folding it shut.
+ */
+const ConferenceLink = ({ event }) => {
+    const href = conferenceHref(event);
+    if (!href) return null;
+    return (
+        <div className="webcal-conference-link">
+            <a href={href} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}>
+                {joinOnlineText(event.conference_label)} &#x2197;
+            </a>
+        </div>
+    );
+};
+
 const AgendaView = ({ events, loading, footer = null, emptyText, showImages = true }) => {
     const [expandedId, setExpandedId] = useState(null);
 
@@ -534,7 +553,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                         <span className="webcal-agenda__event-location">{event.location}</span>
                                     )}
                                 </div>
-                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || event.url || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
+                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || conferenceHref(event) || event.url || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
                                     <div className="webcal-agenda__event-details">
                                         {/* With thumbnails on, the row already shows it. */}
                                         {event.featured_image_url && !showImages && (
@@ -551,6 +570,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                                 : <p className="webcal-agenda__event-description">{event.description}</p>
                                         )}
                                         <EventAttachments attachments={event.attachments} />
+                                        <ConferenceLink event={event} />
                                         {/* As the month, week and day popups and Upcoming Events offer. */}
                                         {event.url && (
                                             <div className="webcal-agenda__event-link">
@@ -1085,6 +1105,18 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
             const matchedEvent = findPopupEvent(events, lastClickedEventId, titleEl?.textContent?.trim() || '');
             if (!matchedEvent) return;
 
+            // The Online Meeting URL, under the location when there is one.
+            const conferenceHtml = conferenceLinkHtml(matchedEvent);
+            if (conferenceHtml) {
+                const locationItem = detailSection.querySelector('.toastui-calendar-ic-location-b')
+                    ?.closest('.toastui-calendar-detail-item');
+                if (locationItem) {
+                    locationItem.insertAdjacentHTML('afterend', conferenceHtml);
+                } else {
+                    detailSection.insertAdjacentHTML('afterbegin', conferenceHtml);
+                }
+            }
+
             const eventId = matchedEvent.id;
             const eventUrl = matchedEvent.url;
             const root = window.webcalApiSettings?.root || '/wp-json/';
@@ -1117,7 +1149,7 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 footerHtml += `<a class="webcal-duplicate-event-link" href="${attr(duplicateUrl)}" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:inline-block;margin:0 0 6px 0">${__('Duplicate', 'agenticdaisy-calendar')}</a>`;
             }
             footerHtml += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
-            footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: matchedEvent.location || '', title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
+            footerHtml += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ location: addToCalendarLocation(matchedEvent), title: matchedEvent.title, start: matchedEvent.start, end: matchedEvent.end, body: matchedEvent.description || '' })}</div>`;
             // Settings > Share Links in Popups; the event's page keeps them regardless.
             if (window.webcalApiSettings?.popupShareLinks !== 'no') {
                 footerHtml += buildShareLinks({ raw: { eventUrl: matchedEvent.url }, title: matchedEvent.title });
@@ -1129,6 +1161,9 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
         // clickEvent fires synchronously during the click handler, before the
         // MutationObserver callback.  Stash the ID so both the observer and
         // the rAF fallback can use it for matching.
+        // Toast UI draws the "+N more" popup too short for the day's events.
+        calendar.on('clickMoreEventsBtn', onSeeMoreOpened);
+
         calendar.on('clickEvent', ({ event }) => {
             lastClickedEventId = event?.id ?? null;
             requestAnimationFrame(() => {
@@ -1628,6 +1663,7 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
                                         )}
                                     </div>
                                 )}
+                                <ConferenceLink event={event} />
                                 <EventAttachments attachments={event.attachments} />
                                 {event.url && (
                                     <div className="webcal-upcoming-event__event-link">
