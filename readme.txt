@@ -2,9 +2,9 @@
 Contributors: agenticdaisy
 Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.5.2
+Stable tag: 1.5.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -201,12 +201,14 @@ chosen service. No data is sent until the visitor clicks.
 * Yahoo Calendar: https://calendar.yahoo.com/
 
 = Social Sharing Links =
-Single event pages include social sharing buttons for Facebook, X (Twitter), and
-LinkedIn. When a visitor clicks a button, the event page URL and title are passed as
-URL parameters to the chosen service. No data is sent until the visitor clicks.
+Single event pages and calendar popups include social sharing links for Facebook,
+X (Twitter), LinkedIn and Bluesky (choose which under Settings > Share On). When a
+visitor clicks a link, the event page URL and title are passed as URL parameters to
+the chosen service. No data is sent until the visitor clicks.
 * Facebook: https://www.facebook.com/sharer/sharer.php
 * X (Twitter): https://x.com/intent/tweet
 * LinkedIn: https://www.linkedin.com/sharing/share-offsite/
+* Bluesky: https://bsky.app/intent/compose
 
 == Development & Source Code ==
 
@@ -243,6 +245,40 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.5.8 =
+* Feat: The month, week and day popups, the admin calendar's popup, List view and Upcoming Events show an event's **categories, venue (with its address), organizer, custom fields and attachments**, not only its page. The event page shows the venue's address.
+* Feat: **WebCalendar → Holidays → Delete all holidays** removes every holiday at once, and the Holidays list shows holidays from every year. After an import it says which calendar, how many holidays and which years.
+* Feat: The **event form** asks when before where: the date, then the start time and duration side by side, then Repeat, then Location and the rest.
+* Fix: **Bold text** in a popup is bold, not a small gray heading in capitals.
+* Fix: Google's **Jewish, Christian and Islamic Holidays** calendars, and most of its countries, can be imported again.
+* Fix: Holidays go in the category named **Holiday** (or none), never one of your own categories; updating fixes holidays already filed in the wrong one.
+* Fix: A new category no longer inherits the events of a deleted one, and reactivating the plugin no longer renames categories.
+* Fix: Turning an all-day event into a timed one keeps the start time shown, and **Add Event** opens a form titled "Create Event".
+* Compatibility: tested up to WordPress 7.2; runs cleanly on PHP 8.6.
+
+= 1.5.7 =
+* Fix: An event's **Online Meeting URL** now shows as a **Join online** link in the month, week and day popups, in List view and Upcoming Events, and in the admin calendar's popup, not only on the event's page. For an online-only event, the **Add to Google / Outlook / Yahoo** links include the meeting link.
+* Fix: On an event's page, the date sits on one line again and **Join online** no longer has a blank line above it.
+* Fix: Clicking **+N more** in month view opens a window tall enough for every event that day; it only scrolls when there are more than fit on the screen.
+
+= 1.5.6 =
+* Fix: In the WebCalendar block's **List view**, an opened event now has a **View Event Details** link to its page, as month, week and day views and the Upcoming Events block do. Every event with a page can be opened in List view, even one with no description.
+
+= 1.5.5 =
+* New: **Settings → Participants** hides the participants in event popups and on event pages. Participants are now shown by display name, not login name, and popups no longer say "Busy".
+* Fix: **Settings would not save** on a site with an API rate limit above 10,000.
+* Fix: The events API sent visitors the login name of the person who entered each event.
+
+= 1.5.4 =
+* New: **Category descriptions.** Add a description to a category under **WebCalendar → Categories** to help whoever adds events pick the right one. It shows in the event editor and the Submit Event form, never to visitors.
+* New: **Hide the Layers filter** (Show Layers Filter in the block, or `show_layers="false"`), and **choose where holidays show**: in every view, only in month, week and day views, or nowhere (Show Holidays, or `show_holidays`). The Upcoming Events block can hide holidays too.
+* New: **Share on Bluesky.** Events have a Bluesky share link beside Facebook, X and LinkedIn, and **Settings → Share On** chooses which networks to offer.
+
+= 1.5.3 =
+* New: **Event pictures in List view and Upcoming Events.** Each event's Featured Image shows as a small picture beside it, so you can see at a glance what's on. Turn off **Show Event Images** in the block settings (or add `show_images="false"` to the shortcode) to leave them out.
+* Fix: **On an event's page, a tall image is no longer taller than the screen.** It's shown whole, up to 400 pixels high; click it for the full size.
+* Fix: On an event's page, **Edit** and **Duplicate** sit beside **Back to Calendar** instead of on lines of their own.
 
 = 1.5.2 =
 * New: **Edit link on the front end.** When you're logged in and allowed to edit an event, its popup, the list view and its event page show an **Edit** link. It opens the event in the editor and brings you back to the page afterward.
@@ -491,6 +527,24 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.8 =
+Every event detail in the popups, a clearer event form, Delete all holidays, holidays out of your own categories, Google religious holiday calendars import again; tested with WordPress 7.2.
+
+= 1.5.7 =
+Online meeting links show in popups, List view and Upcoming Events; "+N more" shows the whole day without scrolling; tidier event pages.
+
+= 1.5.6 =
+List view now links each event to its page with View Event Details, as month, week and day views and Upcoming Events do.
+
+= 1.5.5 =
+Choose whether event popups and pages show participants, by name rather than login; no more "Busy" in popups; Settings saves again with a large API rate limit.
+
+= 1.5.4 =
+Category descriptions for editors, a Bluesky share link with a choice of networks, and options to hide the Layers filter and choose where holidays show.
+
+= 1.5.3 =
+Event pictures beside each event in List view and Upcoming Events, and a tall event image no longer fills the event page.
 
 = 1.5.2 =
 Edit events from your site, duplicate an event to several dates in one step, and printing without blank pages.

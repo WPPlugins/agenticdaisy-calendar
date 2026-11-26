@@ -34,6 +34,9 @@ class Shortcode {
 				'show_filters'    => 'true',
 				'show_toolbar'    => 'true',
 				'show_print'      => 'true',
+				'show_images'     => 'true',
+				'show_layers'     => 'true',
+				'show_holidays'   => 'true',
 				'initial_month'   => '',
 				'list_start'      => 'month',
 				'list_mode'       => 'pages',
@@ -56,6 +59,8 @@ class Shortcode {
 		// Continuous: List view keeps loading upcoming events as you scroll.
 		$list_mode   = 'continuous' === $atts['list_mode'] ? 'continuous' : 'pages';
 		$list_height = self::list_height( $atts['list_height'] );
+		// Holidays everywhere (true), in month/week/day only (calendar), or nowhere (false).
+		$show_holidays = in_array( $atts['show_holidays'], [ 'calendar', 'false' ], true ) ? $atts['show_holidays'] : 'true';
 
 		[ $category, $unknown_categories ] = $this->resolve_categories( $atts['category'] );
 
@@ -101,7 +106,7 @@ class Shortcode {
 
 		return wp_kses(
 			$notice . sprintf(
-				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-show-toolbar="%s" data-show-print="%s" data-list-start="%s" data-list-mode="%s" data-list-height="%s"></div>',
+				'<div class="webcalendar-frontend-root" data-view="%s" data-category="%s" data-initial-month="%s" data-users="%s" data-show-categories="%s" data-show-filters="%s" data-show-toolbar="%s" data-show-print="%s" data-show-images="%s" data-show-layers="%s" data-show-holidays="%s" data-list-start="%s" data-list-mode="%s" data-list-height="%s"></div>',
 				esc_attr( $atts['view'] ),
 				esc_attr( $category ),
 				esc_attr( $initial_month ),
@@ -110,6 +115,9 @@ class Shortcode {
 				esc_attr( $atts['show_filters'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $atts['show_toolbar'] !== 'false' ? 'true' : 'false' ),
 				esc_attr( $atts['show_print'] !== 'false' ? 'true' : 'false' ),
+				esc_attr( $atts['show_images'] !== 'false' ? 'true' : 'false' ),
+				esc_attr( $atts['show_layers'] !== 'false' ? 'true' : 'false' ),
+				esc_attr( $show_holidays ),
 				esc_attr( $list_start ),
 				esc_attr( $list_mode ),
 				esc_attr( $list_height )
@@ -128,6 +136,9 @@ class Shortcode {
 					'data-show-filters'    => [],
 					'data-show-toolbar'    => [],
 					'data-show-print'      => [],
+					'data-show-images'     => [],
+					'data-show-layers'     => [],
+					'data-show-holidays'   => [],
 					'data-list-start'      => [],
 					'data-list-mode'       => [],
 					'data-list-height'     => [],

@@ -361,6 +361,13 @@ div.webcal-upcoming-event__description {
     padding: 10px 0;
 }
 
+/* Compact rows stay compact: a smaller picture. */
+.webcal-upcoming-events--compact .webcal-event-thumb {
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+}
+
 .webcal-upcoming-events--compact .webcal-upcoming-event__title {
     display: inline;
     margin-right: 12px !important;
@@ -469,12 +476,12 @@ div.webcal-upcoming-event__description {
     color: #3c434a !important;
 }
 
-.toastui-calendar-detail-container strong {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 12px;
-    text-transform: uppercase;
-    color: #646970;
+/* Bold in a description is bold. A browser's default is one step bolder
+   than the text around it, which on a theme with light body text (Twenty
+   Twenty-Five sets 300) is only 400 and hard to see. */
+.toastui-calendar-detail-container strong,
+.toastui-calendar-detail-container b {
+    font-weight: 700;
 }
 
 .toastui-calendar-detail-container img {
@@ -804,6 +811,23 @@ div.webcal-upcoming-event__description {
     border-bottom: none;
 }
 
+/* The event's image beside its entry in List view and Upcoming Events. */
+.webcal-event-thumb {
+    display: block;
+    width: 48px;
+    height: 48px;
+    flex-shrink: 0;
+    border-radius: 4px;
+    object-fit: cover;
+}
+.webcal-event-thumb--empty {
+    background: none;
+}
+/* The agenda row spaces its items with gap; the Upcoming header does not. */
+.webcal-upcoming-event__header .webcal-event-thumb {
+    margin-right: 10px;
+}
+
 .webcal-agenda__event-row {
     display: flex;
     align-items: center;
@@ -850,6 +874,52 @@ div.webcal-upcoming-event__description {
 
 .webcal-agenda__event-details {
     padding: 10px 0 4px 22px;
+}
+
+.webcal-agenda__event-link {
+    margin-top: 8px;
+}
+
+.webcal-agenda__event-link a {
+    color: #0073aa;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.webcal-agenda__event-link a:hover {
+    color: #135e96;
+    text-decoration: underline;
+}
+
+/* "Join online": the event's Online Meeting URL (src/conferenceLink.js),
+   in List view and Upcoming Events as "View Event Details" is. */
+.webcal-conference-link {
+    margin-top: 8px;
+}
+
+.webcal-conference-link a {
+    color: #0073aa;
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.webcal-conference-link a:hover {
+    color: #135e96;
+    text-decoration: underline;
+}
+
+/* In the month, week and day popups, like the map link. */
+.toastui-calendar-popup-container .webcal-conference-link {
+    margin: 4px 0 8px;
+}
+
+.toastui-calendar-popup-container .webcal-conference-link a {
+    color: #2271b1;
+    text-decoration: underline;
+    font-size: 12px;
+    font-weight: 500;
 }
 
 p.webcal-agenda__event-description {
@@ -914,12 +984,15 @@ div.webcal-agenda__event-description {
     margin-bottom: 24px;
 }
 
+/* Whole, not cropped (flyers carry text), and no taller than 400px: a tall
+   flyer used to fill the screen. Wide images still take the full width. */
 .webcal-single-event__featured-img {
     display: block;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
     height: auto;
     max-height: 400px;
-    object-fit: cover;
+    margin: 0 auto;
     border-radius: 6px;
     border: 1px solid #dcdcde;
 }

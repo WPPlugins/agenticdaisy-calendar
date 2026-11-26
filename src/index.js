@@ -12,6 +12,10 @@ import LayerManager from './Admin/components/LayerManager';
 import EditTypeDialog from './Admin/components/EditTypeDialog';
 import DuplicateDialog from './Admin/components/DuplicateDialog';
 import apiFetch from '@wordpress/api-fetch';
+import { buildShareLinks } from './shareLinks';
+import { popupDetails } from './popupDetails';
+import { addToCalendarLocation, conferenceLinkHtml } from './conferenceLink';
+import { eventDetailsHtml, hasEventDetails } from './eventDetails';
 import { formatPopupDetailDate } from './popupDate';
 import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
@@ -46,7 +50,7 @@ const buildAddToCalendarLinks = (event) => {
     const title = encodeURIComponent(event.title || '');
     const startDate = event.start;
     const endDate = event.end || event.start;
-    const description = encodeURIComponent(event.body || '');
+    const description = encodeURIComponent((event.body || '').trim());
     const location = encodeURIComponent(event.location || '');
 
     const gStart = toGCalDate(startDate);
@@ -71,25 +75,6 @@ const buildAddToCalendarLinks = (event) => {
         + `<a href="${outlookUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Outlook">Outlook</a>`
         + `<a href="${yahooUrl}" target="_blank" rel="noopener noreferrer" style="${linkStyle}" title="Add to Yahoo Calendar">Yahoo</a>`
         + `</div>`;
-};
-
-/**
- * Build social share links for an event.
- * Returns an HTML string, or empty string if no event URL.
- */
-const buildShareLinks = (event) => {
-    const eventUrl = event.raw?.eventUrl;
-    if (!eventUrl) return '';
-    const title = encodeURIComponent(event.title || '');
-    const url = encodeURIComponent(eventUrl);
-    const linkStyle = 'color:#2271b1;text-decoration:underline;font-size:11px;margin-right:10px;font-weight:500';
-
-    const fb = `<a href="https://www.facebook.com/sharer/sharer.php?u=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">Facebook</a>`;
-    const x = `<a href="https://x.com/intent/tweet?text=${title}&url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">X</a>`;
-    const li = `<a href="https://www.linkedin.com/sharing/share-offsite/?url=${url}" target="_blank" rel="noopener noreferrer" style="${linkStyle}">LinkedIn</a>`;
-    const email = `<a href="mailto:?subject=${title}&body=${url}" style="${linkStyle}">${__('Email', 'agenticdaisy-calendar')}</a>`;
-
-    return `<div style="margin-top:4px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Share:', 'agenticdaisy-calendar')}</span>${fb}${x}${li}${email}</div>`;
 };
 
 /**
@@ -120,7 +105,7 @@ import { useBlockProps, InspectorControls } from '@wordpress/block-editor';
 import { PanelBody, SelectControl, RangeControl, ToggleControl, TextControl, FormTokenField, CheckboxControl, BaseControl } from '@wordpress/components';
 import { parseCategoryIds, toggleCategoryId, inCategories } from './categoryList';
 import { normalizeListHeight } from './listFeed';
-import { calendarHeight, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
+import { calendarHeight, onSeeMoreOpened, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
 
 /**
  * Pick any number of categories; none ticked shows every category. The
@@ -269,6 +254,28 @@ const CalendarBlockEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showToolbar !== false}
                         onChange={(val) => setAttributes({ showToolbar: val })}
                     />
+                    <ToggleControl
+                        label={__('Show Layers Filter', 'agenticdaisy-calendar')}
+                        help={__('The Layers drop-down beside Categories, for turning shared calendars and holidays on and off.', 'agenticdaisy-calendar')}
+                        checked={attributes.showLayers !== false}
+                        onChange={(val) => setAttributes({ showLayers: val })}
+                    />
+                    <SelectControl
+                        label={__('Show Holidays', 'agenticdaisy-calendar')}
+                        value={attributes.showHolidays || 'true'}
+                        options={[
+                            { label: __('In every view', 'agenticdaisy-calendar'), value: 'true' },
+                            { label: __('Month, week and day views only', 'agenticdaisy-calendar'), value: 'calendar' },
+                            { label: __('Nowhere', 'agenticdaisy-calendar'), value: 'false' },
+                        ]}
+                        onChange={(val) => setAttributes({ showHolidays: val })}
+                    />
+                    <ToggleControl
+                        label={__('Show Event Images', 'agenticdaisy-calendar')}
+                        help={__('A small picture of each event, from its Featured Image, beside it in List view.', 'agenticdaisy-calendar')}
+                        checked={attributes.showImages !== false}
+                        onChange={(val) => setAttributes({ showImages: val })}
+                    />
                     {attributes.showToolbar !== false && (
                         <ToggleControl
                             label={__('Show Print Button', 'agenticdaisy-calendar')}
@@ -329,6 +336,15 @@ registerBlockType(metadata.name, {
         const printAttr = attributes.showPrint === false
             ? { 'data-show-print': 'false' }
             : {};
+        const imagesAttr = attributes.showImages === false
+            ? { 'data-show-images': 'false' }
+            : {};
+        const layersAttr = attributes.showLayers === false
+            ? { 'data-show-layers': 'false' }
+            : {};
+        const holidaysAttr = ['calendar', 'false'].includes(attributes.showHolidays)
+            ? { 'data-show-holidays': attributes.showHolidays }
+            : {};
         const listModeAttr = attributes.listMode === 'continuous'
             ? { 'data-list-mode': 'continuous' }
             : {};
@@ -346,6 +362,9 @@ registerBlockType(metadata.name, {
                 {...filterAttr}
                 {...toolbarAttr}
                 {...printAttr}
+                {...imagesAttr}
+                {...layersAttr}
+                {...holidaysAttr}
                 {...listStartAttr}
                 {...listModeAttr}
                 {...listHeightAttr}
@@ -566,6 +585,17 @@ const UpcomingEventsEdit = ({ attributes, setAttributes }) => {
                         checked={attributes.showDescription}
                         onChange={(val) => setAttributes({ showDescription: val })}
                     />
+                    <ToggleControl
+                        label={__('Show Event Images', 'agenticdaisy-calendar')}
+                        help={__('A small picture of each event, from its Featured Image, beside it.', 'agenticdaisy-calendar')}
+                        checked={attributes.showImages !== false}
+                        onChange={(val) => setAttributes({ showImages: val })}
+                    />
+                    <ToggleControl
+                        label={__('Show Holidays', 'agenticdaisy-calendar')}
+                        checked={attributes.showHolidays !== false}
+                        onChange={(val) => setAttributes({ showHolidays: val })}
+                    />
                 </PanelBody>
             </InspectorControls>
             <div style={{
@@ -594,6 +624,8 @@ registerBlockType(upcomingMetadata.name, {
         // their exact stored markup and still validate.
         const maxHeight = normalizeListHeight(attributes.maxHeight);
         const maxHeightAttr = maxHeight ? { 'data-max-height': maxHeight } : {};
+        const imagesAttr = attributes.showImages === false ? { 'data-show-images': 'false' } : {};
+        const holidaysAttr = attributes.showHolidays === false ? { 'data-show-holidays': 'false' } : {};
         return (
             <div
                 {...blockProps}
@@ -608,6 +640,8 @@ registerBlockType(upcomingMetadata.name, {
                 data-layout={attributes.layout}
                 data-users={attributes.users}
                 {...maxHeightAttr}
+                {...imagesAttr}
+                {...holidaysAttr}
             >
             </div>
         );
@@ -787,6 +821,18 @@ const App = () => {
                 const isOwner = event.createdBy === currentUser;
                 const isReadOnly = !canEditOthers && !isOwner;
 
+                // Categories, venue, organizer and custom fields, as the
+                // public calendar's popup and the event page show them.
+                const details = {
+                    location: event.location || '',
+                    // Toast UI's own row names the primary category; list
+                    // them here only when there are more.
+                    categories: (event.categories || []).length > 1 ? event.categories : [],
+                    venue: event.venue || null,
+                    organizer: event.organizer || null,
+                    extra_fields: event.extra_fields || [],
+                };
+
                 return {
                     ...event,
                     id: String(event.id),
@@ -799,7 +845,11 @@ const App = () => {
                     // when the category is not one this user can see, so the
                     // id always names a registered calendar.
                     calendarId: category ? String(category.id) : UNCATEGORIZED_CALENDAR_ID,
-                    body: event.description || '',
+                    // Toast UI draws the popup's body only when there is one, and
+                    // the body is where the Online Meeting URL goes: a blank one
+                    // for an event with a link but no description.
+                    body: event.description
+                        || (event.conference_url || event.featured_image_url || hasEventDetails(details) ? ' ' : ''),
                     isReadOnly,
                     raw: {
                         eventId: event.id,
@@ -808,9 +858,13 @@ const App = () => {
                         isHoliday: event.isHoliday,
                         rrule: event.rrule || '',
                         createdBy: event.createdBy || '',
+                        conferenceUrl: event.conference_url || '',
+                        conferenceLabel: event.conference_label || '',
+                        featuredImageUrl: event.featured_image_url || '',
+                        details,
                     },
                     category: event.allDay ? 'allday' : 'time',
-                    attendees: event.participants || [],
+                    ...popupDetails(event),
                     backgroundColor: color,
                     borderColor: color,
                     color: contrastTextColor(color),
@@ -1328,6 +1382,8 @@ const App = () => {
                 month={{ startDayOfWeek }}
                 // "+N more" below the day's events, as on the public calendar.
                 theme={MONTH_MORE_THEME}
+                // Toast UI draws its popup too short for the day's events.
+                onClickMoreEventsBtn={onSeeMoreOpened}
                 onSelectDateTime={handleSelectDateTime}
                 onBeforeUpdateEvent={handleBeforeUpdateEvent}
                 onBeforeDeleteEvent={handleBeforeDeleteEvent}
@@ -1374,8 +1430,22 @@ const App = () => {
                         if (mapLink) {
                             html += `<div style="margin-bottom:8px">${mapLink}</div>`;
                         }
+                        // The Online Meeting URL, as the public calendar's popup shows it.
+                        const conference = {
+                            conference_url: event.raw?.conferenceUrl,
+                            conference_label: event.raw?.conferenceLabel,
+                        };
+                        const conferenceHtml = conferenceLinkHtml(conference);
+                        if (conferenceHtml) {
+                            html += `<div style="margin-bottom:8px">${conferenceHtml}</div>`;
+                        }
 
-                        if (event.body) {
+                        const featuredImageUrl = event.raw?.featuredImageUrl;
+                        if (featuredImageUrl && /^https?:\/\//i.test(featuredImageUrl)) {
+                            html += `<img src="${featuredImageUrl.replace(/"/g, '&quot;')}" alt="" style="max-width:100%;max-height:120px;border-radius:4px;margin-bottom:8px;display:block;object-fit:cover" />`;
+                        }
+
+                        if (event.body && event.body.trim()) {
                             const isHtml = /<[a-z][\s\S]*>/i.test(event.body);
                             if (isHtml) {
                                 html += `<div class="webcal-popup-html-desc" style="margin:0 0 8px">${event.body}</div>`;
@@ -1383,6 +1453,7 @@ const App = () => {
                                 html += `<p style="margin:0 0 8px;white-space:pre-wrap">${event.body}</p>`;
                             }
                         }
+                        html += eventDetailsHtml(event.raw?.details);
                         if (attachments.length > 0) {
                             html += '<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px">';
                             html += `<strong style="font-size:12px">${__('Attachments', 'agenticdaisy-calendar')}</strong>`;
@@ -1405,7 +1476,7 @@ const App = () => {
                                 html += `<a href="${eventUrl}" target="_blank" style="color:#2271b1;text-decoration:underline;font-size:12px;font-weight:600;display:block;margin-bottom:6px">${__('View Event Page', 'agenticdaisy-calendar')} &rarr;</a>`;
                             }
                             html += `<a href="${icsUrl}" style="color:#2271b1;text-decoration:underline;font-size:12px;display:inline-flex;align-items:center;font-weight:500" title="${__('Download ICS', 'agenticdaisy-calendar')}">${downloadIconSvg}${__('Download .ics', 'agenticdaisy-calendar')}</a>`;
-                            html += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks(event)}</div>`;
+                            html += `<div style="margin-top:6px"><span style="font-size:11px;color:#50575e;margin-right:6px;font-weight:500">${__('Add to:', 'agenticdaisy-calendar')}</span>${buildAddToCalendarLinks({ ...event, location: addToCalendarLocation({ location: event.location, conference_url: event.raw?.conferenceUrl }) })}</div>`;
                             html += buildShareLinks(event);
                             html += `</div>`;
                         }

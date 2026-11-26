@@ -51,6 +51,14 @@
         "maxHeight": {
             "type": "string",
             "default": ""
+        },
+        "showImages": {
+            "type": "boolean",
+            "default": true
+        },
+        "showHolidays": {
+            "type": "boolean",
+            "default": true
         }
     },
     "textdomain": "agenticdaisy-calendar",

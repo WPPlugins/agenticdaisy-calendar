@@ -68,6 +68,13 @@ class Activator {
 		$container = Container::get_instance();
 		$cat_repo  = $container->get_category_repository();
 
+		// A new install only. This runs on every activation, and saving by id
+		// overwrites: reactivating renamed and recolored whatever categories
+		// a site had made of ids 1-4.
+		if ( [] !== $cat_repo->findAllGlobal() ) {
+			return;
+		}
+
 		$categories = [
 			1 => [
 				'name'  => 'Meeting',

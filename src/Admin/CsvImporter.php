@@ -120,14 +120,17 @@ class CsvImporter {
 			$content = substr( $content, 3 );
 		}
 
-		$rows  = [];
-		$lines = str_getcsv( $content, "\n" );
+		$rows = [];
+		// The escape character is spelled out because PHP 8.6 deprecates
+		// leaving it to the default; "\\" is that default, so files parse as
+		// before.
+		$lines = str_getcsv( $content, "\n", '"', '\\' );
 
 		foreach ( $lines as $line ) {
 			if ( ! is_string( $line ) || trim( $line ) === '' ) {
 				continue;
 			}
-			$parsed = str_getcsv( $line );
+			$parsed = str_getcsv( $line, ',', '"', '\\' );
 			if ( $parsed !== [ null ] ) {
 				$rows[] = array_map( fn( $v ) => (string) ( $v ?? '' ), $parsed );
 			}
