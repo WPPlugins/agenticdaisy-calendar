@@ -7,7 +7,6 @@ import {
     Modal,
     PanelBody,
     DatePicker,
-    DateTimePicker,
     Notice
 } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
@@ -20,6 +19,7 @@ import apiFetch from '@wordpress/api-fetch';
 import TagSelector from './TagSelector';
 import DescriptionEditor from './DescriptionEditor';
 import RsvpPanel from './RsvpPanel';
+import StartTimeInput from './StartTimeInput';
 
 /**
  * Format a Date as a local ISO string (YYYY-MM-DDTHH:MM:SS) without timezone suffix.
@@ -41,6 +41,48 @@ export function roundedLocalNow() {
     }
     now.setSeconds(0, 0);
     return toLocalISO(now);
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+/**
+ * Whether the form edits an existing event. Add Event opens it with a
+ * pre-filled start but no id; editing one occurrence of a repeating event
+ * also has no id yet, but it is still an edit of that event.
+ *
+ * @param {?{id?: number, isInstanceEdit?: boolean}} event
+ * @returns {boolean}
+ */
+export function isEditing(event) {
+    return Boolean(event && (event.id > 0 || event.isInstanceEdit));
+}
+
+/**
+ * The start as its date and time parts, whatever shape it arrives in: the
+ * REST API's "2026-04-05T19:00:00" (or "2026-04-05" for an all-day event),
+ * a date picker's string, or a Date.
+ *
+ * @param {string|Date} start
+ * @return {{ date: string, hours: number, minutes: number }}
+ */
+export function splitStart(start) {
+    const text = start instanceof Date ? toLocalISO(start) : String(start || '');
+    const m = text.match(/^(\d{4}-\d{2}-\d{2})(?:T(\d{2}):(\d{2}))?/);
+    if (!m) {
+        return splitStart(roundedLocalNow());
+    }
+    return { date: m[1], hours: m[2] ? Number(m[2]) : 9, minutes: m[3] ? Number(m[3]) : 0 };
+}
+
+/** The start on another day, at the same time. */
+export function withStartDate(start, picked) {
+    const { hours, minutes } = splitStart(start);
+    return `${splitStart(picked).date}T${pad2(hours)}:${pad2(minutes)}:00`;
+}
+
+/** The start at another time, on the same day. */
+export function withStartTime(start, { hours, minutes }) {
+    return `${splitStart(start).date}T${pad2(hours)}:${pad2(minutes)}:00`;
 }
 
 const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOccurrence, onDuplicate, saveError }) => {
@@ -199,7 +241,7 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
 
     return (
         <Modal
-            title={event ? __('Edit Event', 'agenticdaisy-calendar') : __('Create Event', 'agenticdaisy-calendar')}
+            title={isEditing(event) ? __('Edit Event', 'agenticdaisy-calendar') : __('Create Event', 'agenticdaisy-calendar')}
             onRequestClose={onRequestClose}
             style={{ width: '580px', maxWidth: '90vw' }}
         >
@@ -272,6 +314,68 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                         </Button>
                     )}
                 </div>
+                {/*
+                  * When, before anything else about the event, and the date
+                  * before the time (wordpress.org support: "put Date before
+                  * Time, Time & Duration together, Date & Time & Repeat
+                  * before other details"). WordPress's date-and-time picker
+                  * always draws the time first, so the date is the calendar
+                  * on its own and the start time sits beside the duration.
+                  */}
+                <div className="webcal-event-when">
+                    <ToggleControl
+                        label={__('All Day Event', 'agenticdaisy-calendar')}
+                        checked={allDay}
+                        onChange={(val) => {
+                            setAllDay(val);
+                            if (val) {
+                                setDuration(1440);
+                            } else {
+                                setDuration(60);
+                                // An all-day start has no time; save the one
+                                // Start Time now shows.
+                                setStart(withStartTime(start, splitStart(start)));
+                            }
+                        }}
+                    />
+                    <div className="webcal-datetime-picker webcal-event-date" style={{ marginTop: '12px' }}>
+                        {/* Styled as the other field labels around it. */}
+                        <label style={{ display: 'block', marginBottom: '8px', fontWeight: 600, fontSize: '11px', textTransform: 'uppercase' }}>
+                            {__('Date', 'agenticdaisy-calendar')}
+                        </label>
+                        <DatePicker
+                            currentDate={start}
+                            onChange={(picked) => setStart(withStartDate(start, picked))}
+                        />
+                    </div>
+                    {!allDay && (
+                        <div className="webcal-event-time-row" style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', alignItems: 'flex-start', marginBottom: '16px' }}>
+                            <div className="webcal-event-start-time">
+                                <StartTimeInput
+                                    label={__('Start Time', 'agenticdaisy-calendar')}
+                                    value={splitStart(start)}
+                                    onChange={(time) => setStart(withStartTime(start, time))}
+                                    is12Hour={window.webcalApiSettings?.timeFormat !== '24'}
+                                />
+                            </div>
+                            {/* Takes the rest of the row: the start time is narrower on 6.7+ than on 6.6. */}
+                            <div className="webcal-event-duration" style={{ flex: '1 1 140px', minWidth: '140px' }}>
+                                <TextControl
+                                    label={__('Duration (minutes)', 'agenticdaisy-calendar')}
+                                    type="number"
+                                    value={duration}
+                                    onChange={(val) => setDuration(parseInt(val))}
+                                    help={errors.duration}
+                                />
+                            </div>
+                        </div>
+                    )}
+                    <RRuleBuilder
+                        value={rrule}
+                        onChange={setRrule}
+                        startDate={start}
+                    />
+                </div>
                 <TextControl
                     label={__('Location', 'agenticdaisy-calendar')}
                     value={location}
@@ -301,39 +405,6 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                         maxLength={60}
                     />
                 )}
-                <ToggleControl
-                    label={__('All Day Event', 'agenticdaisy-calendar')}
-                    checked={allDay}
-                    onChange={(val) => {
-                        setAllDay(val);
-                        if (val) setDuration(1440);
-                        else setDuration(60);
-                    }}
-                />
-                <div className="webcal-datetime-picker">
-                    <label>{allDay ? __('Start Date', 'agenticdaisy-calendar') : __('Start Date & Time', 'agenticdaisy-calendar')}</label>
-                    {allDay ? (
-                        <DatePicker
-                            currentDate={start}
-                            onChange={setStart}
-                        />
-                    ) : (
-                        <DateTimePicker
-                            currentDate={start}
-                            onChange={setStart}
-                            is12Hour={window.webcalApiSettings?.timeFormat !== '24'}
-                        />
-                    )}
-                </div>
-                {!allDay && (
-                    <TextControl
-                        label={__('Duration (minutes)', 'agenticdaisy-calendar')}
-                        type="number"
-                        value={duration}
-                        onChange={(val) => setDuration(parseInt(val))}
-                        help={errors.duration}
-                    />
-                )}
                 <SelectControl
                     label={__('Visibility', 'agenticdaisy-calendar')}
                     value={access}
@@ -348,11 +419,6 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                         R: __('Visible only to you.', 'agenticdaisy-calendar'),
                         C: __('Others see the time slot but not event details.', 'agenticdaisy-calendar'),
                     }[access]}
-                />
-                <RRuleBuilder
-                    value={rrule}
-                    onChange={setRrule}
-                    startDate={start}
                 />
                 <CategoriesSelector
                     value={categoryIds}
@@ -373,6 +439,18 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                     ]}
                     value={venueId}
                     onChange={setVenueId}
+                />
+                <PlaceSelector
+                    kind="organizers"
+                    label={__('Organizer', 'agenticdaisy-calendar')}
+                    addLabel={__('Add an organizer', 'agenticdaisy-calendar')}
+                    fields={[
+                        { name: 'email', label: __('Email', 'agenticdaisy-calendar') },
+                        { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
+                        { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
+                    ]}
+                    value={organizerId}
+                    onChange={setOrganizerId}
                 />
                 {extraFields.length > 0 && (
                     <div className="webcal-extra-field-inputs" style={{ marginTop: '15px' }}>
@@ -422,18 +500,6 @@ const EventForm = ({ event, isOpen, onRequestClose, onSave, onDelete, onDeleteOc
                         ))}
                     </div>
                 )}
-                <PlaceSelector
-                    kind="organizers"
-                    label={__('Organizer', 'agenticdaisy-calendar')}
-                    addLabel={__('Add an organizer', 'agenticdaisy-calendar')}
-                    fields={[
-                        { name: 'email', label: __('Email', 'agenticdaisy-calendar') },
-                        { name: 'phone', label: __('Phone', 'agenticdaisy-calendar') },
-                        { name: 'url', label: __('Website', 'agenticdaisy-calendar') },
-                    ]}
-                    value={organizerId}
-                    onChange={setOrganizerId}
-                />
                 <TagSelector
                     value={tags}
                     onChange={setTags}

@@ -627,6 +627,10 @@ JS;
 			<?php if ( null !== $venue->url() ) : ?>
 		<a href="<?php echo esc_url( $venue->url() ); ?>" target="_blank" rel="noopener noreferrer">&#x2197;</a>
 			<?php endif; ?>
+			<?php $venue_address = self::venue_address_line( $venue ); ?>
+			<?php if ( '' !== $venue_address ) : ?>
+		<div class="webcal-single-event__venue-address"><?php echo esc_html( $venue_address ); ?></div>
+			<?php endif; ?>
 			<?php if ( null !== $venue->phone() ) : ?>
 		<div><?php echo esc_html( $venue->phone() ); ?></div>
 			<?php endif; ?>
@@ -1407,6 +1411,20 @@ JS;
 		}
 	}
 	/**
+	 * A venue's address on one line: "12 Main St, Portland, OR 97201, USA".
+	 *
+	 * The address was only in the page's search-engine data, so a reader of
+	 * an event at a venue, with nothing typed in Location, saw a name and no
+	 * way to find it. src/eventDetails.js writes the same line for the popups.
+	 */
+	private static function venue_address_line( \WebCalendar\Core\Domain\Entity\Venue $venue ): string {
+		$region = trim( implode( ' ', array_filter( array( (string) $venue->state(), (string) $venue->zip() ), static fn( string $part ): bool => '' !== trim( $part ) ) ) );
+		$parts  = array( (string) $venue->address(), (string) $venue->city(), $region, (string) $venue->country() );
+
+		return implode( ', ', array_filter( array_map( 'trim', $parts ), static fn( string $part ): bool => '' !== $part ) );
+	}
+
+	/**
 	 * The event's custom field values, paired with their definitions.
 	 *
 	 * Definition order, definition labels: the stored row knows only a name,
@@ -1417,8 +1435,7 @@ JS;
 	 * @return list<array{label: string, type: string, value: string}>
 	 */
 	private static function extras_for( \WebCalendar\Core\Domain\Entity\Event $event ): array {
-		$fields = \WebCalendar\WP\SiteExtraFields::all();
-		if ( array() === $fields ) {
+		if ( array() === \WebCalendar\WP\SiteExtraFields::all() ) {
 			return array();
 		}
 
@@ -1430,19 +1447,6 @@ JS;
 			return array();
 		}
 
-		$rows = array();
-		foreach ( $fields as $field ) {
-			$value = $values[ $field['name'] ] ?? '';
-			if ( ! is_scalar( $value ) || '' === (string) $value ) {
-				continue;
-			}
-			$rows[] = array(
-				'label' => $field['label'],
-				'type'  => $field['type'],
-				'value' => (string) $value,
-			);
-		}
-
-		return $rows;
+		return \WebCalendar\WP\SiteExtraFields::display_rows( $values );
 	}
 }

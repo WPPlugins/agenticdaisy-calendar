@@ -2,9 +2,9 @@
 Contributors: agenticdaisy
 Tags: event calendar, calendar, events, scheduling, ical
 Requires at least: 6.6
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 1.5.7
+Stable tag: 1.5.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -245,6 +245,17 @@ The compiled output in `build/` is byte-reproducible from the matching `src/` at
 10. Settings page — status dashboard with event counts, sync status, and configuration options
 
 == Changelog ==
+
+= 1.5.8 =
+* Feat: The month, week and day popups, the admin calendar's popup, List view and Upcoming Events show an event's **categories, venue (with its address), organizer, custom fields and attachments**, not only its page. The event page shows the venue's address.
+* Feat: **WebCalendar → Holidays → Delete all holidays** removes every holiday at once, and the Holidays list shows holidays from every year. After an import it says which calendar, how many holidays and which years.
+* Feat: The **event form** asks when before where: the date, then the start time and duration side by side, then Repeat, then Location and the rest.
+* Fix: **Bold text** in a popup is bold, not a small gray heading in capitals.
+* Fix: Google's **Jewish, Christian and Islamic Holidays** calendars, and most of its countries, can be imported again.
+* Fix: Holidays go in the category named **Holiday** (or none), never one of your own categories; updating fixes holidays already filed in the wrong one.
+* Fix: A new category no longer inherits the events of a deleted one, and reactivating the plugin no longer renames categories.
+* Fix: Turning an all-day event into a timed one keeps the start time shown, and **Add Event** opens a form titled "Create Event".
+* Compatibility: tested up to WordPress 7.2; runs cleanly on PHP 8.6.
 
 = 1.5.7 =
 * Fix: An event's **Online Meeting URL** now shows as a **Join online** link in the month, week and day popups, in List view and Upcoming Events, and in the admin calendar's popup, not only on the event's page. For an online-only event, the **Add to Google / Outlook / Yahoo** links include the meeting link.
@@ -516,6 +527,9 @@ This is a security release. It follows a full security review of the plugin; ple
 * 1,126 automated tests, PHPStan Level 9
 
 == Upgrade Notice ==
+
+= 1.5.8 =
+Every event detail in the popups, a clearer event form, Delete all holidays, holidays out of your own categories, Google religious holiday calendars import again; tested with WordPress 7.2.
 
 = 1.5.7 =
 Online meeting links show in popups, List view and Upcoming Events; "+N more" shows the whole day without scrolling; tidier event pages.

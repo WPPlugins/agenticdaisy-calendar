@@ -375,8 +375,10 @@ class CategoriesController extends Controller {
      */
     private function delete_category_by_composite_key( int $id, string $owner ) : void {
         $this->container->get_category_repository()->deleteByCompositeKey( $id, $owner );
-        // The next category created can take this id; it must not inherit this.
+        // The next category created can take this id; it must not inherit
+        // this one's description or its events.
         ( new CategoryDescriptions() )->delete( $id, $owner );
+        \WebCalendar\WP\Database\CategoryAssignments::purge_deleted( $id );
     }
 
     /**

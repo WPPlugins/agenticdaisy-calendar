@@ -212,7 +212,8 @@ abstract class Controller extends WP_REST_Controller {
 			},
 			$row
 		);
-		fputcsv( $handle, $safe );
+		// Escape spelled out: PHP 8.6 deprecates the default ("\\", kept here).
+		fputcsv( $handle, $safe, ',', '"', '\\' );
 	}
 
 	/**

@@ -719,20 +719,26 @@ class EventsController extends Controller {
             // UTF-8 BOM for Excel compatibility
             // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- in-memory php://temp stream, not a real file
             fwrite( $output, "﻿" );
-            fputcsv( $output, [
-                __( 'Title', 'agenticdaisy-calendar' ),
-                __( 'Start', 'agenticdaisy-calendar' ),
-                __( 'End', 'agenticdaisy-calendar' ),
-                __( 'All Day', 'agenticdaisy-calendar' ),
-                __( 'Location', 'agenticdaisy-calendar' ),
-                __( 'Description', 'agenticdaisy-calendar' ),
-                __( 'Category', 'agenticdaisy-calendar' ),
-                __( 'Created By', 'agenticdaisy-calendar' ),
-                __( 'Access', 'agenticdaisy-calendar' ),
-                __( 'Recurrence Rule', 'agenticdaisy-calendar' ),
-                __( 'Participants', 'agenticdaisy-calendar' ),
-                __( 'URL', 'agenticdaisy-calendar' )
-            ] );
+            fputcsv(
+                $output,
+                [
+                    __( 'Title', 'agenticdaisy-calendar' ),
+                    __( 'Start', 'agenticdaisy-calendar' ),
+                    __( 'End', 'agenticdaisy-calendar' ),
+                    __( 'All Day', 'agenticdaisy-calendar' ),
+                    __( 'Location', 'agenticdaisy-calendar' ),
+                    __( 'Description', 'agenticdaisy-calendar' ),
+                    __( 'Category', 'agenticdaisy-calendar' ),
+                    __( 'Created By', 'agenticdaisy-calendar' ),
+                    __( 'Access', 'agenticdaisy-calendar' ),
+                    __( 'Recurrence Rule', 'agenticdaisy-calendar' ),
+                    __( 'Participants', 'agenticdaisy-calendar' ),
+                    __( 'URL', 'agenticdaisy-calendar' )
+                ],
+                ',',
+                '"',
+                '\\'
+            );
             foreach ( $events as $event ) {
                 $eid = $event->id()->value();
                 $transformed = $this->transformer()->transform_event( $event );

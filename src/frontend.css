@@ -476,12 +476,12 @@ div.webcal-upcoming-event__description {
     color: #3c434a !important;
 }
 
-.toastui-calendar-detail-container strong {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 12px;
-    text-transform: uppercase;
-    color: #646970;
+/* Bold in a description is bold. A browser's default is one step bolder
+   than the text around it, which on a theme with light body text (Twenty
+   Twenty-Five sets 300) is only 400 and hard to see. */
+.toastui-calendar-detail-container strong,
+.toastui-calendar-detail-container b {
+    font-weight: 700;
 }
 
 .toastui-calendar-detail-container img {

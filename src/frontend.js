@@ -16,6 +16,7 @@ import { buildShareLinks } from './shareLinks';
 import { popupDetails } from './popupDetails';
 import { addToCalendarLocation, conferenceHref, conferenceLinkHtml, joinOnlineText } from './conferenceLink';
 import { calendarHeight, onSeeMoreOpened, MONTH_MORE_THEME, MONTH_MORE_TEMPLATES } from './monthMore';
+import { eventDetailsHtml, hasEventDetails } from './eventDetails';
 
 const isHour12 = () => window.webcalApiSettings?.timeFormat !== '24';
 
@@ -485,6 +486,22 @@ const ConferenceLink = ({ event }) => {
     );
 };
 
+/**
+ * Categories, venue, organizer and custom fields, as the popups show them.
+ * Following one of its links leaves the row open.
+ */
+const EventDetails = ({ event }) => {
+    const html = eventDetailsHtml(event);
+    if (!html) return null;
+    return (
+        <div
+            className="webcal-event-details-wrap"
+            onClick={(e) => { if (e.target.closest('a')) e.stopPropagation(); }}
+            dangerouslySetInnerHTML={{ __html: html }}
+        />
+    );
+};
+
 const AgendaView = ({ events, loading, footer = null, emptyText, showImages = true }) => {
     const [expandedId, setExpandedId] = useState(null);
 
@@ -553,7 +570,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                         <span className="webcal-agenda__event-location">{event.location}</span>
                                     )}
                                 </div>
-                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || conferenceHref(event) || event.url || event.can_edit || canDuplicate(event) || (event.attachments && event.attachments.length > 0)) && (
+                                {isExpanded && ((event.featured_image_url && !showImages) || event.description || conferenceHref(event) || event.url || event.can_edit || canDuplicate(event) || hasEventDetails(event) || (event.attachments && event.attachments.length > 0)) && (
                                     <div className="webcal-agenda__event-details">
                                         {/* With thumbnails on, the row already shows it. */}
                                         {event.featured_image_url && !showImages && (
@@ -569,6 +586,7 @@ const AgendaView = ({ events, loading, footer = null, emptyText, showImages = tr
                                                        dangerouslySetInnerHTML={{ __html: event.description }} />
                                                 : <p className="webcal-agenda__event-description">{event.description}</p>
                                         )}
+                                        <EventDetails event={event} />
                                         <EventAttachments attachments={event.attachments} />
                                         <ConferenceLink event={event} />
                                         {/* As the month, week and day popups and Upcoming Events offer. */}
@@ -1115,6 +1133,13 @@ const FrontendApp = ({ view: initialView, category, user, initialMonth, users, s
                 } else {
                     detailSection.insertAdjacentHTML('afterbegin', conferenceHtml);
                 }
+            }
+
+            // Categories, venue, organizer, custom fields and attachments,
+            // under the description, as the event page shows them.
+            const detailsHtml = eventDetailsHtml(matchedEvent, { attachments: true });
+            if (detailsHtml) {
+                detailSection.insertAdjacentHTML('beforeend', detailsHtml);
             }
 
             const eventId = matchedEvent.id;
@@ -1664,6 +1689,7 @@ const UpcomingEventsList = ({ numberOfEvents, category, dateRange, showDate, sho
                                     </div>
                                 )}
                                 <ConferenceLink event={event} />
+                                <EventDetails event={event} />
                                 <EventAttachments attachments={event.attachments} />
                                 {event.url && (
                                     <div className="webcal-upcoming-event__event-link">

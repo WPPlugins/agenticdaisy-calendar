@@ -15,6 +15,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { buildShareLinks } from './shareLinks';
 import { popupDetails } from './popupDetails';
 import { addToCalendarLocation, conferenceLinkHtml } from './conferenceLink';
+import { eventDetailsHtml, hasEventDetails } from './eventDetails';
 import { formatPopupDetailDate } from './popupDate';
 import { readAddEventRequest, readEditEventRequest, atOccurrence, ADD_EVENT_PARAMS, EDIT_EVENT_PARAMS } from './addEventLink';
 
@@ -820,6 +821,18 @@ const App = () => {
                 const isOwner = event.createdBy === currentUser;
                 const isReadOnly = !canEditOthers && !isOwner;
 
+                // Categories, venue, organizer and custom fields, as the
+                // public calendar's popup and the event page show them.
+                const details = {
+                    location: event.location || '',
+                    // Toast UI's own row names the primary category; list
+                    // them here only when there are more.
+                    categories: (event.categories || []).length > 1 ? event.categories : [],
+                    venue: event.venue || null,
+                    organizer: event.organizer || null,
+                    extra_fields: event.extra_fields || [],
+                };
+
                 return {
                     ...event,
                     id: String(event.id),
@@ -835,7 +848,8 @@ const App = () => {
                     // Toast UI draws the popup's body only when there is one, and
                     // the body is where the Online Meeting URL goes: a blank one
                     // for an event with a link but no description.
-                    body: event.description || (event.conference_url ? ' ' : ''),
+                    body: event.description
+                        || (event.conference_url || event.featured_image_url || hasEventDetails(details) ? ' ' : ''),
                     isReadOnly,
                     raw: {
                         eventId: event.id,
@@ -846,6 +860,8 @@ const App = () => {
                         createdBy: event.createdBy || '',
                         conferenceUrl: event.conference_url || '',
                         conferenceLabel: event.conference_label || '',
+                        featuredImageUrl: event.featured_image_url || '',
+                        details,
                     },
                     category: event.allDay ? 'allday' : 'time',
                     ...popupDetails(event),
@@ -1424,6 +1440,11 @@ const App = () => {
                             html += `<div style="margin-bottom:8px">${conferenceHtml}</div>`;
                         }
 
+                        const featuredImageUrl = event.raw?.featuredImageUrl;
+                        if (featuredImageUrl && /^https?:\/\//i.test(featuredImageUrl)) {
+                            html += `<img src="${featuredImageUrl.replace(/"/g, '&quot;')}" alt="" style="max-width:100%;max-height:120px;border-radius:4px;margin-bottom:8px;display:block;object-fit:cover" />`;
+                        }
+
                         if (event.body && event.body.trim()) {
                             const isHtml = /<[a-z][\s\S]*>/i.test(event.body);
                             if (isHtml) {
@@ -1432,6 +1453,7 @@ const App = () => {
                                 html += `<p style="margin:0 0 8px;white-space:pre-wrap">${event.body}</p>`;
                             }
                         }
+                        html += eventDetailsHtml(event.raw?.details);
                         if (attachments.length > 0) {
                             html += '<div style="margin-top:8px;border-top:1px solid #eee;padding-top:8px">';
                             html += `<strong style="font-size:12px">${__('Attachments', 'agenticdaisy-calendar')}</strong>`;

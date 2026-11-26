@@ -335,6 +335,7 @@ class ComposerStaticInit78a502ba0d04d4e8f5065bb092284e86
         'WebCalendar\\WP\\CLI\\WebCalEventCommand' => __DIR__ . '/../..' . '/src/CLI/WebCalEventCommand.php',
         'WebCalendar\\WP\\CalendarPageLocator' => __DIR__ . '/../..' . '/src/CalendarPageLocator.php',
         'WebCalendar\\WP\\Container' => __DIR__ . '/../..' . '/src/Container.php',
+        'WebCalendar\\WP\\Database\\CategoryAssignments' => __DIR__ . '/../..' . '/src/Database/CategoryAssignments.php',
         'WebCalendar\\WP\\Database\\CategoryDescriptions' => __DIR__ . '/../..' . '/src/Database/CategoryDescriptions.php',
         'WebCalendar\\WP\\Database\\Database' => __DIR__ . '/../..' . '/src/Database/Database.php',
         'WebCalendar\\WP\\Database\\EventSideData' => __DIR__ . '/../..' . '/src/Database/EventSideData.php',

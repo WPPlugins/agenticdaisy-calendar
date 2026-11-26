@@ -88,6 +88,8 @@ class EventTransformer {
 
 		$desc = self::render_description( $event );
 
+		$extras = $this->extras_payload( $event );
+
 		// Logins only for the event form, which only an editor of the event
 		// opens; everyone else gets names, and none when the site hides them.
 		$can_edit          = EventEditPermission::allows( $event );
@@ -129,7 +131,10 @@ class EventTransformer {
 			'featured_image_thumb_url' => $featured_image_thumb !== '' ? $featured_image_thumb : null,
 			'venue'                    => $this->venue_payload( $event ),
 			'organizer'                => $this->organizer_payload( $event ),
-			'extras'                   => $this->extras_payload( $event ),
+			'extras'                   => $extras,
+			// The same values as the event page shows them: labeled, in the
+			// site's order. The popups and the List view read these.
+			'extra_fields'             => \WebCalendar\WP\SiteExtraFields::display_rows( $extras ),
 		];
 	}
 

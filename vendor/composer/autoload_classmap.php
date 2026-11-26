@@ -299,6 +299,7 @@ return array(
     'WebCalendar\\WP\\CLI\\WebCalEventCommand' => $baseDir . '/src/CLI/WebCalEventCommand.php',
     'WebCalendar\\WP\\CalendarPageLocator' => $baseDir . '/src/CalendarPageLocator.php',
     'WebCalendar\\WP\\Container' => $baseDir . '/src/Container.php',
+    'WebCalendar\\WP\\Database\\CategoryAssignments' => $baseDir . '/src/Database/CategoryAssignments.php',
     'WebCalendar\\WP\\Database\\CategoryDescriptions' => $baseDir . '/src/Database/CategoryDescriptions.php',
     'WebCalendar\\WP\\Database\\Database' => $baseDir . '/src/Database/Database.php',
     'WebCalendar\\WP\\Database\\EventSideData' => $baseDir . '/src/Database/EventSideData.php',
